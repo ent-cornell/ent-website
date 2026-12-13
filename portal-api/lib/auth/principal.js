@@ -1,0 +1,99 @@
+// Who is making a request. Every request resolves to a principal:
+//   none      no valid session
+//   password  the shared brother password: reads everything except members-only fields
+//   account   a Google sign-in; role member or admin, status pending or active
+//   admin     the break-glass admin password: full admin
+// `actor` is the name stored as createdBy / updatedBy and in the audit log.
+import { LIMITS } from "../schema.js";
+import { parseCookies } from "../http/cookies.js";
+import { SESSION_COOKIE, sessionEpoch, verifySession } from "./session.js";
+
+export const SIGNED_OUT = Object.freeze({
+  kind: "none",
+  role: null,
+  status: null,
+  account: null,
+  person: null,
+  actor: null,
+  session: null,
+});
+
+export function passwordPrincipal(session) {
+  return {
+    kind: "password",
+    role: "reader",
+    status: "active",
+    account: null,
+    person: null,
+    actor: null,
+    session,
+  };
+}
+
+function decodeActor(header) {
+  try {
+    return decodeURIComponent(header);
+  } catch {
+    return header;
+  }
+}
+
+// "Admin", or "Admin (Name)" when the client sends X-Portal-Actor (percent-encoded).
+export function adminActor(header) {
+  const name = header
+    ? decodeActor(header)
+        .replace(/\p{Cc}/gu, "")
+        .trim()
+        .slice(0, LIMITS.maxActorLength)
+        .trim()
+    : "";
+  return name ? `Admin (${name})` : "Admin";
+}
+
+export function adminPrincipal(session, actorHeader) {
+  return {
+    kind: "admin",
+    role: "admin",
+    status: "active",
+    account: null,
+    person: null,
+    actor: adminActor(actorHeader),
+    session,
+  };
+}
+
+export function accountPrincipal(account, person, session) {
+  return {
+    kind: "account",
+    role: account.role,
+    status: account.status,
+    account,
+    person: person ?? null,
+    actor: person?.name || account.name || "Member",
+    session,
+  };
+}
+
+// Reads the session cookie. Account sessions reload the account each time, because an admin
+// can change its role or status at any moment; a disabled account counts as signed out.
+// `clear` is true when a cookie was sent but is no longer good, so the response removes it.
+export async function resolvePrincipal(ctx) {
+  const token = parseCookies(ctx.request.headers.get("cookie")).get(SESSION_COOKIE);
+  if (!token) return { principal: SIGNED_OUT, clear: false };
+  const settings = await ctx.settings();
+  const check = verifySession(token, ctx.config.sessionSecret, {
+    now: ctx.now(),
+    epoch: sessionEpoch(settings),
+  });
+  if (!check.valid) return { principal: SIGNED_OUT, clear: true };
+  const { payload } = check;
+  if (payload.kind === "password") return { principal: passwordPrincipal(payload), clear: false };
+  if (payload.kind === "admin") {
+    const actorHeader = ctx.request.headers.get("x-portal-actor");
+    return { principal: adminPrincipal(payload, actorHeader), clear: false };
+  }
+  const account = await ctx.store.accounts.get(payload.accountId);
+  if (!account || account.status === "disabled") return { principal: SIGNED_OUT, clear: true };
+  const person = account.personId ? await ctx.store.get("people", account.personId) : null;
+  return { principal: accountPrincipal(account, person, payload), clear: false };
+}
