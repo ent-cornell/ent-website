@@ -428,38 +428,42 @@
   }
 }
 
-/* A year at ENT: a pinned film strip that slides sideways with the scroll (--y, 0 to 1),
-   on the hero's rose metal. The section is tall so the strip has room to travel. */
+/* A year at ENT: a strip that slides by itself (see Year.jsx) and can be moved by hand,
+   on the hero's rose metal. */
 .fh-year {
-  position: relative;
-  height: calc(var(--count) * 55vh + 100vh);
+  padding: 110px 0 90px;
   background: linear-gradient(100deg, #e7c3bb, #d9a69d 45%, #efd7d1 70%, #c99187);
-}
-.fh-year-stage {
-  position: sticky;
-  top: 0;
-  height: 100vh;
-  height: 100svh;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 40px;
 }
 .fh-year-head {
   width: min(1272px, 100% - 48px);
-  margin: 0 auto;
+  margin: 0 auto 40px;
 }
-.fh-year-track {
+.fh-year-strip {
   --card: min(46vw, 62vh, 620px);
+  --gap: 40px;
   display: flex;
-  gap: 40px;
+  overflow: auto hidden;
+  /* A swipe that reaches the edge must not go "back" in the browser. */
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  padding-left: max(24px, calc((100vw - 1272px) / 2));
+  cursor: grab;
+  user-select: none;
+}
+.fh-year-strip::-webkit-scrollbar {
+  display: none;
+}
+.fh-year-strip:active {
+  cursor: grabbing;
+}
+/* The trailing padding equals the gap, so the two copies join without a seam. */
+.fh-year-track {
+  display: flex;
+  flex: none;
+  gap: var(--gap);
   margin: 0;
-  padding: 0 max(24px, calc((100vw - 1272px) / 2));
+  padding: 0 var(--gap) 0 0;
   list-style: none;
-  width: max-content;
-  /* Slides its own width minus one screen, so the last moment ends at the right edge. */
-  transform: translateX(calc(var(--y) * (-100% + 100vw)));
 }
 .fh-year-moment {
   width: var(--card);
@@ -490,9 +494,12 @@
   color: #333;
 }
 @media (max-width: 900px) {
-  .fh-year-track {
+  .fh-year {
+    padding: 80px 0 64px;
+  }
+  .fh-year-strip {
     --card: 78vw;
-    gap: 20px;
+    --gap: 20px;
   }
 }
 
@@ -592,7 +599,7 @@
   }
 }
 
-/* Recruitment, minimal: the line and Apply on the left, the 3D rocket on the right. */
+/* Recruitment, minimal: the line and Apply on the left, Ezra Cornell on the right. */
 .fh-recruit {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -603,20 +610,28 @@
   margin: 0 auto;
   padding: 0 24px;
 }
-/* The 3D scene can only draw inside its own box, so the box is tall and runs to the
-   screen's right edge, and its top and right edges fade out: the rocket leaves the frame
-   on lift-off (and comes back in from the right) without a hard cut. */
-.fh-recruit-rocket {
-  height: min(92vh, 860px);
-  margin-right: calc(-1 * max(24px, (100vw - 1272px) / 2));
-  -webkit-mask-image:
-    linear-gradient(to bottom, transparent, #000 32%),
-    linear-gradient(to left, transparent, #000 22%);
-  -webkit-mask-composite: source-in;
-  mask-image:
-    linear-gradient(to bottom, transparent, #000 32%),
-    linear-gradient(to left, transparent, #000 22%);
-  mask-composite: intersect;
+/* Ezra Cornell in characters, 123 columns by 142 rows (ezra-cornell.txt). Each character
+   sits in a square cell sized to fit both the column and the screen's height. */
+.fh-recruit-portrait {
+  container-type: inline-size;
+  padding-bottom: 48px;
+  user-select: none;
+}
+.fh-recruit-portrait pre {
+  --cell: min(100cqw / 123, 84vh / 142);
+  width: max-content;
+  margin: 0 auto;
+  font-family: "DM Mono", monospace;
+  font-weight: 500;
+  /* DM Mono is 0.6em wide, so this makes a column exactly one cell. */
+  font-size: calc(var(--cell) / 0.6);
+  line-height: var(--cell);
+  color: #b4655e;
+  opacity: 0;
+  transition: opacity 1.6s ease;
+}
+.fh-recruit-portrait pre.is-seen {
+  opacity: 1;
 }
 .fh-recruit-actions {
   display: flex;
@@ -633,7 +648,7 @@
     grid-template-columns: 1fr;
     padding-bottom: 80px;
   }
-  .fh-recruit-rocket {
+  .fh-recruit-portrait {
     display: none;
   }
 }
