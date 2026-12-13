@@ -103,8 +103,8 @@ export const eboard = [
     involvement:
       "Social Enterprise Group at Cornell, Mosaic Hospitality Association, Cornell Rock Climbing Club",
     hobbies: "Baking, Running, Playing Card & Board Games, Reading, Climbing, ATLA",
-    image: "/headshots-fall2025/MahinHardaway-Headshot.webp",
-    style: { objectPosition: "center 30%" },
+    image: "/headshots-fall2026/MahinHardaway-Headshot.webp",
+    style: { objectPosition: "center 7%" },
   },
   {
     role: "VP Brotherhood",
@@ -313,8 +313,8 @@ export const brotherhood = [
         involvement:
           "Social Enterprise Group at Cornell, Mosaic Hospitality Association, Cornell Rock Climbing Club",
         hobbies: "Baking, Running, Playing Card & Board Games, Reading, Climbing, ATLA",
-        image: "/headshots-fall2025/MahinHardaway-Headshot.webp",
-        style: { objectPosition: "center 30%" },
+        image: "/headshots-fall2026/MahinHardaway-Headshot.webp",
+        style: { objectPosition: "center 7%" },
       },
       {
         name: "Finn Clancy",
