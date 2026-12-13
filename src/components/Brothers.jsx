@@ -1,7 +1,9 @@
 import React, { useEffect } from "react";
 import "./Brothers.css";
 import ApplyNowButton from "./ApplyNowButton";
-import { alumni, brotherhood, eboard } from "./BrothersData";
+import { SHOW_ALUMNI, alumni, brotherhood, eboard } from "./BrothersData";
+
+const visible = (members) => members.filter((m) => !m.hidden);
 
 function MemberCard({
   role,
@@ -75,7 +77,7 @@ export default function Members() {
         {/* E-BOARD */}
         <h2 className="m-section-title">EXECUTIVE BOARD</h2>
         <div className="m-card-grid">
-          {eboard.map((m, i) => (
+          {visible(eboard).map((m, i) => (
             <MemberCard key={`e-${i}`} {...m} showRole />
           ))}
         </div>
@@ -86,22 +88,25 @@ export default function Members() {
           <section className="m-class-block" key={gi}>
             <h3 className="m-class-title">{group.className}</h3>
             <div className="m-card-grid">
-              {group.members.map((m, i) => (
+              {visible(group.members).map((m, i) => (
                 <MemberCard key={`${group.className}-${i}`} {...m} />
               ))}
             </div>
           </section>
         ))}
 
-        <hr className="m-divider" />
-
         {/* ALUMNI */}
-        <h2 className="m-section-title">Alumni</h2>
-        <div className="m-card-grid">
-          {alumni.map((m, i) => (
-            <MemberCard key={`a-${i}`} {...m} />
-          ))}
-        </div>
+        {SHOW_ALUMNI && (
+          <>
+            <hr className="m-divider" />
+            <h2 className="m-section-title">Alumni</h2>
+            <div className="m-card-grid">
+              {visible(alumni).map((m, i) => (
+                <MemberCard key={`a-${i}`} {...m} />
+              ))}
+            </div>
+          </>
+        )}
       </main>
     </div>
   );

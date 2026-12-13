@@ -105,7 +105,7 @@ flowchart LR
 | `/studentVentures` | `src/components/StudentVentures.jsx`       | Member ventures; filterable by category, with a responsive 4/3/2-column grid         |
 | `/SBC`             | `src/components/SBC.jsx`                   | Small Business Collective, links to [sbc.entcornell.com](https://sbc.entcornell.com) |
 | `/recruitment`     | `src/components/Recruitment.jsx`           | Recruitment timeline, application rounds and FAQ                                     |
-| `/brothers`        | `src/components/Brothers.jsx`              | Executive board, members by pledge class, alumni                                     |
+| `/brothers`        | `src/components/Brothers.jsx`              | Executive board, members by pledge class                                             |
 | `/newsletter`      | `src/components/Newsletter.jsx`            | Newsletter archive (hidden from the navbar, linked from the footer)                  |
 | `/new`             | `src/App.jsx`                              | Old preview link of the redesign; redirects to `/`                                   |
 | `/newsletter/:id`  | `src/components/NewsletterPage.jsx`        | One issue, with a full-screen reader                                                 |
@@ -208,6 +208,10 @@ flowchart LR
 
 3. Run `npm run dev` and check the card on `/brothers`. `npm test` fails if the image path
    doesn't match a file in `public/`.
+
+To take someone off the page without deleting their details, add `hidden: true` to their
+entry. E-board members are also in their pledge class, so hide both. The Alumni section is
+hidden as a whole: set `SHOW_ALUMNI` to `true` in the same file to bring it back.
 
 </details>
 

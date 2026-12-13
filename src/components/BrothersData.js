@@ -1,4 +1,6 @@
 // Members shown on /brothers. Images live in public/; paths are relative to it.
+// To take someone off the page and keep their details, add `hidden: true` to their entry.
+// E-board members are also listed in their pledge class: hide both entries.
 
 export const eboard = [
   {
@@ -173,7 +175,6 @@ export const brotherhood = [
         hobbies:
           "Gourmet Dining, Crocheting, Ski, Gardening, Robotic Fabrication, Travel, Accessibility",
         image: "/headshots-fall2025/ShannonLin-Headshot.webp",
-        extra: "Website Coordinator",
         style: { objectPosition: "center 40%" },
       },
       {
@@ -405,7 +406,6 @@ export const brotherhood = [
           "Cornell Business Analytics, South Asian Business Association, Engineers Without Borders, Pi Beta Phi",
         hobbies: "DJing, Cooking, Listening to Rap & R&B",
         image: "/headshots-fall2025/NehaPatil-Headshot.webp",
-        extra: "Website Coordinator",
         style: { objectPosition: "center 30%" },
       },
     ],
@@ -678,6 +678,9 @@ export const brotherhood = [
     ],
   },
 ];
+
+// Set to true to bring the Alumni section back to /brothers.
+export const SHOW_ALUMNI = false;
 
 export const alumni = [
   {
