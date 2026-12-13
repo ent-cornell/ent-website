@@ -12,6 +12,7 @@ const ROUTES = [
   ["/recruitment", /fall \d{4}/i],
   ["/brothers", /brothers/i],
   ["/newsletter", /newsletter/i],
+  ["/portal", /member portal/i],
 ];
 
 describe("App routes", () => {

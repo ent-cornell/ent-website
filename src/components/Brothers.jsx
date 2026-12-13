@@ -1,7 +1,7 @@
 import React, { useEffect } from "react";
 import "./Brothers.css";
 import ApplyNowButton from "./ApplyNowButton";
-import { SHOW_ALUMNI, alumni, brotherhood, eboard } from "./BrothersData";
+import { brotherhood, eboard } from "./BrothersData";
 
 const visible = (members) => members.filter((m) => !m.hidden);
 
@@ -94,19 +94,6 @@ export default function Members() {
             </div>
           </section>
         ))}
-
-        {/* ALUMNI */}
-        {SHOW_ALUMNI && (
-          <>
-            <hr className="m-divider" />
-            <h2 className="m-section-title">Alumni</h2>
-            <div className="m-card-grid">
-              {visible(alumni).map((m, i) => (
-                <MemberCard key={`a-${i}`} {...m} />
-              ))}
-            </div>
-          </>
-        )}
       </main>
     </div>
   );

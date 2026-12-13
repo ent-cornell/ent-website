@@ -1,0 +1,387 @@
+/* The member portal: a sidebar and a page, or the sign-in card. */
+.portal {
+  --line: #e6d8d4;
+  min-height: 75vh;
+  background: #fbf6f4;
+  color: #111;
+  font-family: "Montserrat", system-ui, sans-serif;
+}
+.portal h1,
+.portal h2 {
+  margin: 0;
+  font-family: "Kaisei Opti", serif;
+  font-weight: 800;
+  line-height: 1.15;
+}
+.portal h1 {
+  font-size: clamp(1.9rem, 4vw, 2.6rem);
+}
+.portal h2 {
+  font-size: 1.4rem;
+}
+.portal a:not(.portal-button) {
+  color: #6e1010;
+}
+.portal :focus-visible {
+  outline: 3px solid #d62828;
+  outline-offset: 2px;
+}
+
+/* Frame */
+.portal-frame {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  max-width: 1200px;
+  min-height: inherit;
+  margin: 0 auto;
+}
+.portal-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 48px 24px;
+  border-right: 1px solid var(--line);
+}
+.portal-nav a {
+  padding: 11px 14px;
+  border-radius: var(--ent-radius-card);
+  font-weight: 600;
+  text-decoration: none;
+}
+.portal-nav a:hover {
+  background: #f3e6e2;
+}
+.portal-nav a.active {
+  background: #6e1010;
+  color: #fff;
+}
+.portal-main {
+  padding: 48px clamp(20px, 4vw, 56px) 96px;
+}
+
+/* Controls */
+.portal input,
+.portal select {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 46px;
+  padding: 0 14px;
+  border: 1px solid #bfa9a4;
+  border-radius: var(--ent-radius-card);
+  background: #fff;
+  color: #111;
+  /* 16px or more: anything smaller makes iPhones zoom in on focus. */
+  font: inherit;
+  font-size: 1rem;
+}
+.portal-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  padding: 0 24px;
+  box-sizing: border-box;
+  border: 1px solid #6e1010;
+  border-radius: var(--ent-radius-button);
+  background: #6e1010;
+  color: #fff;
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.portal-button:hover {
+  background: #a91c1c;
+}
+.portal-button.is-outline {
+  background: transparent;
+  color: #6e1010;
+}
+.portal-button.is-outline:hover {
+  background: #f3e6e2;
+}
+.portal-link {
+  margin-left: 12px;
+  padding: 4px;
+  border: 0;
+  background: none;
+  color: #6e1010;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.portal-field {
+  display: grid;
+  gap: 8px;
+  max-width: 420px;
+  font-weight: 600;
+}
+
+/* Sign in */
+.portal-signin {
+  display: grid;
+  place-items: center;
+  min-height: inherit;
+  padding: 40px 20px;
+  box-sizing: border-box;
+}
+.portal-signin form {
+  box-sizing: border-box;
+  width: min(400px, 100%);
+  padding: 40px 32px;
+  border: 1px solid var(--line);
+  border-radius: var(--ent-radius-card);
+  background: #fff;
+}
+.portal-signin h1 {
+  margin-top: 18px;
+  font-size: 2rem;
+}
+.portal-signin p {
+  margin: 8px 0 26px;
+  color: #444;
+}
+.portal-signin .portal-error {
+  min-height: 1.4em;
+  margin: 10px 0 14px;
+  color: #a91c1c;
+  font-size: 0.92rem;
+  line-height: 1.4;
+}
+.portal-signin .portal-button {
+  width: 100%;
+}
+
+/* Directory */
+.portal-search {
+  display: flex;
+  gap: 12px;
+  margin-top: 26px;
+}
+.portal-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 14px;
+  margin-top: 14px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--ent-radius-card);
+}
+.portal-filters[hidden] {
+  display: none;
+}
+.portal-filters label {
+  display: grid;
+  gap: 6px;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.portal-count {
+  display: block;
+  min-height: 32px;
+  margin: 18px 0 10px;
+  color: #444;
+  font-size: 0.95rem;
+}
+.portal-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.portal-card,
+.portal-semester,
+.portal-profile {
+  border: 1px solid var(--line);
+  border-radius: var(--ent-radius-card);
+  background: #fff;
+}
+.portal-card summary {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 18px;
+  list-style: none;
+  cursor: pointer;
+}
+.portal summary::-webkit-details-marker {
+  display: none;
+}
+.portal summary:hover {
+  background: #fdf9f7;
+}
+/* The arrow: points left when closed and down when open. */
+.portal summary::after {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-left: auto;
+  border: solid #6e1010;
+  border-width: 0 0 2px 2px;
+  transform: rotate(45deg);
+  transition: transform 0.2s ease;
+}
+.portal details[open] > summary::after {
+  transform: rotate(-45deg);
+}
+.portal-avatar {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: #f3e6e2;
+  object-fit: cover;
+}
+.portal-card-text {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.portal-card-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  font-weight: 700;
+}
+.portal-card-line {
+  color: #444;
+  font-size: 0.93rem;
+  line-height: 1.4;
+}
+.portal-card-place {
+  margin-left: auto;
+  color: #444;
+  font-size: 0.93rem;
+}
+.portal-card-place + .portal-card-text,
+.portal summary:has(.portal-card-place)::after {
+  margin-left: 0;
+}
+.portal-tag {
+  padding: 3px 9px;
+  border-radius: var(--ent-radius-button);
+  background: #f3e6e2;
+  color: #6e1010;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.portal-tag.is-role {
+  background: #6e1010;
+  color: #fff;
+}
+.portal-details {
+  padding: 4px 18px 22px 90px;
+}
+.portal dl {
+  margin: 0;
+}
+.portal-details dl {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+.portal-details dl > div,
+.portal-positions > div {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr);
+  gap: 16px;
+  line-height: 1.5;
+}
+.portal dt {
+  color: #6e5856;
+  font-size: 0.93rem;
+}
+.portal dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.portal-empty {
+  margin: 0;
+  padding: 18px 0;
+  color: #444;
+  line-height: 1.5;
+}
+
+/* History */
+.portal-main section {
+  margin-top: 36px;
+}
+.portal-semester {
+  margin-top: 12px;
+}
+.portal-semester summary {
+  display: flex;
+  align-items: center;
+  padding: 16px 20px;
+  font-weight: 700;
+  list-style: none;
+  cursor: pointer;
+}
+.portal-positions,
+.portal-semester .portal-empty {
+  padding: 4px 20px 20px;
+}
+.portal-positions > div {
+  grid-template-columns: 220px minmax(0, 1fr);
+  padding: 8px 0;
+}
+
+/* Account */
+.portal-main > .portal-field {
+  margin-top: 26px;
+}
+.portal-main > p {
+  line-height: 1.5;
+}
+.portal-profile {
+  margin: 22px 0;
+}
+.portal-profile-head {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 20px 18px 14px;
+}
+
+@media (max-width: 768px) {
+  .portal-frame {
+    display: block;
+  }
+  .portal-nav {
+    flex-direction: row;
+    padding: 14px 16px;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .portal-nav a {
+    flex: 1;
+    padding: 12px 6px;
+    text-align: center;
+  }
+  .portal-main {
+    padding: 30px 16px 64px;
+  }
+  .portal-card summary {
+    gap: 12px;
+    padding: 12px 14px;
+  }
+  .portal-details {
+    padding: 4px 14px 18px;
+  }
+  .portal-details dl > div,
+  .portal-positions > div {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .portal summary::after {
+    transition: none;
+  }
+}
