@@ -40,7 +40,7 @@ forms import too.
 
 | Collection     | One record is…                                  | Links to                                             |
 | -------------- | ----------------------------------------------- | ---------------------------------------------------- |
-| `people`       | A brother, new member or alum                   | `bigId` → people                                     |
+| `people`       | A brother, new member or alum                   | `bigId` → people (the lineage map's tree)            |
 | `ventures`     | A company or project founded by members         | `founderIds` → people                                |
 | `contacts`     | A professional ENT has worked with              | `ownerIds` → people (point of contact)               |
 | `interactions` | One time we worked with professionals or a firm | `contactIds` → contacts, `personIds` → people        |

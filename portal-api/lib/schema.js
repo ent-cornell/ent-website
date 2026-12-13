@@ -202,7 +202,10 @@ export const SCHEMA = {
       openTo: { type: "enumList", label: "Open to", options: OPEN_TO },
       involvement: { type: "text", label: "Campus involvement", max: 400 },
       hobbies: { type: "text", label: "Hobbies", max: 400 },
+      // The lineage map draws a tree from bigId: a person's big, and through them the line.
+      // The server rejects a big that would make a loop (yourself, or one of your littles).
       bigId: { type: "ref", label: "Big", of: "people" },
+      family: { type: "string", label: "Family name", max: 60 },
       photo: { type: "photo", label: "Photo" },
       hidden: { type: "bool", label: "Hidden from the directory", adminOnly: true },
       sources: SOURCES,
