@@ -12,6 +12,8 @@
     "db:up": "docker compose up -d --wait db",
     "db:down": "docker compose down",
     "db:migrate": "node scripts/migrate.mjs",
+    "db:seed": "node scripts/import.mjs",
+    "db:export": "node scripts/export.mjs",
     "db:reset": "node scripts/reset.mjs",
     "db:psql": "docker compose exec db psql -U ent -d ent_portal"
   },
