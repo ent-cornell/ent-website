@@ -1,0 +1,404 @@
+// The brothers portal's data contract, shared by the API (validation) and the site (forms,
+// labels and filters). Pure data and small helpers, with no Node or browser APIs, so both
+// sides import the same file and can never disagree about a field.
+//
+// Every record also carries system fields the server sets: id, createdAt, updatedAt,
+// createdBy, updatedBy and deletedAt. People also carry `claimed`; see the README.
+
+export const COLLECTIONS = [
+  "people",
+  "ventures",
+  "contacts",
+  "interactions",
+  "competitions",
+  "resources",
+  "classes",
+];
+
+// Record ids look like `p_k3x9m2q7wd`: the collection's prefix, then 10 random characters.
+export const ID_PREFIX = {
+  people: "p",
+  ventures: "v",
+  contacts: "c",
+  interactions: "i",
+  competitions: "pc",
+  resources: "r",
+  classes: "k",
+};
+
+export const ID_PATTERN = /^(p|v|c|i|pc|r|k)_[a-z0-9]{10}$/;
+
+export const LIMITS = {
+  maxRecordsPerCollection: 5000,
+  maxBodyBytes: 256 * 1024,
+  maxImportBytes: 4 * 1024 * 1024,
+  maxPhotoBytes: 1_500_000,
+  minPasswordLength: 8,
+  maxActorLength: 80,
+};
+
+export const PERSON_STATUS = [
+  { value: "new_member", label: "New member" },
+  { value: "active", label: "Active brother" },
+  { value: "away", label: "Away" },
+  { value: "alumni", label: "Alumni" },
+];
+
+export const OPEN_TO = [
+  { value: "coffee_chats", label: "Coffee chats" },
+  { value: "mentoring", label: "Mentoring" },
+  { value: "referrals", label: "Referrals" },
+  { value: "cofounder", label: "Finding a cofounder" },
+  { value: "hiring", label: "Hiring" },
+  { value: "advising", label: "Advising ventures" },
+];
+
+export const VENTURE_CATEGORIES = [
+  { value: "Tech", label: "Tech" },
+  { value: "AI", label: "AI" },
+  { value: "Fintech", label: "Fintech" },
+  { value: "Consumer", label: "Consumer" },
+  { value: "Food & Beverage", label: "Food & Beverage" },
+  { value: "Fashion", label: "Fashion" },
+  { value: "Retail", label: "Retail" },
+  { value: "Travel", label: "Travel" },
+  { value: "Health", label: "Health" },
+  { value: "Climate & Energy", label: "Climate & Energy" },
+  { value: "Education", label: "Education" },
+  { value: "Media & Creative", label: "Media & Creative" },
+  { value: "Marketplace", label: "Marketplace" },
+  { value: "Hardware", label: "Hardware" },
+  { value: "Services", label: "Services" },
+  { value: "Social Impact", label: "Social Impact" },
+  { value: "Other", label: "Other" },
+];
+
+export const VENTURE_STAGES = [
+  { value: "idea", label: "Idea" },
+  { value: "building", label: "Building" },
+  { value: "launched", label: "Launched" },
+  { value: "revenue", label: "Revenue" },
+  { value: "funded", label: "Funded" },
+  { value: "acquired", label: "Acquired" },
+  { value: "closed", label: "Closed" },
+];
+
+export const CONTACT_CATEGORIES = [
+  { value: "investor", label: "Investor / VC" },
+  { value: "founder", label: "Founder" },
+  { value: "operator", label: "Operator / executive" },
+  { value: "corporate", label: "Corporate partner" },
+  { value: "faculty", label: "Faculty / staff" },
+  { value: "program", label: "Cornell program" },
+  { value: "recruiter", label: "Recruiter" },
+  { value: "alumni", label: "Cornell alum (not ENT)" },
+  { value: "other", label: "Other" },
+];
+
+export const WARMTH = [
+  { value: "cold", label: "Cold" },
+  { value: "warm", label: "Warm" },
+  { value: "strong", label: "Strong" },
+];
+
+export const INTERACTION_TYPES = [
+  { value: "speaker", label: "Speaker event" },
+  { value: "judge", label: "Pitch comp judge" },
+  { value: "trek", label: "Trek / company visit" },
+  { value: "workshop", label: "Workshop" },
+  { value: "panel", label: "Panel" },
+  { value: "coffee_chat", label: "Coffee chat" },
+  { value: "mentorship", label: "Mentorship" },
+  { value: "sponsorship", label: "Sponsorship" },
+  { value: "outreach", label: "Outreach" },
+  { value: "networking", label: "Networking event" },
+  { value: "other", label: "Other" },
+];
+
+export const RESOURCE_CATEGORIES = [
+  { value: "nme", label: "NME curriculum" },
+  { value: "pitching", label: "Pitching and decks" },
+  { value: "fundraising", label: "Fundraising" },
+  { value: "legal", label: "Legal and incorporation" },
+  { value: "product", label: "Product and engineering" },
+  { value: "design", label: "Design and branding" },
+  { value: "growth", label: "Marketing and growth" },
+  { value: "cornell", label: "Cornell programs" },
+  { value: "perks", label: "Perks and credits" },
+  { value: "careers", label: "Recruiting and careers" },
+  { value: "templates", label: "Templates" },
+  { value: "reading", label: "Reading" },
+  { value: "other", label: "Other" },
+];
+
+// Field types and what the server accepts for each:
+//   string  one line, trimmed, at most `max` characters
+//   text    multi-line, trimmed, at most `max` characters
+//   email   an email address, lowercased
+//   url     an absolute http(s) URL, at most 500 characters
+//   urls    a list of such URLs, at most `maxItems`
+//   date    YYYY-MM-DD
+//   year    a whole year from 1950 to 2100
+//   int     a whole number from `min` to `max`
+//   bool    true or false
+//   enum    one `options` value
+//   enumList  a list of `options` values, no repeats
+//   tags    a list of short strings (each at most `max`), at most `maxItems`, no repeats
+//   ref     the id of one record in collection `of`
+//   refs    ids of records in collection `of`, at most `maxItems`, no repeats
+//   objects a list of objects shaped by `fields`, at most `maxItems`
+//   photo   a site image path ("/headshots-fall2026/x.webp") or an upload ("upload:<id>")
+//   sources where a fact came from: [{ kind, ref, asOf }], at most 10
+// Fields marked `adminOnly` can only be set by an admin session.
+const SOURCES = { type: "sources", label: "Sources" };
+
+export const SCHEMA = {
+  people: {
+    label: "People",
+    singular: "Person",
+    titleField: "name",
+    fields: {
+      name: { type: "string", label: "Full name", max: 120, required: true },
+      status: { type: "enum", label: "Status", options: PERSON_STATUS, required: true },
+      pledgeClass: { type: "string", label: "Pledge class", max: 40 },
+      gradYear: { type: "year", label: "Graduation year" },
+      email: { type: "email", label: "Email" },
+      majors: { type: "string", label: "Major(s)", max: 200 },
+      minors: { type: "string", label: "Minor(s)", max: 200 },
+      college: { type: "string", label: "College", max: 120 },
+      hometown: { type: "string", label: "Hometown", max: 120 },
+      location: { type: "string", label: "Current city", max: 120 },
+      headline: { type: "string", label: "Headline", max: 160 },
+      currentTitle: { type: "string", label: "Current title", max: 120 },
+      currentCompany: { type: "string", label: "Current company", max: 120 },
+      industries: { type: "tags", label: "Industries", max: 40, maxItems: 12 },
+      skills: { type: "tags", label: "Skills", max: 40, maxItems: 20 },
+      experience: {
+        type: "objects",
+        label: "Experience",
+        maxItems: 15,
+        fields: {
+          title: { type: "string", label: "Title", max: 120, required: true },
+          org: { type: "string", label: "Organization", max: 120, required: true },
+          start: { type: "string", label: "Start", max: 20 },
+          end: { type: "string", label: "End", max: 20 },
+          description: { type: "text", label: "Description", max: 400 },
+        },
+      },
+      positions: {
+        type: "objects",
+        label: "ENT positions",
+        maxItems: 10,
+        fields: {
+          title: { type: "string", label: "Position", max: 80, required: true },
+          term: { type: "string", label: "Term", max: 40 },
+        },
+      },
+      linkedin: { type: "url", label: "LinkedIn" },
+      website: { type: "url", label: "Website" },
+      bio: { type: "text", label: "Bio", max: 1500 },
+      askMeAbout: { type: "text", label: "Ask me about", max: 400 },
+      lookingFor: { type: "text", label: "Looking for", max: 400 },
+      openTo: { type: "enumList", label: "Open to", options: OPEN_TO },
+      involvement: { type: "text", label: "Campus involvement", max: 400 },
+      hobbies: { type: "text", label: "Hobbies", max: 400 },
+      bigId: { type: "ref", label: "Big", of: "people" },
+      photo: { type: "photo", label: "Photo" },
+      hidden: { type: "bool", label: "Hidden from the directory", adminOnly: true },
+      sources: SOURCES,
+    },
+  },
+  ventures: {
+    label: "Ventures",
+    singular: "Venture",
+    titleField: "name",
+    fields: {
+      name: { type: "string", label: "Name", max: 120, required: true },
+      tagline: { type: "string", label: "One-liner", max: 200 },
+      description: { type: "text", label: "Description", max: 2000 },
+      category: { type: "enum", label: "Category", options: VENTURE_CATEGORIES },
+      stage: { type: "enum", label: "Stage", options: VENTURE_STAGES },
+      foundedYear: { type: "year", label: "Founded" },
+      location: { type: "string", label: "Based in", max: 120 },
+      founderIds: { type: "refs", label: "Founders in ENT", of: "people", maxItems: 10 },
+      otherFounders: { type: "string", label: "Other founders", max: 200 },
+      website: { type: "url", label: "Website" },
+      instagram: { type: "url", label: "Instagram" },
+      linkedin: { type: "url", label: "LinkedIn" },
+      deckUrl: { type: "url", label: "Pitch deck" },
+      programs: { type: "tags", label: "Programs and accelerators", max: 60, maxItems: 10 },
+      awards: { type: "tags", label: "Awards", max: 80, maxItems: 10 },
+      funding: { type: "string", label: "Funding", max: 120 },
+      hiring: { type: "bool", label: "Hiring" },
+      lookingFor: { type: "text", label: "Looking for", max: 400 },
+      logo: { type: "photo", label: "Logo" },
+      sources: SOURCES,
+    },
+  },
+  contacts: {
+    label: "Network",
+    singular: "Professional",
+    titleField: "name",
+    fields: {
+      name: { type: "string", label: "Full name", max: 120, required: true },
+      title: { type: "string", label: "Title", max: 120 },
+      organization: { type: "string", label: "Organization", max: 120 },
+      category: { type: "enum", label: "Category", options: CONTACT_CATEGORIES },
+      email: { type: "email", label: "Email" },
+      linkedin: { type: "url", label: "LinkedIn" },
+      website: { type: "url", label: "Website" },
+      location: { type: "string", label: "City", max: 120 },
+      tags: { type: "tags", label: "Tags", max: 40, maxItems: 10 },
+      canHelpWith: { type: "text", label: "Can help with", max: 400 },
+      notes: { type: "text", label: "Notes", max: 2000 },
+      ownerIds: { type: "refs", label: "Point of contact", of: "people", maxItems: 10 },
+      warmth: { type: "enum", label: "Relationship", options: WARMTH },
+      doNotContact: { type: "bool", label: "Do not contact" },
+      sources: SOURCES,
+    },
+  },
+  interactions: {
+    label: "Interactions",
+    singular: "Interaction",
+    titleField: "title",
+    fields: {
+      date: { type: "date", label: "Date", required: true },
+      type: { type: "enum", label: "Type", options: INTERACTION_TYPES, required: true },
+      title: { type: "string", label: "Title", max: 160, required: true },
+      organization: { type: "string", label: "Organization", max: 120 },
+      contactIds: { type: "refs", label: "Professionals", of: "contacts", maxItems: 20 },
+      personIds: { type: "refs", label: "Brothers involved", of: "people", maxItems: 60 },
+      summary: { type: "text", label: "What happened", max: 2000 },
+      outcome: { type: "text", label: "Outcome and follow-ups", max: 600 },
+      links: { type: "urls", label: "Links", maxItems: 5 },
+      sources: SOURCES,
+    },
+  },
+  competitions: {
+    label: "Pitch competitions",
+    singular: "Pitch competition",
+    titleField: "name",
+    fields: {
+      name: { type: "string", label: "Name", max: 120, required: true },
+      date: { type: "date", label: "Date" },
+      semester: { type: "string", label: "Semester", max: 40 },
+      pledgeClass: { type: "string", label: "Pledge class", max: 40 },
+      location: { type: "string", label: "Location", max: 120 },
+      format: { type: "text", label: "Format", max: 400 },
+      judgeIds: { type: "refs", label: "Judges", of: "contacts", maxItems: 12 },
+      judgeNames: { type: "string", label: "Other judges", max: 400 },
+      placements: {
+        type: "objects",
+        label: "Results",
+        maxItems: 10,
+        fields: {
+          place: { type: "string", label: "Place", max: 40, required: true },
+          ventureId: { type: "ref", label: "Venture", of: "ventures" },
+          ventureName: { type: "string", label: "Venture name", max: 120 },
+          personIds: { type: "refs", label: "Team", of: "people", maxItems: 8 },
+          teamNames: { type: "string", label: "Team (names)", max: 200 },
+          prize: { type: "string", label: "Prize", max: 120 },
+        },
+      },
+      notes: { type: "text", label: "Notes", max: 2000 },
+      links: { type: "urls", label: "Links", maxItems: 5 },
+      sources: SOURCES,
+    },
+  },
+  resources: {
+    label: "Resources",
+    singular: "Resource",
+    titleField: "title",
+    fields: {
+      title: { type: "string", label: "Title", max: 160, required: true },
+      url: { type: "url", label: "Link" },
+      category: {
+        type: "enum",
+        label: "Category",
+        options: RESOURCE_CATEGORIES,
+        required: true,
+      },
+      description: { type: "text", label: "Description", max: 600 },
+      tags: { type: "tags", label: "Tags", max: 40, maxItems: 10 },
+      pinned: { type: "bool", label: "Pinned" },
+      sources: SOURCES,
+    },
+  },
+  classes: {
+    label: "Pledge classes",
+    singular: "Pledge class",
+    titleField: "name",
+    fields: {
+      name: { type: "string", label: "Name", max: 40, required: true },
+      semester: { type: "string", label: "Semester", max: 40 },
+      order: { type: "int", label: "Order", min: 0, max: 999 },
+      notes: { type: "text", label: "Notes", max: 400 },
+    },
+  },
+};
+
+export const GREEK_LETTERS = [
+  "Alpha",
+  "Beta",
+  "Gamma",
+  "Delta",
+  "Epsilon",
+  "Zeta",
+  "Eta",
+  "Theta",
+  "Iota",
+  "Kappa",
+  "Lambda",
+  "Mu",
+  "Nu",
+  "Xi",
+  "Omicron",
+  "Pi",
+  "Rho",
+  "Sigma",
+  "Tau",
+  "Upsilon",
+  "Phi",
+  "Chi",
+  "Psi",
+  "Omega",
+];
+
+// The position of a class name in the Greek sequence: "Xi" is 13, "Alpha Beta" is 25.
+// Returns -1 for a name that isn't one or two Greek letters.
+export function classIndex(name) {
+  const words = String(name ?? "")
+    .replace(/\s+class$/i, "")
+    .trim()
+    .split(/\s+/)
+    .map((word) =>
+      GREEK_LETTERS.findIndex((letter) => letter.toLowerCase() === word.toLowerCase()),
+    );
+  if (words.length === 1 && words[0] >= 0) return words[0];
+  if (words.length === 2 && words.every((index) => index >= 0)) {
+    return GREEK_LETTERS.length * (words[0] + 1) + words[1];
+  }
+  return -1;
+}
+
+// The class after the latest one: after "Xi" comes "Omicron", after "Omega" "Alpha Alpha".
+export function nextClassName(existingNames) {
+  const latest = Math.max(-1, ...existingNames.map(classIndex));
+  const next = latest + 1;
+  if (next < GREEK_LETTERS.length) return GREEK_LETTERS[next];
+  const first = Math.floor(next / GREEK_LETTERS.length) - 1;
+  return `${GREEK_LETTERS[first]} ${GREEK_LETTERS[next % GREEK_LETTERS.length]}`;
+}
+
+// "2026-12-03" is "Fall 2026"; January to May is Spring, June to August Summer.
+export function semesterForDate(date) {
+  const match = /^(\d{4})-(\d{2})/.exec(String(date ?? ""));
+  if (!match) return "";
+  const month = Number(match[2]);
+  const season = month <= 5 ? "Spring" : month <= 8 ? "Summer" : "Fall";
+  return `${season} ${match[1]}`;
+}
+
+export function optionLabel(options, value) {
+  return options.find((option) => option.value === value)?.label ?? value ?? "";
+}
