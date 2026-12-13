@@ -14,6 +14,7 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 
 ### Changed
 
+- New photo for Mahin Hardaway, cropped from the recruitment page's group picture.
 - The recruitment section shows Finn Clancy drawn in characters instead of the 3D rocket, on
   phones too. He gets angry when the pointer (or a tap) touches him, and calms down after.
   three.js, gsap and the 3D models are gone, about 1 MB of JavaScript less.
