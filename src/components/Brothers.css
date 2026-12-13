@@ -82,7 +82,7 @@
   font-family: "Kaisei Opti", serif; /* new font */
   font-size: 1.8rem; /* was 1.15rem */
   font-weight: 800; /* keep it bold */
-  color: #6e1010;
+  color: #111;
   margin: 0.8rem 0 0.8rem; /* a bit more breathing room below */
 }
 
@@ -109,7 +109,7 @@
 .m-card {
   background: #fff;
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: var(--ent-radius-card);
   box-shadow: var(--shadow);
   overflow: hidden;
   display: grid;
@@ -175,20 +175,14 @@
   color: #fff;
   text-decoration: none;
   padding: 0.6rem 0; /* vertical padding only */
-  border-radius: 10px; /* match card corners on bottom */
+  border-radius: var(--ent-radius-button);
   font-family: "Kaisei Opti", serif;
   font-size: 1rem;
   font-weight: 600;
-  transition:
-    background 0.25s ease,
-    transform 0.1s ease;
   box-shadow: 0 -1px 0 var(--border) inset;
 }
 .m-btn:hover {
   background: #a91c1c;
-}
-.m-btn:active {
-  transform: translateY(1px);
 }
 
 /* ===== responsive ===== */

@@ -4,13 +4,62 @@
   justify-content: space-between;
   align-items: center;
   padding: 1rem 2rem;
-  background: white;
-  border-bottom: 1px solid #ddd;
+  background: #6e1010;
+  border-bottom: 1px solid #6e1010;
   font-family: "Montserrat", system-ui, sans-serif;
   position: sticky;
   top: 0;
   z-index: 1000;
   font-weight: 600;
+}
+
+.navbar-home {
+  position: fixed;
+  left: 0;
+  right: 0;
+  background: transparent;
+  border-bottom-color: transparent;
+}
+
+/* The hero runs from pale pink to a deep rose: only a near-black maroon reads on both. */
+.navbar-home .nav-links a,
+.navbar-home .nav-links a.active {
+  color: #2b0707;
+}
+
+.navbar .hamburger .bar {
+  background: white;
+}
+
+.navbar .logo-img {
+  filter: brightness(0) invert(1);
+}
+
+.navbar-home .hamburger .bar {
+  background: #2b0707;
+}
+
+.navbar-home .logo-img {
+  filter: brightness(0.24) saturate(1.25);
+}
+
+/* Solid once the venture wall takes over, and whenever the phone menu is open. */
+.navbar-home-solid {
+  background: #6e1010;
+  border-bottom-color: #6e1010;
+}
+
+.navbar-home-solid .nav-links a,
+.navbar-home-solid .nav-links a.active {
+  color: white;
+}
+
+.navbar-home-solid .hamburger .bar {
+  background: white;
+}
+
+.navbar-home-solid .logo-img {
+  filter: brightness(0) invert(1);
 }
 
 .nav-left {
@@ -19,10 +68,11 @@
 }
 
 .logo-img {
-  height: 50px;
-  width: 100px;
-  object-fit: cover;
+  height: 46px;
+  width: 122px;
+  object-fit: contain;
   display: block;
+  filter: brightness(0.55) saturate(1.25);
 }
 
 /* DESKTOP: hover opens dropdown */
@@ -68,20 +118,37 @@
 /* links */
 .nav-links a,
 .nav-links .nav-link {
-  color: black;
+  position: relative;
+  color: white;
   text-decoration: none;
   cursor: pointer;
-  transition: color 0.3s ease;
+  transition: none;
 }
 
-.nav-links a:hover,
-.nav-links .nav-link:hover {
-  color: #d62828;
+.nav-links a::after,
+.nav-links .nav-link::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -6px;
+  width: 0;
+  height: 2px;
+  background: currentColor;
+  transition: width 0.25s ease;
+}
+
+.nav-links a:hover::after,
+.nav-links .nav-link:hover::after {
+  width: 100%;
 }
 
 .nav-links a.active {
-  color: #d62828;
+  color: white;
   font-weight: bold;
+}
+
+.nav-links a.active::after {
+  width: 100%;
 }
 
 /* ========== DROPDOWN (DESKTOP) ========== */
@@ -102,7 +169,7 @@
   top: 100%;
   left: 0;
 
-  background: white;
+  background: #6e1010;
   min-width: 180px;
   padding: 0.4rem 0;
 
@@ -119,26 +186,26 @@
 .dropdown-menu a {
   display: block;
   padding: 0.6rem 1rem;
-  color: black;
+  color: white;
   font-size: 0.95rem;
 }
 
 .dropdown-menu a:hover {
-  background: #f7f7f7;
-  color: #d62828;
+  background: #7d1717;
+  color: white;
 }
 
 .nav-link-btn {
   all: unset;
   font-family: "Montserrat", system-ui, sans-serif;
   font-size: clamp(1.2rem, 1.6vw, 1rem);
-  color: black;
+  color: white;
   cursor: pointer;
   transition: color 0.3s ease;
 }
 
 .nav-link-btn:hover {
-  color: #d62828;
+  color: #ffd6d6;
 }
 
 .nav-dropdown {
@@ -222,7 +289,7 @@
     top: 64px;
     left: 0;
     right: 0;
-    background: white;
+    background: #6e1010;
     display: none;
     flex-direction: column;
     padding: 0.5rem 1rem;
@@ -235,7 +302,7 @@
 
   /* Top-level items */
   .nav-links > li {
-    border-bottom: 1px solid #f1f1f1;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.18);
   }
 
   /* ABOUT button */
@@ -245,7 +312,7 @@
     align-items: center;
     font-family: "Montserrat", system-ui, sans-serif;
     font-size: clamp(1.2rem, 1.6vw, 1rem);
-    color: black;
+    color: white;
     cursor: pointer;
     line-height: 1;
     font-weight: 700;
@@ -253,7 +320,7 @@
   }
 
   .nav-link-btn:hover {
-    color: #d62828;
+    color: #ffd6d6;
   }
 
   /* Dropdown menu under About */
@@ -276,11 +343,11 @@
   .dropdown-menu a {
     font-size: 0.95rem;
     font-weight: 600;
-    color: #000;
+    color: white;
   }
 
   .dropdown-menu a:hover {
-    color: #d62828;
+    color: #ffd6d6;
   }
 }
 
@@ -301,8 +368,8 @@
   }
 
   .logo-img {
-    height: 44px;
-    width: 92px;
+    height: 40px;
+    width: 84px;
   }
 
   .nav-links {

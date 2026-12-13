@@ -145,7 +145,7 @@
 .nl-preview-frame {
   position: relative;
   margin: 0;
-  border-radius: 12px;
+  border-radius: var(--ent-radius-card);
   overflow: hidden;
   background: #f7f7f7;
   box-shadow: var(--shadow);
@@ -159,7 +159,7 @@
   width: 100%;
   height: auto;
   display: block;
-  border-radius: 10px;
+  border-radius: var(--ent-radius-card);
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.12);
   margin: 0 0 14px;
 }
@@ -181,7 +181,7 @@
   width: 42px;
   height: 42px;
   border: none;
-  border-radius: 999px;
+  border-radius: var(--ent-radius-button);
   display: grid;
   place-items: center;
   background: rgba(255, 255, 255, 0.96);
@@ -221,7 +221,7 @@
   border-spacing: 0;
   font-size: 0.95rem;
   box-shadow: var(--shadow);
-  border-radius: 12px;
+  border-radius: var(--ent-radius-card);
   overflow: hidden;
   background: #fff;
 }
@@ -282,7 +282,7 @@
   width: 44px;
   height: 44px;
   border: none;
-  border-radius: 999px;
+  border-radius: var(--ent-radius-button);
   background: rgba(255, 255, 255, 0.96);
   color: #111;
   font-size: 1.6rem;
@@ -312,7 +312,7 @@
   height: auto;
   display: block;
   margin: 0 0 18px;
-  border-radius: 12px;
+  border-radius: var(--ent-radius-card);
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
 }
 

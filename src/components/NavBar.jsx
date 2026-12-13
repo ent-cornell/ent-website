@@ -1,9 +1,12 @@
 import React, { useState, useEffect } from "react";
-import { NavLink } from "react-router-dom";
+import { NavLink, useLocation } from "react-router-dom";
 import "./NavBar.css";
 
 export default function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const { pathname } = useLocation();
+  const [pastSpotlight, setPastSpotlight] = useState(false);
+  const isHome = pathname === "/";
 
   const closeMenu = () => {
     setMenuOpen(false);
@@ -20,11 +23,32 @@ export default function Navbar() {
     return () => window.removeEventListener("resize", onResize);
   }, []);
 
+  // The hero writes its exit progress to the spotlight's --x. Watching that style, rather
+  // than the scroll, means the navbar never reads a value the hero has yet to update.
+  useEffect(() => {
+    const spotlight = isHome ? document.querySelector(".fh-spot") : null;
+    if (!spotlight) return undefined;
+
+    const update = () => {
+      const exit = Number.parseFloat(spotlight.style.getPropertyValue("--x")) || 0;
+      setPastSpotlight(exit >= 0.99);
+    };
+
+    update();
+    const observer = new MutationObserver(update);
+    observer.observe(spotlight, { attributes: true, attributeFilter: ["style"] });
+    return () => observer.disconnect();
+  }, [isHome]);
+
+  const classes = ["navbar"];
+  if (isHome) classes.push("navbar-home");
+  if (isHome && (pastSpotlight || menuOpen)) classes.push("navbar-home-solid");
+
   return (
-    <nav className="navbar">
+    <nav className={classes.join(" ")}>
       {/* LEFT LOGO */}
       <div className="nav-left">
-        <img src="/images/ENTTransparentLogo.png" alt="ENT Logo" className="logo-img" />
+        <img src="/logo_new.svg" alt="ENT Logo" className="logo-img" />
       </div>
 
       {/* HAMBURGER */}
@@ -47,29 +71,16 @@ export default function Navbar() {
           </NavLink>
         </li>
 
-        {/* ABOUT DROPDOWN */}
-        <li className="nav-dropdown">
-          <NavLink to="/about" className="nav-link-btn" onClick={closeMenu}>
+        <li>
+          <NavLink to="/about" onClick={closeMenu}>
             ABOUT
           </NavLink>
+        </li>
 
-          <ul className="dropdown-menu">
-            <li>
-              <NavLink to="/Values" onClick={closeMenu}>
-                VALUES
-              </NavLink>
-            </li>
-            <li>
-              <NavLink to="/studentVentures" onClick={closeMenu}>
-                STUDENT VENTURES
-              </NavLink>
-            </li>
-            <li>
-              <NavLink to="/SBC" onClick={closeMenu}>
-                SBC
-              </NavLink>
-            </li>
-          </ul>
+        <li>
+          <NavLink to="/studentVentures" onClick={closeMenu}>
+            VENTURES
+          </NavLink>
         </li>
 
         <li>

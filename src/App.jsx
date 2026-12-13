@@ -31,12 +31,11 @@ export default function App() {
   return (
     <BrowserRouter>
       <Routes>
-        {/* The home has its own nav and footer, outside the shared layout. */}
-        <Route path="/" element={<FoundersHome />} />
-        {/* The redesign was previewed at /new; old links land on the home. */}
-        <Route path="/new" element={<Navigate to="/" replace />} />
-        {/* Every other page shares the original NavBar and Footer. */}
+        {/* Every page shares the same NavBar and Footer. */}
         <Route element={<Layout />}>
+          <Route path="/" element={<FoundersHome />} />
+          {/* The redesign was previewed at /new; old links land on the home. */}
+          <Route path="/new" element={<Navigate to="/" replace />} />
           <Route path="/newsletter" element={<Newsletter />} />
           <Route path="/newsletter/:id" element={<NewsletterPage />} />
           <Route path="/brothers" element={<Brothers />} />

@@ -89,7 +89,7 @@
   width: 100%;
   height: 280px;
   object-fit: cover;
-  border-radius: 14px;
+  border-radius: var(--ent-radius-card);
   box-shadow: var(--shadow);
   display: block;
 }
@@ -118,22 +118,16 @@
   color: #fff;
   text-decoration: none;
   padding: 0.7rem 1.4rem;
-  border-radius: 12px;
+  border-radius: var(--ent-radius-button);
   font-family: "Kaisei Opti", serif;
-  transition:
-    background 0.25s ease,
-    transform 0.1s ease;
   box-shadow: 0 4px 8px rgb(0 0 0 / 15%);
 }
 .nl-btn:hover {
   background: #a91c1c;
 }
-.nl-btn:active {
-  transform: translateY(1px);
-}
 .nl-btn--small {
   padding: 0.55rem 1.1rem;
-  border-radius: 10px;
+  border-radius: var(--ent-radius-button);
   align-self: flex-start; /* don’t stretch across the column */
   width: fit-content; /* size to its content */
   max-width: 180px; /* hard cap just in case */
@@ -159,14 +153,14 @@
   gap: 14px;
   align-items: center;
   padding: 10px;
-  border-radius: 14px;
+  border-radius: var(--ent-radius-card);
 }
 
 .nl-card-media img {
   width: 190px; /* was 155px */
   height: 220px; /* keep height similar so it feels wider */
   object-fit: cover;
-  border-radius: 14px;
+  border-radius: var(--ent-radius-card);
   display: block;
   box-shadow: var(--shadow);
 }

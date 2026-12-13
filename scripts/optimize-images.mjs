@@ -35,6 +35,8 @@ const MAX_WIDTH = [
 const KEEP = new Set([
   "favicon.ico",
   "apple-touch-icon.png",
+  "emblem-192.png",
+  "emblem-512.png",
   "ENTLogo192.png",
   "ENTLogo512.png",
   "ENTTransparentLogo.png",

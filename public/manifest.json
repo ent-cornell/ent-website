@@ -3,17 +3,17 @@
   "name": "Epsilon Nu Tau — Cornell’s Entrepreneurship Fraternity",
   "icons": [
     {
-      "src": "favicon.ico",
-      "sizes": "64x64 32x32 24x24 16x16",
-      "type": "image/x-icon"
+      "src": "emblem.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
     },
     {
-      "src": "ENTLogo192.png",
+      "src": "emblem-192.png",
       "type": "image/png",
       "sizes": "192x192"
     },
     {
-      "src": "ENTLogo512.png",
+      "src": "emblem-512.png",
       "type": "image/png",
       "sizes": "512x512"
     }

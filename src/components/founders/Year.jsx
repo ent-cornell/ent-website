@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { yearMoments } from "./foundersData";
 
 // "A year at ENT": the section pins and, as the visitor scrolls down, a film strip of the
-// chapter's year slides past sideways, fall to spring. A rule at the top fills with the
-// year. `progress` is 0 when the section reaches the top of the screen, 1 when it leaves.
+// chapter's year slides past sideways. `progress` is 0 when the section reaches the top
+// of the screen, 1 when it leaves.
 function usePinnedProgress(ref) {
   const [progress, setProgress] = useState(0);
   useEffect(() => {
@@ -34,7 +34,6 @@ function usePinnedProgress(ref) {
 export default function Year() {
   const ref = useRef(null);
   const progress = usePinnedProgress(ref);
-  const firstSpring = yearMoments.findIndex((m) => m.season === "Spring");
   return (
     <section
       ref={ref}
@@ -48,23 +47,11 @@ export default function Year() {
           <h2 id="fh-year-title" className="fh-section-title">
             A year at ENT
           </h2>
-          {/* The year as a rule that fills with the scroll, fall on the left, spring on the right. */}
-          <div className="fh-mono fh-year-rule" aria-hidden="true">
-            <span>Fall</span>
-            <span style={{ left: `${(firstSpring / yearMoments.length) * 100}%` }}>Spring</span>
-            <i />
-          </div>
         </header>
         <ol className="fh-year-track">
-          {yearMoments.map((m, i) => (
+          {yearMoments.map((m) => (
             <li key={m.title} className="fh-year-moment">
               <figure>
-                <figcaption className="fh-mono fh-year-cap">
-                  <span>
-                    {String(i + 1).padStart(2, "0")} · {m.season}
-                  </span>
-                  <span>{m.place}</span>
-                </figcaption>
                 <img src={m.image} alt={m.alt} loading="lazy" width="1800" height="1200" />
               </figure>
               <h3>{m.title}</h3>

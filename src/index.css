@@ -1,3 +1,8 @@
+:root {
+  --ent-radius-card: 6px;
+  --ent-radius-button: 999px;
+}
+
 body {
   margin: 0;
   font-family:

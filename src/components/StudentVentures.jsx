@@ -3,6 +3,172 @@ import ReactDOM from "react-dom";
 import "./StudentVentures.css";
 import { studentventures } from "./StudentVenturesData";
 
+function VentureCard({ venture, onOpen, cardRef }) {
+  const imageRef = useRef(null);
+  const [hoverColor, setHoverColor] = useState("#111111");
+  const [buttonForeground, setButtonForeground] = useState("#111111");
+  const ventureUrl = venture.link
+    ? venture.link.startsWith("http")
+      ? venture.link
+      : `https://${venture.link}`
+    : "";
+
+  useEffect(() => {
+    const image = imageRef.current;
+    if (!image) return;
+
+    const sampleAverage = () => {
+      try {
+        const canvas = document.createElement("canvas");
+        canvas.width = 32;
+        canvas.height = 32;
+        const context = canvas.getContext("2d", { willReadFrequently: true });
+        if (!context) return;
+        context.drawImage(image, 0, 0, 32, 32);
+        const pixels = context.getImageData(0, 0, 32, 32).data;
+        let darkest = [255, 255, 255];
+        let brightest = [0, 0, 0];
+        let darkLuminance = 255 * 1000;
+        let brightLuminance = 0;
+        let averageRed = 0;
+        let averageGreen = 0;
+        let averageBlue = 0;
+        let sampleCount = 0;
+        let vividCandidate = null;
+        let vividScore = -1;
+
+        const srgbToLinear = (channel) => {
+          const value = channel / 255;
+          return value <= 0.04045 ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4);
+        };
+        const relativeLuminance = (rgb) =>
+          0.2126 * srgbToLinear(rgb[0]) +
+          0.7152 * srgbToLinear(rgb[1]) +
+          0.0722 * srgbToLinear(rgb[2]);
+
+        for (let i = 0; i < pixels.length; i += 4) {
+          if (pixels[i + 3] < 128) continue;
+          const red = pixels[i];
+          const green = pixels[i + 1];
+          const blue = pixels[i + 2];
+          const luminance = red * 299 + green * 587 + blue * 114;
+          averageRed += red;
+          averageGreen += green;
+          averageBlue += blue;
+          sampleCount += 1;
+          if (luminance < darkLuminance) {
+            darkLuminance = luminance;
+            darkest = [red, green, blue];
+          }
+          if (luminance > brightLuminance) {
+            brightLuminance = luminance;
+            brightest = [red, green, blue];
+          }
+
+          const maxChannel = Math.max(red, green, blue);
+          const minChannel = Math.min(red, green, blue);
+          const saturation = maxChannel === 0 ? 0 : (maxChannel - minChannel) / maxChannel;
+          if (saturation < 0.35) continue;
+          const candidate = [red, green, blue];
+          const candidateLuminance = relativeLuminance(candidate);
+          if (candidateLuminance < 0.05 || candidateLuminance > 0.55) continue;
+          const score = saturation * 2 - Math.abs(candidateLuminance - 0.22);
+          if (score <= vividScore) continue;
+          vividScore = score;
+          vividCandidate = candidate;
+        }
+
+        if (sampleCount === 0) return;
+
+        const average = [
+          averageRed / sampleCount,
+          averageGreen / sampleCount,
+          averageBlue / sampleCount,
+        ];
+        const averageLuminance = relativeLuminance(average);
+        let chosen = vividCandidate ?? (averageLuminance < 0.5 ? brightest : darkest);
+        let chosenLuminance = relativeLuminance(chosen);
+
+        while (chosenLuminance > 0.175) {
+          chosen = [
+            Math.round(chosen[0] * 0.75),
+            Math.round(chosen[1] * 0.75),
+            Math.round(chosen[2] * 0.75),
+          ];
+          chosenLuminance = relativeLuminance(chosen);
+        }
+        const chosenColor = `rgb(${chosen[0]}, ${chosen[1]}, ${chosen[2]})`;
+        setHoverColor(chosenColor);
+        setButtonForeground(chosenColor);
+      } catch {
+        setHoverColor("#111111");
+        setButtonForeground("#111111");
+      }
+    };
+
+    if (image.complete) sampleAverage();
+    else image.addEventListener("load", sampleAverage, { once: true });
+
+    return () => image.removeEventListener("load", sampleAverage);
+  }, []);
+
+  return (
+    <article
+      className="venture-card"
+      ref={cardRef}
+      style={{
+        "--venture-average": hoverColor,
+        "--venture-foreground": "#ffffff",
+        "--venture-button-bg": "#ffffff",
+        "--venture-button-color": buttonForeground,
+      }}
+    >
+      <button
+        type="button"
+        className="venture-card-hit"
+        aria-label={`Read more about ${venture.title}`}
+        onClick={() => onOpen(venture)}
+      />
+      <div className="venture-img-wrap">
+        <img
+          ref={imageRef}
+          src={venture.img}
+          alt={venture.title}
+          className="venture-img"
+          loading="lazy"
+        />
+      </div>
+      {/* The card's button already names the venture for screen readers. */}
+      <div className="venture-caption" aria-hidden="true">
+        {venture.title}
+      </div>
+      <div className="venture-hover">
+        <h3>{venture.title}</h3>
+        <p>{venture.tagline || venture.desc}</p>
+        {venture.founder && (
+          <p className="venture-hover-founder">
+            Founded by <span>{venture.founder}</span>
+          </p>
+        )}
+        {ventureUrl ? (
+          <a
+            href={ventureUrl}
+            className="venture-card-info"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Learn more
+          </a>
+        ) : (
+          <button type="button" className="venture-card-info" onClick={() => onOpen(venture)}>
+            Learn more
+          </button>
+        )}
+      </div>
+    </article>
+  );
+}
+
 /* ============================================================= */
 /* EXPANDED VENTURE MODAL                                        */
 /* Pops out from the exact spot the card was clicked, grows to   */
@@ -213,27 +379,12 @@ export default function StudentVentures() {
         {/* ===== CARD GRID ===== */}
         <div className="student-ventures-grid">
           {filtered.map((v) => (
-            <article
-              className="venture-card"
+            <VentureCard
               key={v.title}
-              ref={(el) => (cardRefs.current[v.title] = el)}
-            >
-              {/* Covers the whole card so it is clickable and reachable with Tab. */}
-              <button
-                type="button"
-                className="venture-card-hit"
-                aria-label={`Read more about ${v.title}`}
-                onClick={() => openVenture(v)}
-              />
-              <div className="venture-img-wrap">
-                <img src={v.img} alt={v.title} className="venture-img" loading="lazy" />
-                <div className="venture-tint" />
-              </div>
-
-              <div className="venture-caption">
-                <span className="venture-caption-title">{v.title}</span>
-              </div>
-            </article>
+              venture={v}
+              onOpen={openVenture}
+              cardRef={(el) => (cardRefs.current[v.title] = el)}
+            />
           ))}
         </div>
 

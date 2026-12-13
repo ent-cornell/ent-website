@@ -1,187 +1,136 @@
 /* ===== Footer ===== */
 .site-footer {
-  background: #6b0606; /* deep charcoal to match your mosaic band */
-  color: #eee;
+  background: #6e1010;
+  color: #fff;
   width: 100%;
   margin-top: 0;
-}
-
-.footer-accent {
-  height: 6px;
-  background: #d62828; /* ENT red */
-  width: 100%;
+  font-family: "Montserrat", system-ui, sans-serif;
 }
 
 .footer-inner {
   max-width: 1200px;
   margin: 0 auto;
-  padding: 2.5rem 1.5rem;
-  display: grid;
-  grid-template-columns: 1.2fr 0.8fr 0.8fr;
+  padding: 2rem 1.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 2rem;
 }
 
-.footer-brand .footer-logo {
-  margin-left: -25px;
-  width: 140px;
-  height: 60px; /* set a fixed height so cropping can occur */
-  object-fit: cover; /* fills the box, cropping overflow */
-  object-position: center; /* which part of the image stays visible */
-  filter: brightness(1.1);
-  margin-bottom: 0.75rem;
+.footer-brand {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
 }
 
-.club-regristration {
+.footer-left {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.55rem;
+  max-width: 380px;
+}
+
+.footer-registration,
+.footer-equal-education {
   margin: 0;
-  font-family: "Dai Banna SIL", serif;
-  color: #cfcfcf;
+  color: rgb(255 255 255 / 82%);
+  font-size: 0.82rem;
   line-height: 1.5;
 }
 
-.footer-col h4 {
-  margin: 0 0 0.8rem 0;
-  font-family: "Kaisei Opti", serif;
-  font-weight: 700;
-  letter-spacing: 0.3px;
-  font-size: 1.05rem;
+.footer-equal-education {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.footer-equal-education:hover {
+  opacity: 0.75;
+}
+
+.footer-brand .footer-logo {
+  width: 132px;
+  height: 50px;
+  object-fit: contain;
+  filter: brightness(0) invert(1);
+}
+
+.footer-nav {
+  display: flex;
+  gap: 2.5rem;
+}
+
+.footer-links {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.45rem;
+}
+
+.footer-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.9rem;
+}
+
+.footer-links a {
   color: #fff;
-}
-
-.footer-col ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.footer-col ul li {
-  margin: 0.45rem 0;
-}
-
-.footer-col a,
-.footer-contact span {
   text-decoration: none;
-  color: #d9d9d9;
-  font-family: "Dai Banna SIL", serif;
-  transition:
-    color 0.2s ease,
-    transform 0.2s ease;
+  font-size: 0.9rem;
+  font-weight: 600;
 }
 
+.footer-links a:hover,
 .footer-socials a:hover {
-  color: #ffffff; /* ENT red */
-  transform: translateX(2px);
-}
-
-.footer-col-links a:hover,
-.footer-contact a:hover {
-  color: #d62828; /* ENT red */
-  transform: translateX(2px);
+  opacity: 0.75;
 }
 
 .footer-socials {
   display: flex;
-  gap: 0.75rem;
-  margin-top: 0.9rem;
+  align-items: center;
+  gap: 0.5rem;
 }
 
 .footer-socials a {
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
   display: grid;
   place-items: center;
-  background: #1b1b1b;
-  border: 1px solid #2a2a2a;
+  width: 36px;
+  height: 36px;
   color: #fff;
-  transition:
-    transform 0.2s ease,
-    background 0.2s ease,
-    border-color 0.2s ease;
+  font-size: 1rem;
+  text-decoration: none;
 }
 
-.footer-socials a:hover {
-  background: #d62828;
-  border-color: #d62828;
-  transform: translateY(-2px);
-}
-
-/* tiny copyright strip */
 .footer-bottom {
-  border-top: 1px solid #222;
+  border-top: 1px solid rgb(255 255 255 / 25%);
   text-align: center;
-  padding: 1rem 1.5rem 1.2rem;
-  color: #bdbdbd;
-  font-size: 0.92rem;
-  font-family: "Dai Banna SIL", serif;
+  padding: 0.9rem 1.5rem;
+  color: rgb(255 255 255 / 75%);
+  font-size: 0.82rem;
 }
 
-.equal-education a {
-  color: inherit; /* keeps link text same as surrounding text */
-  text-decoration-line: underline;
-  text-decoration-color: #fff; /* white underline */
-  text-underline-offset: 2px;
-  transition:
-    color 0.2s ease,
-    text-decoration-color 0.2s ease;
+.footer-bottom p {
+  margin: 0;
 }
 
-.equal-education a:hover {
-  color: #d62828; /* ENT red on hover */
-  text-decoration-color: #d62828;
-}
-
-/* Responsive */
 @media (max-width: 900px) {
   .footer-inner {
-    grid-template-columns: 1fr 1fr;
+    align-items: flex-start;
+    gap: 1.25rem;
   }
 }
 
 @media (max-width: 640px) {
   .footer-inner {
-    grid-template-columns: 1fr;
-    gap: 1.8rem;
-  }
-  .footer-brand {
-    text-align: left;
-  }
-}
-
-/* ============================= */
-/* PHONE PATCH (keeps desktop same) */
-/* ============================= */
-@media (max-width: 520px) {
-  /* prevent tiny sideways scroll from negative logo margin */
-  .site-footer {
-    overflow-x: hidden;
+    flex-direction: column;
   }
 
-  .footer-brand .footer-logo {
-    margin-left: 0; /* only on phones */
-    max-width: 160px;
+  .footer-right {
+    align-items: flex-start;
   }
 
-  /* slightly tighter padding so it doesn't feel cramped */
-  .footer-inner {
-    padding: 2rem 1.1rem;
-    gap: 1.4rem;
-  }
-
-  /* make social icons easier to tap */
-  .footer-socials a {
-    width: 42px;
-    height: 42px;
-  }
-
-  /* make long links/emails wrap instead of overflowing */
-  .footer-col a,
-  .footer-contact span,
-  .club-regristration {
-    overflow-wrap: anywhere;
-    word-break: break-word;
-  }
-
-  .footer-bottom {
-    padding: 0.9rem 1.1rem 1rem;
+  .footer-links {
+    align-items: flex-start;
   }
 }

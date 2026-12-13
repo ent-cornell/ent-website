@@ -77,7 +77,7 @@ body {
 
 .ventures-filter-btn {
   padding: 8px 20px;
-  border-radius: 999px;
+  border-radius: var(--ent-radius-button);
   border: 1.5px solid var(--brand-red);
   background: transparent;
   color: var(--brand-red);
@@ -105,8 +105,8 @@ body {
 
 .student-ventures-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 22px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
 }
 
 .ventures-empty {
@@ -126,13 +126,12 @@ body {
 
 .venture-card {
   position: relative;
-  aspect-ratio: 4 / 3;
-  border-radius: 14px;
+  aspect-ratio: 3 / 2;
+  border-radius: var(--ent-radius-card);
   overflow: hidden;
-  background: #f2f2f2;
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.15);
+  background: #f6efe9;
+  box-shadow: none;
   cursor: pointer;
-  transition: box-shadow 0.2s ease;
 }
 
 .venture-card-hit {
@@ -153,14 +152,6 @@ body {
   outline-offset: -3px;
 }
 
-.venture-card:hover {
-  box-shadow: 0 16px 32px rgba(0, 0, 0, 0.22);
-}
-
-.venture-card:active {
-  transform: none;
-}
-
 .venture-img-wrap {
   position: absolute;
   inset: 0;
@@ -175,44 +166,110 @@ body {
   object-fit: cover;
   object-position: center;
   display: block;
-  transform: scale(var(--img-zoom, 1));
-  transition: transform 0.4s ease;
+  transition: opacity 0.25s ease;
 }
 
-/* Dark grey hover tint over the image */
-
-.venture-tint {
+/* Average-color hover overlay */
+.venture-hover {
   position: absolute;
   inset: 0;
-  background: #333333;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 18px;
+  background: var(--venture-average);
+  color: var(--venture-foreground);
+  text-align: center;
   opacity: 0;
-  mix-blend-mode: multiply;
-  transition: opacity 0.3s ease;
+  /* Hidden, not just transparent: an invisible "Learn more" would still take taps. */
+  visibility: hidden;
+  transition:
+    opacity 0.25s ease,
+    visibility 0.25s;
   pointer-events: none;
 }
 
-@media (hover: hover) and (pointer: fine) {
-  .venture-card:hover .venture-tint {
-    opacity: 0.6;
-  }
-}
-
-/* Always-on caption strip */
-
+/* Touch screens have no hover, so the name stays on the card and a tap opens the details. */
 .venture-caption {
   position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
-  padding: 12px 16px;
-  background: rgba(15, 15, 15, 0.85);
+  z-index: 1;
+  padding: 8px 12px;
+  background: rgb(15 15 15 / 85%);
+  color: #fff;
+  font-family: "Kaisei Opti", serif;
+  font-size: 0.95rem;
+  font-weight: 800;
 }
 
-.venture-caption-title {
-  color: #fff;
-  font-family: "Kaisei Decol", serif;
+.venture-hover h3 {
+  margin: 0;
+  font-family: "Kaisei Opti", serif;
+  font-size: clamp(1.1rem, 1.8vw, 1.6rem);
+  font-weight: 800;
+}
+
+.venture-hover p {
+  max-width: 34ch;
+  margin: 0;
+  font-family: "Montserrat", system-ui, sans-serif;
+  font-size: 0.9rem;
+  line-height: 1.35;
+}
+
+.venture-hover-founder {
+  font-family: "Montserrat", system-ui, sans-serif;
+  font-size: 0.82rem;
+  font-weight: 500;
+}
+
+.venture-hover-founder span {
+  font-weight: 800;
+}
+
+.venture-card-info {
+  border: 1px solid #ffffff;
+  border-radius: var(--ent-radius-button);
+  background: #ffffff;
+  color: var(--venture-button-color);
+  padding: 8px 16px;
+  font-family: "Montserrat", system-ui, sans-serif;
+  font-size: 0.82rem;
   font-weight: 700;
-  font-size: 1.1rem;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.venture-card-info:hover {
+  background: #f0ece7;
+  border-color: #f0ece7;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .venture-caption {
+    display: none;
+  }
+
+  .venture-card:hover .venture-img,
+  .venture-card:focus-within .venture-img {
+    opacity: 0;
+  }
+
+  .venture-card:hover .venture-hover,
+  .venture-card:focus-within .venture-hover {
+    opacity: 1;
+    visibility: visible;
+  }
+
+  .venture-card:hover .venture-card-info,
+  .venture-card:focus-within .venture-card-info {
+    pointer-events: auto;
+  }
 }
 
 /* ============================= */
@@ -272,7 +329,7 @@ body {
   max-height: 85vh;
   overflow-y: auto;
   background: #fff;
-  border-radius: 20px;
+  border-radius: var(--ent-radius-card);
   box-shadow: 0 30px 70px rgba(0, 0, 0, 0.4);
   will-change: transform;
 }
@@ -282,7 +339,7 @@ body {
   height: 260px;
   object-fit: cover;
   display: block;
-  border-radius: 20px 20px 0 0;
+  border-radius: var(--ent-radius-card) var(--ent-radius-card) 0 0;
   background: #f2f2f2;
 }
 
@@ -342,17 +399,15 @@ body {
   background: var(--brand-red);
   color: white;
   padding: 12px 30px;
-  border-radius: 999px;
+  border-radius: var(--ent-radius-button);
   font-family: "Kaisei Decol", serif;
   font-weight: 700;
   font-size: 1.05rem;
   text-decoration: none;
-  transition: background 0.2s ease;
 }
 
 .venture-btn:hover {
   background: var(--brand-red-dark);
-  transform: none;
 }
 
 /* ============================= */
@@ -365,7 +420,7 @@ body {
   border: 1.5px solid var(--brand-red);
   color: var(--brand-red);
   padding: 10px 28px;
-  border-radius: 999px;
+  border-radius: var(--ent-radius-button);
   font-family: "Kaisei Decol", serif;
   font-weight: 700;
   font-size: 0.95rem;
@@ -386,7 +441,7 @@ body {
 
 @media (max-width: 900px) {
   .student-ventures-grid {
-    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
@@ -406,8 +461,8 @@ body {
   }
 
   .student-ventures-grid {
-    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-    gap: 14px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
   }
 
   .venture-card {

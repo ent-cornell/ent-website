@@ -90,19 +90,11 @@
 
   text-decoration: none;
   letter-spacing: 0.5px;
-
-  transition:
-    transform 0.15s ease,
-    filter 0.2s ease;
+  border-radius: var(--ent-radius-button);
 }
 
 .sbc-website-btn:hover {
-  transform: translateY(-2px);
-  filter: brightness(1.07);
-}
-
-.sbc-website-btn:active {
-  transform: translateY(0);
+  background: #a91c1c;
 }
 
 /* ============================= */

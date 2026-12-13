@@ -31,9 +31,8 @@ export default function Community() {
   return (
     <section className="fh-community" aria-labelledby="fh-community-title">
       <header className="fh-section-head">
-        <p className="fh-mono fh-eyebrow">The chapter</p>
         <h2 id="fh-community-title" className="fh-section-title">
-          Builders, and friends.
+          Founders, and friends.
         </h2>
         <Link className="fh-mono fh-text-link" to="/brothers">
           Meet the brothers →

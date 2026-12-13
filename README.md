@@ -100,9 +100,9 @@ flowchart LR
 | Route              | File                                       | What it shows                                                                        |
 | ------------------ | ------------------------------------------ | ------------------------------------------------------------------------------------ |
 | `/`                | `src/components/founders/FoundersHome.jsx` | Home: scroll-driven hero, ventures, a year at ENT, the chapter, recruitment          |
-| `/about`           | `src/components/About.jsx`                 | Our story and mission                                                                |
+| `/about`           | `src/components/About.jsx`                 | Our story, mission and new-member education                                          |
 | `/Values`          | `src/components/Values.jsx`                | Brotherhood, authenticity, passion, mentoring                                        |
-| `/studentVentures` | `src/components/StudentVentures.jsx`       | Member-founded businesses, filterable by category                                    |
+| `/studentVentures` | `src/components/StudentVentures.jsx`       | Member ventures; filterable by category, with a responsive 4/3/2-column grid         |
 | `/SBC`             | `src/components/SBC.jsx`                   | Small Business Collective, links to [sbc.entcornell.com](https://sbc.entcornell.com) |
 | `/recruitment`     | `src/components/Recruitment.jsx`           | Recruitment timeline, application rounds and FAQ                                     |
 | `/brothers`        | `src/components/Brothers.jsx`              | Executive board, members by pledge class, alumni                                     |
@@ -219,6 +219,7 @@ flowchart LR
    that every date can be read.
 2. Update the application link in `src/components/applicationConfig.js`.
 3. Update the season title (`FALL 2026`) at the top of `src/components/Recruitment.jsx`.
+4. Set `NEXT_RECRUITMENT_SEASON` in `recruitmentEvents.js`: the season the home page shows.
 
 The popup on every page shows the **next event that hasn't happened yet**, once per visit,
 after 10 seconds or about a third of the way down the page. When every event is in the
@@ -285,8 +286,8 @@ flowchart LR
   breaks on nested pages like `/newsletter/3`.
 - The script keeps the phone's rotation, deletes the original (git history keeps it) and
   updates every reference in the code.
-- Logos and icons (`ENTTransparentLogo.png`, `favicon.ico`, `apple-touch-icon.png`,
-  `ENTLogo*.png`) stay PNG on purpose: some apps' link previews don't read WebP.
+- The brand assets are `public/logo_new.svg` for the wordmark and `public/emblem.svg`
+  for the emblem. PNG sizes are generated for the app icon and Apple touch icon.
 - Name files `FirstLast-Headshot.jpg`, without spaces. When you replace a photo, delete the
   old one.
 
@@ -386,7 +387,9 @@ The site's own palette and type: the reference for this README and for any redes
 [Kaisei Opti](https://fonts.google.com/specimen/Kaisei+Opti) and
 [Dai Banna SIL](https://fonts.google.com/specimen/Dai+Banna+SIL), with
 [Montserrat](https://fonts.google.com/specimen/Montserrat) for labels and member cards.
-**Logo:** `public/ENTTransparentLogo.png`, a shield whose edge becomes three circuit lines.
+The About, Brothers and Founders home pages use Montserrat for page text and Kaisei Opti
+with black text for main section headings.
+**Logo:** `public/logo_new.svg`, with `public/emblem.svg` for the shield emblem.
 
 ## ◆ Troubleshooting
 
@@ -446,7 +449,7 @@ README in the same PR**.
 ---
 
 <p align="center">
-  <img src="public/ENTTransparentLogo.png" alt="ENT at Cornell" width="150" /><br />
+  <img src="public/logo_new.svg" alt="ENT at Cornell" width="150" /><br />
   <sub>© Epsilon Nu Tau, Tau Chapter at Cornell University. All rights reserved.</sub><br />
   <sub><a href="https://www.instagram.com/entcornell">Instagram</a> · <a href="https://www.linkedin.com/company/epsilon-nu-tau">LinkedIn</a> · <a href="mailto:ent.cornell@gmail.com">ent.cornell@gmail.com</a></sub>
 </p>

@@ -36,10 +36,10 @@ export default function About() {
               <div className="about-story-text">
                 <h2>Our Story</h2>
                 <p>
-                  We were founded as a co-ed, professional organization to help students launch and
-                  maintain sustainable businesses. Through our new member education, peer mentorship
-                  and training, curated resources, and vibrant brotherhood, we strive to create a
-                  connected entrepreneurial community at Cornell University.
+                  We were founded in 2020 as a co-ed, professional organization to help students
+                  launch and maintain sustainable businesses. Through our new member education, peer
+                  mentorship and training, curated resources, and vibrant brotherhood, we strive to
+                  create a connected entrepreneurial community at Cornell University.
                 </p>
               </div>
 
@@ -64,8 +64,8 @@ export default function About() {
 
               <div className="about-stat">
                 <FontAwesomeIcon icon={faFileAlt} className="about-stat-icon" />
-                <div className="about-stat-num">15+</div>
-                <div className="about-stat-label">Startups</div>
+                <div className="about-stat-num">20+</div>
+                <div className="about-stat-label">eLab Startups</div>
               </div>
 
               <div className="about-stat-divider" />
@@ -79,52 +79,47 @@ export default function About() {
           </div>
         </section>
 
-        {/* ===== QUOTE (CONTAINED) ===== */}
-        <div className="about-container">
-          <section className="about-quote">
-            <h2 className="about-quote-text">“Anyone can be an entrepreneur”</h2>
-            <p className="about-quote-src">- A Quote</p>
-            <div className="about-redrule" />
-
-            <p className="about-quote-desc">
-              Entrepreneurship isn't just about pitching to VCs or launching the next million dollar
-              business, it's about looking at problems differently and not being afraid to try.
-            </p>
-          </section>
-        </div>
-
         <section className="about-journey">
           <div className="about-journey-inner">
             <div className="about-journey-grid">
-              <div className="about-journey-text">
-                <h2>The Journey</h2>
-                <p>
-                  Every founder's story looks different, but each path usually consists of finding a
-                  spark, testing it out in the real world, and iterating until it grows. We help
-                  prepare and guide you through that process.
-                </p>
-              </div>
+              <img
+                src="/images/About3.webp"
+                alt="ENT members celebrating a pitch competition win"
+                className="about-journey-image"
+                loading="lazy"
+              />
 
-              <div className="about-journey-steps">
-                <div className="about-step">
-                  <span className="about-hex">
-                    <FontAwesomeIcon icon={faLightbulb} />
-                  </span>
-                  <span>Ideation</span>
+              <div className="about-journey-content">
+                <div className="about-journey-text">
+                  <h2>New Member Education</h2>
+                  <p>
+                    Every founder's story looks different, but each path usually consists of finding
+                    a spark, testing it out in the real world, and iterating until it grows. We help
+                    prepare and guide you through that process.
+                  </p>
                 </div>
 
-                <div className="about-step">
-                  <span className="about-hex">
-                    <FontAwesomeIcon icon={faClipboardCheck} />
-                  </span>
-                  <span>Validation</span>
-                </div>
+                <div className="about-journey-steps">
+                  <div className="about-step">
+                    <span className="about-hex">
+                      <FontAwesomeIcon icon={faLightbulb} />
+                    </span>
+                    <span>Ideation</span>
+                  </div>
 
-                <div className="about-step">
-                  <span className="about-hex">
-                    <FontAwesomeIcon icon={faRocket} />
-                  </span>
-                  <span>Execution</span>
+                  <div className="about-step">
+                    <span className="about-hex">
+                      <FontAwesomeIcon icon={faClipboardCheck} />
+                    </span>
+                    <span>Validation</span>
+                  </div>
+
+                  <div className="about-step">
+                    <span className="about-hex">
+                      <FontAwesomeIcon icon={faRocket} />
+                    </span>
+                    <span>Execution</span>
+                  </div>
                 </div>
               </div>
             </div>
