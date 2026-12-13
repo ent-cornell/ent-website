@@ -3,7 +3,8 @@
 // sides import the same file and can never disagree about a field.
 //
 // Every record also carries system fields the server sets: id, createdAt, updatedAt,
-// createdBy, updatedBy and deletedAt. People also carry `claimed`; see the README.
+// createdBy, updatedBy and deletedAt. People also carry `claimed`, true once a member's own
+// sign-in is linked to the profile; see the README.
 
 export const COLLECTIONS = [
   "people",
@@ -150,6 +151,7 @@ export const RESOURCE_CATEGORIES = [
 //   photo   a site image path ("/headshots-fall2026/x.webp") or an upload ("upload:<id>")
 //   sources where a fact came from: [{ kind, ref, asOf }], at most 10
 // Fields marked `adminOnly` can only be set by an admin session.
+// Fields marked `membersOnly` are left out for sessions that only know the shared password.
 const SOURCES = { type: "sources", label: "Sources" };
 
 export const SCHEMA = {
@@ -162,7 +164,9 @@ export const SCHEMA = {
       status: { type: "enum", label: "Status", options: PERSON_STATUS, required: true },
       pledgeClass: { type: "string", label: "Pledge class", max: 40 },
       gradYear: { type: "year", label: "Graduation year" },
-      email: { type: "email", label: "Email" },
+      // A member's Google sign-in is matched against email and netid@cornell.edu.
+      email: { type: "email", label: "Email", membersOnly: true },
+      netid: { type: "string", label: "Cornell NetID", max: 12, membersOnly: true },
       majors: { type: "string", label: "Major(s)", max: 200 },
       minors: { type: "string", label: "Minor(s)", max: 200 },
       college: { type: "string", label: "College", max: 120 },
@@ -173,6 +177,7 @@ export const SCHEMA = {
       currentCompany: { type: "string", label: "Current company", max: 120 },
       industries: { type: "tags", label: "Industries", max: 40, maxItems: 12 },
       skills: { type: "tags", label: "Skills", max: 40, maxItems: 20 },
+      interests: { type: "tags", label: "Interests", max: 40, maxItems: 15 },
       experience: {
         type: "objects",
         label: "Experience",
@@ -247,13 +252,13 @@ export const SCHEMA = {
       title: { type: "string", label: "Title", max: 120 },
       organization: { type: "string", label: "Organization", max: 120 },
       category: { type: "enum", label: "Category", options: CONTACT_CATEGORIES },
-      email: { type: "email", label: "Email" },
+      email: { type: "email", label: "Email", membersOnly: true },
       linkedin: { type: "url", label: "LinkedIn" },
       website: { type: "url", label: "Website" },
       location: { type: "string", label: "City", max: 120 },
       tags: { type: "tags", label: "Tags", max: 40, maxItems: 10 },
       canHelpWith: { type: "text", label: "Can help with", max: 400 },
-      notes: { type: "text", label: "Notes", max: 2000 },
+      notes: { type: "text", label: "Notes", max: 2000, membersOnly: true },
       ownerIds: { type: "refs", label: "Point of contact", of: "people", maxItems: 10 },
       warmth: { type: "enum", label: "Relationship", options: WARMTH },
       doNotContact: { type: "bool", label: "Do not contact" },
