@@ -1,0 +1,29 @@
+# Local Postgres for the portal API. Dev-only credentials; production uses hosted Postgres
+# through DATABASE_URL. Tests use the database ent_portal_test in this same container.
+name: ent-portal
+
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: ent-portal-db
+    restart: unless-stopped
+    ports:
+      # Bound to localhost only, so the dev password never faces the network.
+      - "127.0.0.1:5433:5432"
+    environment:
+      POSTGRES_USER: ent
+      POSTGRES_PASSWORD: ent
+      POSTGRES_DB: ent_portal
+    volumes:
+      - ent-portal-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      # Over TCP: the image's first-boot init server only listens on the socket, so this
+      # stays unhealthy until the real server is up.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ent -d ent_portal"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  ent-portal-pgdata:
+    name: ent-portal-pgdata

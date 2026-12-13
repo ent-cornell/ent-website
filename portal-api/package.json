@@ -10,7 +10,8 @@
   "scripts": {
     "test": "vitest run",
     "db:up": "docker compose up -d --wait db",
-    "db:down": "docker compose down"
+    "db:down": "docker compose down",
+    "db:psql": "docker compose exec db psql -U ent -d ent_portal"
   },
   "dependencies": {
     "@vercel/functions": "^4.0.0",
