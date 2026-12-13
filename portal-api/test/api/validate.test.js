@@ -1,0 +1,418 @@
+import { describe, expect, it } from "vitest";
+import { newRecordId } from "../../lib/ids.js";
+import { SCHEMA } from "../../lib/schema.js";
+import { validateBody, validateImport, validateRecord } from "../../lib/validate.js";
+
+const PERSON = "p_abcdefghij";
+const VENTURE = "v_abcdefghij";
+const CONTACT = "c_abcdefghij";
+
+// The 400's field errors for an input, or null when it passes. Any other error fails the test.
+function problems(run) {
+  try {
+    run();
+  } catch (error) {
+    if (error.status !== 400) throw error;
+    return error.fields;
+  }
+  return null;
+}
+
+const createPerson = (fields, options) =>
+  validateRecord("people", { name: "A Brother", status: "active", ...fields }, options);
+const patchPerson = (fields, options) =>
+  validateRecord("people", fields, { mode: "patch", ...options });
+
+describe("records on create", () => {
+  it("fill every schema field, empty ones as null, [] or false", () => {
+    const values = validateRecord("ventures", { name: "Acme" });
+    expect(Object.keys(values).sort()).toEqual(Object.keys(SCHEMA.ventures.fields).sort());
+    expect(values).toMatchObject({ name: "Acme", tagline: null, founderIds: [], hiring: false });
+  });
+
+  it("require the required fields", () => {
+    expect(problems(() => validateRecord("people", {}))).toEqual({
+      name: "required",
+      status: "required",
+    });
+    expect(problems(() => validateRecord("resources", { title: "  " }))).toEqual({
+      title: "required",
+      category: "required",
+    });
+  });
+
+  it("refuse unknown and server-owned fields", () => {
+    const fields = problems(() =>
+      createPerson({
+        favoriteColor: "blue",
+        id: PERSON,
+        createdAt: "2026-01-01",
+        updatedAt: "x",
+        createdBy: "x",
+        updatedBy: "x",
+        deletedAt: null,
+        version: 1,
+        claimed: true,
+        reviewedAt: "x",
+        enrichedFields: [],
+      }),
+    );
+    expect(fields).toEqual({
+      favoriteColor: "unknown field",
+      id: "set by the server",
+      createdAt: "set by the server",
+      updatedAt: "set by the server",
+      createdBy: "set by the server",
+      updatedBy: "set by the server",
+      deletedAt: "set by the server",
+      version: "set by the server",
+      claimed: "set by the server",
+      reviewedAt: "set by the server",
+      enrichedFields: "set by the server",
+    });
+  });
+
+  it("refuse adminOnly fields from non-admins", () => {
+    expect(problems(() => createPerson({ hidden: true }))).toEqual({ hidden: "admin only" });
+    expect(createPerson({ hidden: true }, { isAdmin: true }).hidden).toBe(true);
+  });
+});
+
+describe("records on patch", () => {
+  it("check only the given fields and need at least one", () => {
+    expect(patchPerson({ headline: " Builder " })).toEqual({ headline: "Builder" });
+    expect(() => patchPerson({})).toThrow("Send at least one field to change.");
+  });
+
+  it("refuse clearing a required field", () => {
+    expect(problems(() => patchPerson({ name: "  " }))).toEqual({ name: "required" });
+  });
+
+  it("keep explicit clears", () => {
+    expect(patchPerson({ industries: null, bigId: "", gradYear: "" })).toEqual({
+      industries: [],
+      bigId: null,
+      gradYear: null,
+    });
+  });
+
+  it("refuse a body that isn't an object", () => {
+    expect(() => validateRecord("people", [], { mode: "patch" })).toThrow("JSON object");
+    expect(() => validateRecord("people", null)).toThrow("JSON object");
+  });
+});
+
+describe("field types", () => {
+  it("string: trims, folds line breaks, drops control characters, empty becomes null", () => {
+    expect(createPerson({ headline: "  Builds\r\n\tthings\u0000 " }).headline).toBe(
+      "Builds things",
+    );
+    expect(createPerson({ headline: "   " }).headline).toBeNull();
+    expect(problems(() => createPerson({ headline: 7 }))).toEqual({ headline: "must be text" });
+    expect(problems(() => createPerson({ headline: "x".repeat(161) }))).toEqual({
+      headline: "too long (max 160 characters)",
+    });
+  });
+
+  it("text: keeps line breaks", () => {
+    expect(createPerson({ bio: " One\r\nTwo\n\nThree " }).bio).toBe("One\nTwo\n\nThree");
+    expect(problems(() => createPerson({ bio: "x".repeat(1501) }))).toEqual({
+      bio: "too long (max 1500 characters)",
+    });
+  });
+
+  it("email: lowercased and checked", () => {
+    expect(createPerson({ email: " Pat.Brother@Cornell.EDU " }).email).toBe(
+      "pat.brother@cornell.edu",
+    );
+    expect(problems(() => createPerson({ email: "not an email" }))).toEqual({
+      email: "not a valid email",
+    });
+  });
+
+  it("url: http or https only, at most 500 characters", () => {
+    expect(createPerson({ linkedin: "https://linkedin.com/in/pat" }).linkedin).toBe(
+      "https://linkedin.com/in/pat",
+    );
+    for (const bad of ["javascript:alert(1)", "ftp://x.com", "linkedin.com/in/pat", "https://"]) {
+      expect(problems(() => createPerson({ linkedin: bad }))).toEqual({
+        linkedin: "must be an http(s) link",
+      });
+    }
+    expect(problems(() => createPerson({ website: `https://x.com/${"a".repeat(490)}` }))).toEqual({
+      website: "too long (max 500 characters)",
+    });
+  });
+
+  it("urls: a list of links without repeats", () => {
+    const links = ["https://a.com", "", "https://a.com", "https://b.com"];
+    const values = validateRecord("interactions", {
+      date: "2026-12-01",
+      type: "coffee_chat",
+      title: "Coffee",
+      links,
+    });
+    expect(values.links).toEqual(["https://a.com", "https://b.com"]);
+    const bad = { date: "2026-12-01", type: "coffee_chat", title: "x", links: ["mailto:a@b.c"] };
+    expect(problems(() => validateRecord("interactions", bad))).toEqual({
+      links: "must be an http(s) link",
+    });
+  });
+
+  it("date: a real calendar date", () => {
+    const base = { type: "coffee_chat", title: "Coffee" };
+    expect(validateRecord("interactions", { ...base, date: "2024-02-29" }).date).toBe("2024-02-29");
+    for (const bad of ["2026-02-30", "12/01/2026", "2026-1-5", 20261201]) {
+      expect(problems(() => validateRecord("interactions", { ...base, date: bad }))).toEqual({
+        date: "use a date like 2026-12-31",
+      });
+    }
+  });
+
+  it("year: 1950 to 2100, from a number or digits", () => {
+    expect(createPerson({ gradYear: "2028" }).gradYear).toBe(2028);
+    expect(createPerson({ gradYear: 2029 }).gradYear).toBe(2029);
+    for (const bad of [1949, 2101, 2028.5, "20x8"]) {
+      expect(problems(() => createPerson({ gradYear: bad }))).toEqual({
+        gradYear: "must be a year from 1950 to 2100",
+      });
+    }
+  });
+
+  it("int: within the field's min and max", () => {
+    expect(validateRecord("classes", { name: "Xi", order: 12 }).order).toBe(12);
+    expect(problems(() => validateRecord("classes", { name: "Xi", order: 1000 }))).toEqual({
+      order: "must be a whole number from 0 to 999",
+    });
+  });
+
+  it("bool: true or false only", () => {
+    expect(validateRecord("ventures", { name: "A", hiring: true }).hiring).toBe(true);
+    expect(validateRecord("ventures", { name: "A", hiring: null }).hiring).toBe(false);
+    expect(problems(() => validateRecord("ventures", { name: "A", hiring: "yes" }))).toEqual({
+      hiring: "must be true or false",
+    });
+  });
+
+  it("enum: one of the options", () => {
+    expect(problems(() => createPerson({ status: "president" }))).toEqual({
+      status: "not one of the options",
+    });
+    expect(createPerson({ status: "alumni" }).status).toBe("alumni");
+  });
+
+  it("enumList: options only, without repeats", () => {
+    const values = createPerson({ openTo: ["mentoring", "mentoring", "hiring"] });
+    expect(values.openTo).toEqual(["mentoring", "hiring"]);
+    expect(problems(() => createPerson({ openTo: ["mentoring", "bribes"] }))).toEqual({
+      openTo: "not one of the options",
+    });
+    expect(problems(() => createPerson({ openTo: "mentoring" }))).toEqual({
+      openTo: "must be a list",
+    });
+  });
+
+  it("tags: repeats dropped without case, first spelling kept, limits checked", () => {
+    const values = createPerson({
+      industries: ["FinTech", " fintech ", "AI  Safety", "", "ai safety"],
+    });
+    expect(values.industries).toEqual(["FinTech", "AI Safety"]);
+    const many = Array.from({ length: 13 }, (_, index) => `Industry ${index}`);
+    expect(problems(() => createPerson({ industries: many }))).toEqual({
+      industries: "too many (max 12)",
+    });
+    expect(problems(() => createPerson({ skills: ["x".repeat(41)] }))).toEqual({
+      skills: "too long (max 40 characters)",
+    });
+  });
+
+  it("ref and refs: ids of the right collection", () => {
+    expect(createPerson({ bigId: PERSON }).bigId).toBe(PERSON);
+    expect(problems(() => createPerson({ bigId: VENTURE }))).toEqual({ bigId: "not a valid id" });
+    const venture = validateRecord("ventures", { name: "A", founderIds: [PERSON, PERSON] });
+    expect(venture.founderIds).toEqual([PERSON]);
+    expect(
+      problems(() => validateRecord("ventures", { name: "A", founderIds: [CONTACT] })),
+    ).toEqual({
+      founderIds: "not a valid id",
+    });
+  });
+
+  it("objects: validated per item, blank items dropped, errors keyed by path", () => {
+    const values = createPerson({
+      experience: [
+        { title: " Analyst ", org: "Bank", start: "2025", end: "", description: "" },
+        { title: "", org: "", start: "", end: "", description: "" },
+      ],
+    });
+    expect(values.experience).toEqual([
+      { title: "Analyst", org: "Bank", start: "2025", end: null, description: null },
+    ]);
+    expect(problems(() => createPerson({ experience: [{ title: "Analyst" }, "x"] }))).toEqual({
+      "experience.0.org": "required",
+      "experience.1": "must be an object",
+    });
+    expect(
+      problems(() => createPerson({ experience: [{ title: "A", org: "B", salary: 1 }] })),
+    ).toEqual({
+      "experience.0.salary": "unknown field",
+    });
+  });
+
+  it("objects: refs inside are checked too", () => {
+    const competition = {
+      name: "Pitch night",
+      placements: [{ place: "1st", ventureId: VENTURE, personIds: [PERSON] }],
+    };
+    expect(validateRecord("competitions", competition).placements[0]).toMatchObject({
+      ventureId: VENTURE,
+      personIds: [PERSON],
+    });
+    const bad = { name: "x", placements: [{ place: "1st", ventureId: PERSON }] };
+    expect(problems(() => validateRecord("competitions", bad))).toEqual({
+      "placements.0.ventureId": "not a valid id",
+    });
+  });
+
+  it("photo: a site path or an upload id", () => {
+    expect(createPerson({ photo: "/headshots/pat-brother.webp" }).photo).toBe(
+      "/headshots/pat-brother.webp",
+    );
+    expect(createPerson({ photo: "upload:AAAAAAAAAAAAAAAAAAAAAA" }).photo).toBe(
+      "upload:AAAAAAAAAAAAAAAAAAAAAA",
+    );
+    const bad = [
+      "/../etc/passwd",
+      "//evil.example/x.png",
+      "https://evil.example/x.png",
+      "upload:short",
+      "headshots/x.webp",
+      "/x y.png",
+    ];
+    for (const photo of bad) {
+      expect(problems(() => createPerson({ photo }))).toEqual({ photo: "not a valid photo" });
+    }
+  });
+
+  it("sources: kind, ref and asOf, at most 10", () => {
+    const values = createPerson({
+      sources: [{ kind: "linkedin", ref: "https://linkedin.com/in/pat", asOf: "2026-12-01" }, {}],
+    });
+    expect(values.sources).toEqual([
+      { kind: "linkedin", ref: "https://linkedin.com/in/pat", asOf: "2026-12-01" },
+    ]);
+    const tooMany = Array.from({ length: 11 }, (_, index) => ({ kind: "web", ref: `r${index}` }));
+    expect(problems(() => createPerson({ sources: tooMany }))).toEqual({
+      sources: "too many (max 10)",
+    });
+    expect(problems(() => createPerson({ sources: [{ kind: "x".repeat(21) }] }))).toEqual({
+      "sources.0.kind": "too long (max 20 characters)",
+    });
+    expect(problems(() => createPerson({ sources: [{ kind: "web", asOf: "yesterday" }] }))).toEqual(
+      {
+        "sources.0.asOf": "use a date like 2026-12-31",
+      },
+    );
+  });
+
+  it("netid: lowercased and shaped like a Cornell NetID", () => {
+    expect(createPerson({ netid: "ABC123" }).netid).toBe("abc123");
+    for (const bad of ["a1", "abcde1", "abc", "abc1234567", "ab-12"]) {
+      expect(problems(() => createPerson({ netid: bad }))).toEqual({ netid: "not a valid NetID" });
+    }
+  });
+
+  it("report at most 50 problems", () => {
+    const input = Object.fromEntries(Array.from({ length: 70 }, (_, index) => [`f${index}`, 1]));
+    expect(Object.keys(problems(() => createPerson(input)))).toHaveLength(50);
+  });
+});
+
+describe("validateBody", () => {
+  const fields = {
+    password: { type: "secret", required: true, min: 8, max: 20 },
+    label: { type: "string", max: 5 },
+  };
+
+  it("keeps secrets exactly as typed and checks their length", () => {
+    expect(validateBody(fields, { password: "  spaced  " })).toEqual({
+      password: "  spaced  ",
+      label: null,
+    });
+    expect(problems(() => validateBody(fields, { password: "short" }))).toEqual({
+      password: "too short (min 8 characters)",
+    });
+    expect(problems(() => validateBody(fields, {}))).toEqual({ password: "required" });
+    expect(problems(() => validateBody(fields, { password: "longenough", extra: 1 }))).toEqual({
+      extra: "unknown field",
+    });
+  });
+});
+
+describe("validateImport", () => {
+  const person = (fields = {}) => ({
+    id: newRecordId("people"),
+    name: "Imported",
+    status: "alumni",
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-01T00:00:00.000Z",
+    createdBy: "Admin",
+    updatedBy: "Admin",
+    deletedAt: null,
+    version: 3,
+    claimed: false,
+    reviewedAt: null,
+    enrichedFields: ["headline"],
+    ...fields,
+  });
+
+  it("accepts an export: drops bookkeeping, keeps ids and enrichedFields", () => {
+    const record = person();
+    const { collections, skipped } = validateImport({ people: [record] });
+    expect(skipped).toEqual({});
+    expect(collections.people[0]).toMatchObject({
+      id: record.id,
+      name: "Imported",
+      enrichedFields: ["headline"],
+    });
+    expect(collections.people[0]).not.toHaveProperty("version");
+    expect(collections.people[0]).not.toHaveProperty("deletedAt");
+  });
+
+  it("skips deleted records", () => {
+    const result = validateImport({
+      people: [person(), person({ deletedAt: "2026-02-01T00:00:00Z" })],
+    });
+    expect(result.collections.people).toHaveLength(1);
+    expect(result.skipped).toEqual({ people: 1 });
+  });
+
+  it("refuses unknown collections, bad ids, repeated ids and unknown enriched fields", () => {
+    const repeated = person();
+    const fields = problems(() =>
+      validateImport({
+        accounts: [],
+        ventures: "x",
+        people: [
+          repeated,
+          repeated,
+          person({ id: "v_abcdefghij" }),
+          person({ enrichedFields: ["salary"] }),
+          person({ status: "king" }),
+        ],
+      }),
+    );
+    expect(fields).toEqual({
+      accounts: "unknown collection",
+      ventures: "must be a list",
+      "people.1.id": "repeated id",
+      "people.2.id": "not a valid id",
+      "people.3.enrichedFields": "lists a field people don't have",
+      "people.4.status": "not one of the options",
+    });
+  });
+
+  it("needs an object of collections", () => {
+    expect(problems(() => validateImport([]))).toEqual({ collections: "must be an object" });
+  });
+});
