@@ -30,8 +30,8 @@
 /* Frame */
 .portal-frame {
   display: grid;
-  grid-template-columns: 220px minmax(0, 1fr);
-  max-width: 1200px;
+  grid-template-columns: 200px minmax(0, 1fr);
+  max-width: 1440px;
   min-height: inherit;
   margin: 0 auto;
 }
@@ -103,8 +103,8 @@
   background: #f3e6e2;
 }
 .portal-link {
-  margin-left: 12px;
-  padding: 4px;
+  padding: 4px 0;
+  text-align: left;
   border: 0;
   background: none;
   color: #6e1010;
@@ -154,20 +154,80 @@
   width: 100%;
 }
 
-/* Directory */
+/* Page header */
+.portal-title {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+}
+.portal-eyebrow {
+  margin: 0 0 8px;
+  color: #6e5856;
+  font-size: 0.85rem;
+}
+.portal-title h1 {
+  font-size: clamp(2.2rem, 5vw, 3.6rem);
+}
+.portal-intro {
+  max-width: 62ch;
+  margin: 18px 0 0;
+  color: #444;
+  line-height: 1.5;
+}
+.portal-count-mark {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 16px;
+  margin: 0;
+  color: #6e5856;
+  font-size: 0.9rem;
+}
+.portal-count-mark strong {
+  display: block;
+  color: #6e1010;
+  font-family: "Kaisei Opti", serif;
+  font-size: 3rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+/* Search and filters */
 .portal-search {
   display: flex;
-  gap: 12px;
-  margin-top: 26px;
+  align-items: flex-end;
+  gap: 20px;
+  margin-top: 36px;
+}
+.portal .portal-search input {
+  min-height: 60px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid #6e5856;
+  border-radius: 0;
+  background: none;
+  font-family: "Kaisei Opti", serif;
+  font-size: clamp(1.4rem, 3vw, 2rem);
+}
+.portal .portal-search input:focus {
+  border-color: #a91c1c;
+  outline: 0;
+  box-shadow: 0 1px 0 #a91c1c;
+}
+.portal-search input::placeholder {
+  color: #8a7672;
+}
+.portal-hint {
+  margin: 10px 0 0;
+  color: #6e5856;
+  font-size: 0.9rem;
 }
 .portal-filters {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 14px;
-  margin-top: 14px;
-  padding: 18px;
-  border: 1px solid var(--line);
-  border-radius: var(--ent-radius-card);
+  margin-top: 20px;
 }
 .portal-filters[hidden] {
   display: none;
@@ -178,41 +238,399 @@
   font-size: 0.9rem;
   font-weight: 600;
 }
-.portal-count {
-  display: block;
-  min-height: 32px;
-  margin: 18px 0 10px;
-  color: #444;
+.portal-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 18px;
+  min-height: 48px;
+  margin-top: 28px;
+  border-bottom: 1px solid var(--line);
   font-size: 0.95rem;
 }
+.portal-choices {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 20px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.portal-bar output ~ .portal-choices,
+.portal-check {
+  margin-left: auto;
+}
+/* A legend doesn't line up with flex items unless it floats. */
+.portal-choices legend {
+  float: left;
+  padding: 0;
+  color: #6e5856;
+}
+.portal-choices button {
+  min-height: 48px;
+  margin-bottom: -1px;
+  padding: 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: #6e5856;
+  font: inherit;
+  cursor: pointer;
+}
+.portal-choices button:hover {
+  color: #111;
+}
+.portal-choices button[aria-pressed="true"] {
+  border-color: #a91c1c;
+  color: #111;
+}
+.portal-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.portal .portal-check input {
+  width: 18px;
+  min-height: 18px;
+  accent-color: #a91c1c;
+}
+
+/* The list */
 .portal-list {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 10px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.portal-card,
-.portal-semester,
-.portal-profile {
-  border: 1px solid var(--line);
-  border-radius: var(--ent-radius-card);
-  background: #fff;
+.portal-group h2 {
+  margin: 40px 0 10px;
 }
-.portal-card summary {
+.portal-group h2 span {
+  margin-left: 6px;
+  color: #6e5856;
+  font-family: "Montserrat", system-ui, sans-serif;
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+.portal-row {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1.5fr) 84px minmax(0, 1.6fr) minmax(0, 1.1fr) 72px;
+  align-items: center;
+  gap: 18px;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 11px 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  color: #333;
+  font: inherit;
+  font-size: 0.95rem;
+  line-height: 1.35;
+  text-align: left;
+}
+button.portal-row {
+  cursor: pointer;
+}
+button.portal-row:hover {
+  background: #f5e9e5;
+  box-shadow: -3px 0 0 #a91c1c;
+}
+.portal-columns {
+  color: #6e5856;
+  font-size: 0.85rem;
+}
+.portal-row-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  color: #111;
+  font-family: "Kaisei Opti", serif;
+  font-size: 1.15rem;
+}
+.portal-row-year span {
+  color: #6e5856;
+}
+.portal-row-building {
+  color: #111;
+  font-weight: 600;
+}
+.portal-avatar {
+  flex: none;
+  display: block;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: #f3e6e2;
+  object-fit: cover;
+}
+.portal-tag {
+  padding: 3px 9px;
+  border-radius: var(--ent-radius-button);
+  background: #f3e6e2;
+  color: #6e1010;
+  font-family: "Montserrat", system-ui, sans-serif;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.portal-tag.is-role {
+  background: #6e1010;
+  color: #fff;
+}
+.portal-empty {
+  margin: 0;
+  padding: 18px 0;
+  color: #444;
+  line-height: 1.5;
+}
+
+/* A person's profile */
+.portal-dialog {
+  box-sizing: border-box;
+  width: min(560px, 100%);
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0 0 0 auto;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: #fffdfc;
+  color: #111;
+  animation: portal-slide 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.portal-dialog::backdrop {
+  background: rgb(43 7 7 / 45%);
+}
+@keyframes portal-slide {
+  from {
+    transform: translateX(40px);
+    opacity: 0;
+  }
+}
+/* The page behind stays where it is while a profile is open. */
+html:has(.portal-dialog[open]) {
+  overflow: hidden;
+}
+.portal-dialog-body {
+  position: relative;
+  box-sizing: border-box;
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 40px 36px 56px;
+}
+.portal-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: #111;
+  font-size: 1.8rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.portal-close:hover {
+  background: #f3e6e2;
+}
+.portal-person-head {
   display: flex;
   align-items: center;
+  gap: 20px;
+  margin-bottom: 26px;
+  padding-right: 40px;
+}
+.portal-person-head .portal-avatar {
+  width: 92px;
+  height: 92px;
+}
+.portal-person-head h2 {
+  margin-bottom: 8px;
+  font-size: 1.8rem;
+}
+.portal dl {
+  margin: 0;
+}
+.portal-details dl {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+.portal-details dl > div,
+.portal-positions > div {
+  display: grid;
+  grid-template-columns: 116px minmax(0, 1fr);
   gap: 16px;
-  padding: 14px 18px;
+  line-height: 1.5;
+}
+.portal dt {
+  color: #6e5856;
+  font-size: 0.93rem;
+}
+.portal dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.portal-common {
+  margin-top: 36px;
+}
+.portal h3 {
+  margin: 0;
+  font-family: "Kaisei Opti", serif;
+  font-size: 1.15rem;
+}
+.portal-common ul {
+  margin: 10px 0 0;
+  padding: 0;
   list-style: none;
+}
+.portal-common button {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 10px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: none;
+  color: #111;
+  font: inherit;
+  line-height: 1.4;
+  text-align: left;
   cursor: pointer;
+}
+.portal-common button:hover strong {
+  text-decoration: underline;
+}
+.portal-common button span span {
+  display: block;
+  color: #555;
+  font-size: 0.88rem;
+}
+
+/* Connections */
+.portal-graph {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--ent-radius-card);
+  background: radial-gradient(#fffdfc, #f6ebe7);
+  user-select: none;
+}
+.portal-graph line {
+  stroke: #b4655e;
+  stroke-opacity: 0.35;
+  transition: stroke-opacity 0.2s;
+}
+.portal-graph line.is-faded {
+  stroke-opacity: 0.05;
+}
+.portal-graph g[class] {
+  cursor: pointer;
+  /* Dragging a circle must not scroll the page; anywhere else still does. */
+  touch-action: none;
+  transition: opacity 0.2s;
+}
+.portal-graph .is-faded {
+  opacity: 0.16;
+}
+.portal-graph line.is-faded {
+  opacity: 1;
+}
+.portal-graph circle {
+  fill: #f3e6e2;
+}
+.portal-graph .portal-graph-ring {
+  fill: none;
+  stroke: #6e1010;
+  stroke-width: 1.5;
+}
+.portal-graph .is-person:hover .portal-graph-ring {
+  stroke-width: 3.5;
+}
+.portal-graph .is-topic circle {
+  fill: #6e1010;
+}
+.portal-graph .is-topic:hover circle {
+  fill: #a91c1c;
+}
+.portal-graph text {
+  fill: #fff;
+  font-family: "Montserrat", system-ui, sans-serif;
+  font-size: 15px;
+  font-weight: 700;
+  text-anchor: middle;
+}
+/* Outlined in the background's color, to stay readable over lines. */
+.portal-graph .portal-graph-label {
+  pointer-events: none;
+  transition: opacity 0.2s;
+  fill: #444;
+  stroke: #fbf4f1;
+  stroke-width: 4px;
+  font-size: 11.5px;
+  font-weight: 500;
+  paint-order: stroke;
+}
+.portal-graph .portal-graph-label.is-topic-name {
+  fill: #6e1010;
+  font-size: 14px;
+  font-weight: 700;
+}
+.portal .portal-subtitle {
+  margin: 36px 0 8px;
+}
+.portal-topic {
+  border-bottom: 1px solid var(--line);
+}
+.portal-topic h3 button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 50px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #111;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.portal-topic h3 button:hover {
+  color: #a91c1c;
+}
+.portal-topic ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 22px;
+  margin: 0;
+  padding: 0 0 18px;
+  list-style: none;
+}
+
+/* History */
+.portal-main section:has(> .portal-semester) {
+  margin-top: 36px;
+}
+.portal-semester {
+  margin-top: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--ent-radius-card);
+  background: #fffdfc;
 }
 .portal summary::-webkit-details-marker {
   display: none;
-}
-.portal summary:hover {
-  background: #fdf9f7;
 }
 /* The arrow: points left when closed and down when open. */
 .portal summary::after {
@@ -228,92 +646,6 @@
 }
 .portal details[open] > summary::after {
   transform: rotate(-45deg);
-}
-.portal-avatar {
-  flex: none;
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  background: #f3e6e2;
-  object-fit: cover;
-}
-.portal-card-text {
-  display: grid;
-  gap: 4px;
-  min-width: 0;
-}
-.portal-card-name {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 10px;
-  font-weight: 700;
-}
-.portal-card-line {
-  color: #444;
-  font-size: 0.93rem;
-  line-height: 1.4;
-}
-.portal-card-place {
-  margin-left: auto;
-  color: #444;
-  font-size: 0.93rem;
-}
-.portal-card-place + .portal-card-text,
-.portal summary:has(.portal-card-place)::after {
-  margin-left: 0;
-}
-.portal-tag {
-  padding: 3px 9px;
-  border-radius: var(--ent-radius-button);
-  background: #f3e6e2;
-  color: #6e1010;
-  font-size: 0.75rem;
-  font-weight: 600;
-}
-.portal-tag.is-role {
-  background: #6e1010;
-  color: #fff;
-}
-.portal-details {
-  padding: 4px 18px 22px 90px;
-}
-.portal dl {
-  margin: 0;
-}
-.portal-details dl {
-  display: grid;
-  gap: 10px;
-  margin-bottom: 20px;
-}
-.portal-details dl > div,
-.portal-positions > div {
-  display: grid;
-  grid-template-columns: 130px minmax(0, 1fr);
-  gap: 16px;
-  line-height: 1.5;
-}
-.portal dt {
-  color: #6e5856;
-  font-size: 0.93rem;
-}
-.portal dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-.portal-empty {
-  margin: 0;
-  padding: 18px 0;
-  color: #444;
-  line-height: 1.5;
-}
-
-/* History */
-.portal-main section {
-  margin-top: 36px;
-}
-.portal-semester {
-  margin-top: 12px;
 }
 .portal-semester summary {
   display: flex;
@@ -334,54 +666,98 @@
 
 /* Account */
 .portal-main > .portal-field {
-  margin-top: 26px;
+  margin-top: 30px;
 }
 .portal-main > p {
   line-height: 1.5;
 }
 .portal-profile {
-  margin: 22px 0;
-}
-.portal-profile-head {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  padding: 20px 18px 14px;
+  max-width: 640px;
+  margin: 32px 0;
 }
 
+@media (max-width: 1100px) {
+  .portal-row {
+    grid-template-columns: 48px minmax(0, 1.4fr) 78px minmax(0, 1.5fr) 66px;
+  }
+  .portal-row-building,
+  .portal-columns span:nth-child(5) {
+    display: none;
+  }
+}
 @media (max-width: 768px) {
   .portal-frame {
     display: block;
   }
   .portal-nav {
     flex-direction: row;
-    padding: 14px 16px;
+    gap: 2px;
+    padding: 12px 10px;
     border-right: 0;
     border-bottom: 1px solid var(--line);
   }
   .portal-nav a {
-    flex: 1;
-    padding: 12px 6px;
+    flex: auto;
+    padding: 12px 4px;
+    font-size: 0.9rem;
     text-align: center;
   }
   .portal-main {
     padding: 30px 16px 64px;
   }
-  .portal-card summary {
+  .portal-title {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .portal-search {
     gap: 12px;
-    padding: 12px 14px;
+    margin-top: 24px;
   }
-  .portal-details {
-    padding: 4px 14px 18px;
+  .portal-keyboard,
+  .portal-columns,
+  .portal-row-class {
+    display: none;
   }
-  .portal-details dl > div,
+  .portal-bar output ~ .portal-choices,
+  .portal-check {
+    margin-left: 0;
+  }
+  /* Photo on the left; name, major and venture stacked; year on the right. */
+  .portal-row {
+    grid-template-columns: 48px minmax(0, 1fr) auto;
+    gap: 2px 14px;
+    padding: 13px 0;
+  }
+  .portal-row .portal-avatar {
+    grid-row: 1 / span 3;
+  }
+  .portal-row-major,
+  .portal-row-building {
+    display: block;
+    grid-column: 2 / -1;
+  }
+  .portal-row-building:empty {
+    display: none;
+  }
+  .portal-dialog-body {
+    padding: 34px 20px 48px;
+  }
   .portal-positions > div {
     grid-template-columns: 1fr;
     gap: 2px;
   }
 }
+@media (hover: none) {
+  .portal-keyboard {
+    display: none;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
-  .portal summary::after {
+  .portal-dialog {
+    animation: none;
+  }
+  .portal summary::after,
+  .portal-graph * {
     transition: none;
   }
 }

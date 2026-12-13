@@ -68,6 +68,7 @@ export default function Portal() {
             <NavLink to="/portal" end>
               Directory
             </NavLink>
+            <NavLink to="/portal/connections">Connections</NavLink>
             <NavLink to="/portal/history">History</NavLink>
             <NavLink to="/portal/account">Account</NavLink>
           </nav>

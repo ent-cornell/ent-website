@@ -331,7 +331,10 @@ export default function StudentVentures() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }, []);
 
-  const categories = ["All", ...Array.from(new Set(studentventures.map((v) => v.category)))];
+  const categories = [
+    "All",
+    ...Array.from(new Set(studentventures.map((v) => v.category).filter(Boolean))),
+  ];
 
   const filtered =
     activeCategory === "All"

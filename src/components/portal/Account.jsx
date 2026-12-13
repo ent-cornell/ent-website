@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useOutletContext } from "react-router-dom";
+import PageTitle from "./PageTitle";
 import { people } from "./people";
 import PersonDetails, { Avatar } from "./PersonDetails";
 import { savedProfile, saveProfile } from "./portalAccess";
@@ -21,7 +22,7 @@ export default function Account() {
 
   return (
     <>
-      <h1>Account</h1>
+      <PageTitle>Account</PageTitle>
       <label className="portal-field">
         Who are you?
         <select value={person ? name : ""} onChange={(e) => choose(e.target.value)}>
@@ -34,7 +35,7 @@ export default function Account() {
 
       {person && (
         <div className="portal-profile">
-          <div className="portal-profile-head">
+          <div className="portal-person-head">
             <Avatar person={person} />
             <h2>{person.name}</h2>
           </div>
