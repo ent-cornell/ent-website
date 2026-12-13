@@ -11,6 +11,8 @@
     "test": "vitest run",
     "db:up": "docker compose up -d --wait db",
     "db:down": "docker compose down",
+    "db:migrate": "node scripts/migrate.mjs",
+    "db:reset": "node scripts/reset.mjs",
     "db:psql": "docker compose exec db psql -U ent -d ent_portal"
   },
   "dependencies": {
