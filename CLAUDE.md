@@ -3,8 +3,9 @@
 The public website of Epsilon Nu Tau, Cornell (www.entcornell.com): a static React SPA built
 with Vite and deployed by Vercel.
 
-**It is not:** an application system, a member portal or a backend. All content lives in
-`src/components/*Data.js` and `recruitmentEvents.js`.
+**It is not:** an application system or a backend. `/portal` is a member directory behind one
+shared password: a courtesy gate, not security, so nothing private goes in it. All content
+lives in `src/components/**/*Data.js` and `recruitmentEvents.js`.
 
 Follows `~/.claude/standards/engineering.md`; anything below wins over it.
 

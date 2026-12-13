@@ -599,7 +599,7 @@
   }
 }
 
-/* Recruitment, minimal: the line and Apply on the left, Ezra Cornell on the right. */
+/* Recruitment, minimal: the line and Apply on the left, the portrait on the right. */
 .fh-recruit {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -610,27 +610,16 @@
   margin: 0 auto;
   padding: 0 24px;
 }
-/* Ezra Cornell in characters, 123 columns by 142 rows (ezra-cornell.txt). Each character
-   sits in a square cell sized to fit both the column and the screen's height. */
+/* The portrait in characters. Portrait.jsx sizes it to fit the column and the screen. */
 .fh-recruit-portrait {
-  container-type: inline-size;
+  display: grid;
+  justify-items: center;
+  min-width: 0;
   padding-bottom: 48px;
-  user-select: none;
-}
-.fh-recruit-portrait pre {
-  --cell: min(100cqw / 123, 84vh / 142);
-  width: max-content;
-  margin: 0 auto;
-  font-family: "DM Mono", monospace;
-  font-weight: 500;
-  /* DM Mono is 0.6em wide, so this makes a column exactly one cell. */
-  font-size: calc(var(--cell) / 0.6);
-  line-height: var(--cell);
-  color: #b4655e;
   opacity: 0;
   transition: opacity 1.6s ease;
 }
-.fh-recruit-portrait pre.is-seen {
+.fh-recruit-portrait.is-seen {
   opacity: 1;
 }
 .fh-recruit-actions {
@@ -646,10 +635,6 @@
 @media (max-width: 900px) {
   .fh-recruit {
     grid-template-columns: 1fr;
-    padding-bottom: 80px;
-  }
-  .fh-recruit-portrait {
-    display: none;
   }
 }
 

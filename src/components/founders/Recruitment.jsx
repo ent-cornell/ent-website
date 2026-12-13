@@ -2,8 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { APPLICATION_FORM_URL } from "../applicationConfig";
 import { NEXT_RECRUITMENT_SEASON } from "../recruitmentEvents";
-// Drawn from the engraving in "True and Firm", A. B. Cornell's 1884 biography (public domain).
-import portrait from "./ezra-cornell.txt?raw";
+import Portrait from "./Portrait";
 
 // True once the element has come into view.
 function useSeen(ref) {
@@ -23,8 +22,8 @@ function useSeen(ref) {
   return seen;
 }
 
-// Recruitment, minimal: one line and the way in on the left; on the right (wide screens
-// only) Ezra Cornell, the university's founder, drawn in characters.
+// Recruitment, minimal: one line and the way in, and a portrait drawn in characters that
+// reacts to the pointer (beside it on wide screens, below it on phones).
 export default function Recruitment() {
   const portraitRef = useRef(null);
   const seen = useSeen(portraitRef);
@@ -49,8 +48,12 @@ export default function Recruitment() {
           </Link>
         </div>
       </div>
-      <div ref={portraitRef} className="fh-recruit-portrait" aria-hidden="true">
-        <pre className={seen ? "is-seen" : undefined}>{portrait}</pre>
+      <div
+        ref={portraitRef}
+        className={`fh-recruit-portrait${seen ? " is-seen" : ""}`}
+        aria-hidden="true"
+      >
+        <Portrait />
       </div>
     </section>
   );
