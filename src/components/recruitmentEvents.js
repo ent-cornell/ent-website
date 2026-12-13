@@ -7,6 +7,10 @@ import { APPLICATION_FORM_URL } from "./applicationConfig";
 
 export const RECRUITMENT_YEAR = 2026;
 
+// The season the home page invites people to. Separate from RECRUITMENT_YEAR, which dates
+// the timeline below and only changes when the new events are in.
+export const NEXT_RECRUITMENT_SEASON = "Spring 2027";
+
 export const recruitmentEvents = [
   {
     date: "Aug 24",

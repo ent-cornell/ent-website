@@ -209,7 +209,7 @@ export const yearMoments = [
     season: "Spring",
     place: "eHub",
     title: "Workshops",
-    line: "Learn from from guest speakers in hands-on sessions in AI, design, and more.",
+    line: "Learn from guest speakers in hands-on sessions in AI, design, and more.",
     image: "/images/year/workshop.webp",
     alt: "A workshop at the eHub with members working on laptops",
   },

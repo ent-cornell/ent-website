@@ -21,39 +21,10 @@
   border-bottom-color: transparent;
 }
 
+/* The hero runs from pale pink to a deep rose: only a near-black maroon reads on both. */
 .navbar-home .nav-links a,
-.navbar-home .nav-links a.active,
-.navbar-home .nav-link-btn {
-  color: white;
-}
-
-.navbar-home .hamburger .bar {
-  background: #111;
-}
-
-.navbar-home .logo-img {
-  filter: brightness(0.55) saturate(1.25);
-  opacity: 0.9;
-}
-
-.navbar-home-scrolled {
-  background: #6e1010;
-  border-bottom-color: #6e1010;
-}
-
-.navbar-home-scrolled .nav-links a,
-.navbar-home-scrolled .nav-links a.active,
-.navbar-home-scrolled .nav-link-btn {
-  color: white;
-}
-
-.navbar-home-scrolled .hamburger .bar {
-  background: white;
-}
-
-.navbar-home-scrolled .logo-img {
-  filter: brightness(0) invert(1);
-  opacity: 1;
+.navbar-home .nav-links a.active {
+  color: #2b0707;
 }
 
 .navbar .hamburger .bar {
@@ -61,6 +32,33 @@
 }
 
 .navbar .logo-img {
+  filter: brightness(0) invert(1);
+}
+
+.navbar-home .hamburger .bar {
+  background: #2b0707;
+}
+
+.navbar-home .logo-img {
+  filter: brightness(0.24) saturate(1.25);
+}
+
+/* Solid once the venture wall takes over, and whenever the phone menu is open. */
+.navbar-home-solid {
+  background: #6e1010;
+  border-bottom-color: #6e1010;
+}
+
+.navbar-home-solid .nav-links a,
+.navbar-home-solid .nav-links a.active {
+  color: white;
+}
+
+.navbar-home-solid .hamburger .bar {
+  background: white;
+}
+
+.navbar-home-solid .logo-img {
   filter: brightness(0) invert(1);
 }
 
@@ -302,35 +300,9 @@
     display: flex;
   }
 
-  .navbar-home .nav-links {
-    background: transparent;
-  }
-
-  .navbar-home .nav-links a,
-  .navbar-home .nav-link-btn,
-  .navbar-home .nav-links a.active,
-  .navbar-home .dropdown-menu a {
-    color: white;
-  }
-
-  .navbar-home-scrolled .nav-links {
-    background: #6e1010;
-  }
-
-  .navbar-home-scrolled .nav-links a,
-  .navbar-home-scrolled .nav-link-btn,
-  .navbar-home-scrolled .nav-links a.active,
-  .navbar-home-scrolled .dropdown-menu a {
-    color: white;
-  }
-
   /* Top-level items */
   .nav-links > li {
     border-bottom: 1px solid rgba(255, 255, 255, 0.18);
-  }
-
-  .navbar-home .nav-links > li {
-    border-bottom-color: rgba(255, 255, 255, 0.18);
   }
 
   /* ABOUT button */

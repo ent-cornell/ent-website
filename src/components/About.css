@@ -122,45 +122,6 @@ body {
 }
 
 /* ============================= */
-/* VALUES                        */
-/* ============================= */
-
-.about-values {
-  width: 100%;
-  background: #f7f7f7;
-  padding: 3.2rem 0;
-  text-align: center;
-}
-
-.about-values-title {
-  margin: 0 0 1.25rem;
-  color: #111;
-  font-family: "Kaisei Opti", serif;
-  font-size: clamp(1.8rem, 3vw, 2.2rem);
-  font-weight: 800;
-}
-
-.about-values-list {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 1.5rem;
-  color: #111;
-  font-family: "Kaisei Opti", serif;
-  font-size: 1.35rem;
-  font-weight: 800;
-}
-
-.about-values-list span:not(:last-child)::after {
-  content: "/";
-  margin-left: 1.5rem;
-  color: #6e1010;
-  font-family: "Montserrat", system-ui, sans-serif;
-  font-weight: 400;
-}
-
-/* ============================= */
 /* FULL WIDTH STATS STRIP        */
 /* ============================= */
 

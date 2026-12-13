@@ -184,8 +184,27 @@ body {
   color: var(--venture-foreground);
   text-align: center;
   opacity: 0;
-  transition: opacity 0.25s ease;
+  /* Hidden, not just transparent: an invisible "Learn more" would still take taps. */
+  visibility: hidden;
+  transition:
+    opacity 0.25s ease,
+    visibility 0.25s;
   pointer-events: none;
+}
+
+/* Touch screens have no hover, so the name stays on the card and a tap opens the details. */
+.venture-caption {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  padding: 8px 12px;
+  background: rgb(15 15 15 / 85%);
+  color: #fff;
+  font-family: "Kaisei Opti", serif;
+  font-size: 0.95rem;
+  font-weight: 800;
 }
 
 .venture-hover h3 {
@@ -224,7 +243,6 @@ body {
   font-weight: 700;
   text-decoration: none;
   cursor: pointer;
-  pointer-events: auto;
 }
 
 .venture-card-info:hover {
@@ -233,6 +251,10 @@ body {
 }
 
 @media (hover: hover) and (pointer: fine) {
+  .venture-caption {
+    display: none;
+  }
+
   .venture-card:hover .venture-img,
   .venture-card:focus-within .venture-img {
     opacity: 0;
@@ -241,6 +263,12 @@ body {
   .venture-card:hover .venture-hover,
   .venture-card:focus-within .venture-hover {
     opacity: 1;
+    visibility: visible;
+  }
+
+  .venture-card:hover .venture-card-info,
+  .venture-card:focus-within .venture-card-info {
+    pointer-events: auto;
   }
 }
 

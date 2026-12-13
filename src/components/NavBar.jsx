@@ -5,7 +5,7 @@ import "./NavBar.css";
 export default function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
   const { pathname } = useLocation();
-  const [isScrolled, setIsScrolled] = useState(false);
+  const [pastSpotlight, setPastSpotlight] = useState(false);
   const isHome = pathname === "/";
 
   const closeMenu = () => {
@@ -23,28 +23,29 @@ export default function Navbar() {
     return () => window.removeEventListener("resize", onResize);
   }, []);
 
+  // The hero writes its exit progress to the spotlight's --x. Watching that style, rather
+  // than the scroll, means the navbar never reads a value the hero has yet to update.
   useEffect(() => {
-    if (!isHome) {
-      return undefined;
-    }
+    const spotlight = isHome ? document.querySelector(".fh-spot") : null;
+    if (!spotlight) return undefined;
 
-    const onScroll = () => {
-      const spotlight = document.querySelector(".fh-spot");
-      const exitProgress = spotlight
-        ? Number.parseFloat(spotlight.style.getPropertyValue("--x")) || 0
-        : 0;
-      setIsScrolled(exitProgress >= 0.99);
+    const update = () => {
+      const exit = Number.parseFloat(spotlight.style.getPropertyValue("--x")) || 0;
+      setPastSpotlight(exit >= 0.99);
     };
 
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
+    update();
+    const observer = new MutationObserver(update);
+    observer.observe(spotlight, { attributes: true, attributeFilter: ["style"] });
+    return () => observer.disconnect();
   }, [isHome]);
 
+  const classes = ["navbar"];
+  if (isHome) classes.push("navbar-home");
+  if (isHome && (pastSpotlight || menuOpen)) classes.push("navbar-home-solid");
+
   return (
-    <nav
-      className={`navbar${isHome ? " navbar-home" : ""}${isHome && isScrolled ? " navbar-home-scrolled" : ""}`}
-    >
+    <nav className={classes.join(" ")}>
       {/* LEFT LOGO */}
       <div className="nav-left">
         <img src="/logo_new.svg" alt="ENT Logo" className="logo-img" />

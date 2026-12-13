@@ -138,6 +138,10 @@ function VentureCard({ venture, onOpen, cardRef }) {
           loading="lazy"
         />
       </div>
+      {/* The card's button already names the venture for screen readers. */}
+      <div className="venture-caption" aria-hidden="true">
+        {venture.title}
+      </div>
       <div className="venture-hover">
         <h3>{venture.title}</h3>
         <p>{venture.tagline || venture.desc}</p>

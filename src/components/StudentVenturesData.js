@@ -205,5 +205,5 @@ export const studentventures = [
     link: "https://trackteks.com/products/teks-spike-covers-v0",
     founder: "Rachel Bonnet",
     category: "Fashion",
-  }
+  },
 ];

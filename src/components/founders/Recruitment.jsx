@@ -1,7 +1,7 @@
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { APPLICATION_FORM_URL } from "../applicationConfig";
-import { RECRUITMENT_YEAR } from "../recruitmentEvents";
+import { NEXT_RECRUITMENT_SEASON } from "../recruitmentEvents";
 
 // The 3D rocket (three.js) is a separate chunk, fetched only once this section is near.
 const RocketScene = lazy(() => import("./rocket/RocketScene"));
@@ -45,7 +45,7 @@ export default function Recruitment() {
   return (
     <section id="recruitment" className="fh-recruit" aria-labelledby="fh-recruit-title">
       <div className="fh-recruit-copy">
-        <p className="fh-mono fh-eyebrow">Spring {RECRUITMENT_YEAR} recruitment</p>
+        <p className="fh-mono fh-eyebrow">{NEXT_RECRUITMENT_SEASON} recruitment</p>
         <h2 id="fh-recruit-title" className="fh-section-title">
           Your company starts here.
         </h2>

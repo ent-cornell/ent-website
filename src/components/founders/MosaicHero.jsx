@@ -2,6 +2,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import Collage from "./Collage";
 import { heroSpotlights } from "./foundersData";
+import { NEXT_RECRUITMENT_SEASON } from "../recruitmentEvents";
 
 // The hero background: a smooth rose gradient with a soft arc of light that breathes
 // and ripples gently, under a fine paper grain (the grain is an SVG filter in the JSX).
@@ -463,7 +464,7 @@ export default function MosaicHero() {
               <br />
               Ithaca, NY
             </p>
-            <Link to="/recruitment">Fall 2026 recruitment →</Link>
+            <Link to="/recruitment">{NEXT_RECRUITMENT_SEASON} recruitment →</Link>
           </div>
         </div>
       </div>

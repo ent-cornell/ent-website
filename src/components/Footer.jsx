@@ -27,12 +27,20 @@ const Footer = () => {
         </div>
 
         <div className="footer-right">
-          <nav className="footer-links" aria-label="Footer">
-            <Link to="/">Home</Link>
-            <Link to="/about">About</Link>
-            <Link to="/studentVentures">Ventures</Link>
-            <Link to="/recruitment">Recruitment</Link>
-            <Link to="/brothers">Brothers</Link>
+          <nav className="footer-nav" aria-label="Footer">
+            <div className="footer-links">
+              <Link to="/">Home</Link>
+              <Link to="/about">About</Link>
+              <Link to="/studentVentures">Ventures</Link>
+              <Link to="/recruitment">Recruitment</Link>
+              <Link to="/brothers">Brothers</Link>
+            </div>
+            {/* Pages the navbar leaves out: this is the only way to reach them. */}
+            <div className="footer-links">
+              <Link to="/Values">Values</Link>
+              <Link to="/SBC">SBC</Link>
+              <Link to="/newsletter">Newsletter</Link>
+            </div>
           </nav>
 
           <div className="footer-socials">

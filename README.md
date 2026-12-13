@@ -219,6 +219,7 @@ flowchart LR
    that every date can be read.
 2. Update the application link in `src/components/applicationConfig.js`.
 3. Update the season title (`FALL 2026`) at the top of `src/components/Recruitment.jsx`.
+4. Set `NEXT_RECRUITMENT_SEASON` in `recruitmentEvents.js`: the season the home page shows.
 
 The popup on every page shows the **next event that hasn't happened yet**, once per visit,
 after 10 seconds or about a third of the way down the page. When every event is in the
