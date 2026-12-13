@@ -1,47 +1,33 @@
-import { Suspense, lazy, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { APPLICATION_FORM_URL } from "../applicationConfig";
 import { NEXT_RECRUITMENT_SEASON } from "../recruitmentEvents";
+// Drawn from the engraving in "True and Firm", A. B. Cornell's 1884 biography (public domain).
+import portrait from "./ezra-cornell.txt?raw";
 
-// The 3D rocket (three.js) is a separate chunk, fetched only once this section is near.
-const RocketScene = lazy(() => import("./rocket/RocketScene"));
-
-// True once the element comes within a screen of the viewport, so heavy content can start
-// loading just before it is seen.
-function useNearScreen(ref) {
-  const [near, setNear] = useState(false);
+// True once the element has come into view.
+function useSeen(ref) {
+  // Without IntersectionObserver (old browsers, tests) the portrait is simply shown.
+  const [seen, setSeen] = useState(() => typeof IntersectionObserver === "undefined");
   useEffect(() => {
-    const el = ref.current;
-    // Without IntersectionObserver (old browsers, tests) the rocket simply isn't loaded.
-    if (!el || near || typeof IntersectionObserver === "undefined") return undefined;
+    if (seen) return undefined;
     const observer = new IntersectionObserver(
       ([entry]) => {
-        if (entry.isIntersecting) setNear(true);
+        if (entry.isIntersecting) setSeen(true);
       },
-      { rootMargin: "100% 0px" },
+      { threshold: 0.25 },
     );
-    observer.observe(el);
+    observer.observe(ref.current);
     return () => observer.disconnect();
-  }, [ref, near]);
-  return near;
+  }, [ref, seen]);
+  return seen;
 }
 
-// Phones don't get the rocket: it crowds the section and the 3D scene is a heavy download.
-const ROCKET_QUERY = "(min-width: 901px)";
-
-function useWideScreen() {
-  const [wide] = useState(
-    () => typeof window !== "undefined" && window.matchMedia?.(ROCKET_QUERY).matches,
-  );
-  return wide;
-}
-
-// Recruitment, minimal: one line and the way in on the left, ENT's rocket on the right
-// (wide screens only).
+// Recruitment, minimal: one line and the way in on the left; on the right (wide screens
+// only) Ezra Cornell, the university's founder, drawn in characters.
 export default function Recruitment() {
-  const launchRef = useRef(null);
-  const near = useNearScreen(launchRef);
-  const wide = useWideScreen();
+  const portraitRef = useRef(null);
+  const seen = useSeen(portraitRef);
   return (
     <section id="recruitment" className="fh-recruit" aria-labelledby="fh-recruit-title">
       <div className="fh-recruit-copy">
@@ -63,12 +49,8 @@ export default function Recruitment() {
           </Link>
         </div>
       </div>
-      <div ref={launchRef} className="fh-recruit-rocket" aria-hidden="true">
-        {near && wide && (
-          <Suspense fallback={null}>
-            <RocketScene />
-          </Suspense>
-        )}
+      <div ref={portraitRef} className="fh-recruit-portrait" aria-hidden="true">
+        <pre className={seen ? "is-seen" : undefined}>{portrait}</pre>
       </div>
     </section>
   );

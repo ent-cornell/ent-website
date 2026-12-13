@@ -14,6 +14,11 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 
 ### Changed
 
+- The recruitment section shows Ezra Cornell drawn in characters instead of the 3D rocket.
+  three.js, gsap and the 3D models are gone, about 1 MB of JavaScript less.
+- "A year at ENT" no longer pins the page: the strip slides by itself in a loop and
+  can be swiped or dragged.
+- The Alumni section is hidden from the Brothers page; its data stays in `BrothersData.js`.
 - The shared navbar is dark red on every non-home page, with a white logo and white
   navigation links. The Home navbar is transparent with a deep maroon logo and links, and
   becomes solid dark red when the venture mosaic takes over or the phone menu opens.
