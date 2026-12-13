@@ -11,16 +11,18 @@ export function Avatar({ person }) {
   );
 }
 
-/** The full profile: used by the directory's open cards and by the account page. */
+/** The full profile: used by the person dialog and by the account page. */
 export default function PersonDetails({ person }) {
   const rows = [
     ["Position", person.role ?? person.extra],
     ["Class", person.pledgeClass],
     ["Year", person.year],
     ["Major", person.major],
+    ["Building", person.ventures.join(", ")],
     ["Location", person.location],
     ["Involvements", person.involvement],
-    ["Hobbies", person.hobbies],
+    ["Interests", person.hobbies],
+    ["E-boards", person.eboards.join(", ")],
   ].filter(([, value]) => value);
   return (
     <div className="portal-details">

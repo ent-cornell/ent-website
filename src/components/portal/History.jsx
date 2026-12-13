@@ -1,17 +1,25 @@
 import { Fragment } from "react";
-import { Link } from "react-router-dom";
-import { people } from "./people";
 import { pastEboards, pitchComps } from "./historyData";
+import PageTitle from "./PageTitle";
+import { personNamed } from "./people";
+import { usePersonDialog } from "./usePersonDialog";
 
-const listed = new Set(people.map((p) => p.name));
-
-function Names({ names }) {
-  return names.map((name, i) => (
-    <Fragment key={name}>
-      {i > 0 && ", "}
-      {listed.has(name) ? <Link to={`/portal?q=${encodeURIComponent(name)}`}>{name}</Link> : name}
-    </Fragment>
-  ));
+function Names({ names, onOpen }) {
+  return names.map((name, i) => {
+    const person = personNamed(name);
+    return (
+      <Fragment key={name}>
+        {i > 0 && ", "}
+        {person ? (
+          <button type="button" className="portal-link" onClick={() => onOpen(person)}>
+            {name}
+          </button>
+        ) : (
+          name
+        )}
+      </Fragment>
+    );
+  });
 }
 
 function Semester({ name, open, children }) {
@@ -24,9 +32,10 @@ function Semester({ name, open, children }) {
 }
 
 export default function History() {
+  const [dialog, openPerson] = usePersonDialog();
   return (
     <>
-      <h1>History</h1>
+      <PageTitle>History</PageTitle>
 
       <section aria-labelledby="past-eboards">
         <h2 id="past-eboards">Past E-Boards</h2>
@@ -37,7 +46,7 @@ export default function History() {
                 <div key={role}>
                   <dt>{role}</dt>
                   <dd>
-                    <Names names={names} />
+                    <Names names={names} onOpen={openPerson} />
                   </dd>
                 </div>
               ))}
@@ -58,7 +67,7 @@ export default function History() {
                     <dd>
                       <strong>{venture}</strong>
                       {names?.length > 0 && " - "}
-                      <Names names={names ?? []} />
+                      <Names names={names ?? []} onOpen={openPerson} />
                     </dd>
                   </div>
                 ))}
@@ -77,6 +86,7 @@ export default function History() {
           </Semester>
         ))}
       </section>
+      {dialog}
     </>
   );
 }

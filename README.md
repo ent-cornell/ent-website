@@ -98,21 +98,22 @@ flowchart LR
 
 ## ◆ Pages
 
-| Route              | File                                       | What it shows                                                                         |
-| ------------------ | ------------------------------------------ | ------------------------------------------------------------------------------------- |
-| `/`                | `src/components/founders/FoundersHome.jsx` | Home: scroll-driven hero, ventures, a year at ENT, the chapter, recruitment           |
-| `/about`           | `src/components/About.jsx`                 | Our story, mission and new-member education                                           |
-| `/Values`          | `src/components/Values.jsx`                | Brotherhood, authenticity, passion, mentoring                                         |
-| `/studentVentures` | `src/components/StudentVentures.jsx`       | Member ventures; filterable by category, with a responsive 4/3/2-column grid          |
-| `/SBC`             | `src/components/SBC.jsx`                   | Small Business Collective, links to [sbc.entcornell.com](https://sbc.entcornell.com)  |
-| `/recruitment`     | `src/components/Recruitment.jsx`           | Recruitment timeline, application rounds and FAQ                                      |
-| `/brothers`        | `src/components/Brothers.jsx`              | Executive board, members by pledge class                                              |
-| `/newsletter`      | `src/components/Newsletter.jsx`            | Newsletter archive (hidden from the navbar, linked from the footer)                   |
-| `/new`             | `src/App.jsx`                              | Old preview link of the redesign; redirects to `/`                                    |
-| `/portal`          | `src/components/portal/Directory.jsx`      | Member portal (shared password): directory of brothers and alumni, search and filters |
-| `/portal/history`  | `src/components/portal/History.jsx`        | Past e-boards and pitch comps by semester                                             |
-| `/portal/account`  | `src/components/portal/Account.jsx`        | Your profile, a way to ask for changes, and sign out                                  |
-| `/newsletter/:id`  | `src/components/NewsletterPage.jsx`        | One issue, with a full-screen reader                                                  |
+| Route                 | File                                       | What it shows                                                                         |
+| --------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------- |
+| `/`                   | `src/components/founders/FoundersHome.jsx` | Home: scroll-driven hero, ventures, a year at ENT, the chapter, recruitment           |
+| `/about`              | `src/components/About.jsx`                 | Our story, mission and new-member education                                           |
+| `/Values`             | `src/components/Values.jsx`                | Brotherhood, authenticity, passion, mentoring                                         |
+| `/studentVentures`    | `src/components/StudentVentures.jsx`       | Member ventures; filterable by category, with a responsive 4/3/2-column grid          |
+| `/SBC`                | `src/components/SBC.jsx`                   | Small Business Collective, links to [sbc.entcornell.com](https://sbc.entcornell.com)  |
+| `/recruitment`        | `src/components/Recruitment.jsx`           | Recruitment timeline, application rounds and FAQ                                      |
+| `/brothers`           | `src/components/Brothers.jsx`              | Executive board, members by pledge class                                              |
+| `/newsletter`         | `src/components/Newsletter.jsx`            | Newsletter archive (hidden from the navbar, linked from the footer)                   |
+| `/new`                | `src/App.jsx`                              | Old preview link of the redesign; redirects to `/`                                    |
+| `/portal`             | `src/components/portal/Directory.jsx`      | Member portal (shared password): directory of brothers and alumni, search and filters |
+| `/portal/connections` | `src/components/portal/Connections.jsx`    | Graph of who shares interests, ventures, majors, classes and e-boards                 |
+| `/portal/history`     | `src/components/portal/History.jsx`        | Past e-boards and pitch comps by semester                                             |
+| `/portal/account`     | `src/components/portal/Account.jsx`        | Your profile, a way to ask for changes, and sign out                                  |
+| `/newsletter/:id`     | `src/components/NewsletterPage.jsx`        | One issue, with a full-screen reader                                                  |
 
 `/members` redirects to `/brothers`. Every page shares the navbar, the footer and the
 upcoming-event popup, wired in `src/App.jsx`.
@@ -175,17 +176,17 @@ flowchart LR
     news["NewsletterData.js"] --> p5(["/newsletter"])
 ```
 
-| To change…                    | Edit                                      | Notes                                                                                       |
-| ----------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------- |
-| Members and e-board           | `src/components/BrothersData.js`          | Arrays `eboard` and `brotherhood` (one entry per pledge class)                              |
-| Alumni                        | `src/components/AlumniData.js`            | Shown in the portal's directory; `pledgeClass` and `location` are optional                  |
-| Past e-boards and pitch comps | `src/components/portal/historyData.js`    | The portal's History page, newest semester first                                            |
-| Portal password               | `src/components/portal/portalAccess.js`   | Stored as a hash; the file explains how to change it                                        |
-| Recruitment events and rounds | `src/components/recruitmentEvents.js`     | `recruitmentEvents`, `applicationRounds` and `RECRUITMENT_YEAR`; also feeds the event popup |
-| Application form link         | `src/components/applicationConfig.js`     | Used by every "Apply Here" button, including Round One                                      |
-| Student ventures              | `src/components/StudentVenturesData.js`   | The filter bar's categories come from each venture's `category`                             |
-| Home page                     | `src/components/founders/foundersData.js` | Hero spotlights, the wall of ventures, a year at ENT and the chapter photos                 |
-| Newsletter issues             | `src/components/NewsletterData.js`        | Newest issue first; pages in `public/newsletters/issueN/`                                   |
+| To change…                    | Edit                                      | Notes                                                                                                |
+| ----------------------------- | ----------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Members and e-board           | `src/components/BrothersData.js`          | Arrays `eboard` and `brotherhood` (one entry per pledge class)                                       |
+| Alumni                        | `src/components/AlumniData.js`            | Shown in the portal's directory; `pledgeClass` and `location` are optional                           |
+| Past e-boards and pitch comps | `src/components/portal/historyData.js`    | The portal's History page, newest semester first                                                     |
+| Portal password               | `src/components/portal/portalAccess.js`   | Stored as a hash; the file explains how to change it                                                 |
+| Recruitment events and rounds | `src/components/recruitmentEvents.js`     | `recruitmentEvents`, `applicationRounds` and `RECRUITMENT_YEAR`; also feeds the event popup          |
+| Application form link         | `src/components/applicationConfig.js`     | Used by every "Apply Here" button, including Round One                                               |
+| Student ventures              | `src/components/StudentVenturesData.js`   | One list for the Ventures page, the home page's wall and the portal; `category` feeds the filter bar |
+| Home page                     | `src/components/founders/foundersData.js` | Hero spotlights, the wall of ventures, a year at ENT and the chapter photos                          |
+| Newsletter issues             | `src/components/NewsletterData.js`        | Newest issue first; pages in `public/newsletters/issueN/`                                            |
 
 <details>
 <summary><b>Add a member</b></summary>

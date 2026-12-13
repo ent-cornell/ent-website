@@ -1,3 +1,6 @@
+// Every venture founded by ENT members: the one list behind the Ventures page, the wall of
+// ventures on the home page and the member portal. Join founders with " & ", written as in
+// BrothersData.js or AlumniData.js. `category` and `link` are optional.
 export const studentventures = [
   {
     title: "Sadie Bea Cakes",
@@ -205,5 +208,31 @@ export const studentventures = [
     link: "https://trackteks.com/products/teks-spike-covers-v0",
     founder: "Rachel Bonnet",
     category: "Fashion",
+  },
+  {
+    title: "N1X",
+    tagline: "AI systems for every operation.",
+    desc: "N1X builds AI systems for every operation.",
+    img: "/studentbusinesses/N1X.webp",
+    link: "https://www.n1x.ai",
+    founder: "Sebastian Dominguez",
+    category: "Tech",
+  },
+  {
+    title: "Hotake",
+    tagline: "Better vet visits start before arrival.",
+    desc: "Hotake is an AI-powered intake platform that helps veterinary teams get the right information before every appointment.",
+    img: "/studentbusinesses/Hotake.webp",
+    link: "https://www.hotake.tech",
+    founder: "Kate Sahin",
+    category: "Tech",
+  },
+  {
+    title: "Tempest",
+    tagline: "",
+    desc: "A venture founded by Noel Blackwell.",
+    img: "/studentbusinesses/Tempest.webp",
+    link: "",
+    founder: "Noel Blackwell",
   },
 ];

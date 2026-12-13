@@ -83,10 +83,27 @@ describe("History", () => {
     expect(unknown).toEqual([]);
   });
 
-  it("links each name to that person", async () => {
+  it("opens each name's profile", async () => {
     const user = openSignedIn("/portal/history");
-    const section = await screen.findByRole("region", { name: "Past E-Boards" });
-    await user.click(within(section).getByRole("link", { name: "Christine Zhou" }));
-    expect(await screen.findByText("1 member")).toBeInTheDocument();
+    await user.click((await screen.findAllByRole("button", { name: "Christine Zhou" }))[0]);
+    const profile = screen.getByRole("dialog", { name: "Christine Zhou" });
+    expect(within(profile).getByRole("link", { name: /email christine/i })).toBeInTheDocument();
+    await user.click(within(profile).getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+});
+
+describe("Connections", () => {
+  it("lists a topic's people and opens them", async () => {
+    const user = openSignedIn("/portal/connections");
+    await user.click(await screen.findByRole("button", { name: "Ventures" }));
+    await user.click(screen.getByRole("button", { name: /^Stride/ }));
+    await user.click(screen.getByRole("button", { name: "Kate Stiens" }));
+    expect(screen.getByRole("dialog", { name: "Kate Stiens" })).toBeInTheDocument();
+  });
+
+  it("finds an interest for almost everyone", () => {
+    const without = people.filter((p) => p.interests.length === 0).map((p) => p.name);
+    expect(without.length).toBeLessThan(people.length * 0.05);
   });
 });

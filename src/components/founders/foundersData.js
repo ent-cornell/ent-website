@@ -122,10 +122,6 @@ const LOGOS = {
 };
 // Stride's wordmark is set in type, close to its own heavy italic sans.
 const WORDMARK_STYLE = { Stride: "sans" };
-// Ventures that aren't in StudentVenturesData: N1X and Hotake, Tempest (named as their own
-// in a brother's profile in BrothersData) and The Outdoor Wholesaler (Dylan Seale '25, per
-// the Cornell Chronicle). 24 in all, so the four-across wall ends on a full row.
-const EXTRA_NAMES = ["N1X", "Hotake", "Tempest", "The Outdoor Wholesaler"];
 const DISPLAY_NAMES = { Stride: "STRIDE." };
 
 const COLLAGE_COLS = 4;
@@ -138,7 +134,7 @@ function logoWidth(ratio) {
   return Math.min(LOGO_MAX_WIDTH, Math.round(Math.sqrt(LOGO_AREA * ratio) * 100));
 }
 
-const allTiles = [...studentventures.map((v) => v.title), ...EXTRA_NAMES].map((name) => ({
+const allTiles = studentventures.map(({ title: name }) => ({
   name,
   label: DISPLAY_NAMES[name] ?? name,
   logo: LOGOS[name]?.image ?? "",

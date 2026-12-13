@@ -14,6 +14,9 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 
 ### Changed
 
+- One list of ventures (`StudentVenturesData.js`) for the Ventures page, the home page's wall and
+  the portal: N1X, Hotake and Tempest join the Ventures page, and The Outdoor Wholesaler no
+  longer appears twice on the wall, which always ends on a full row.
 - The recruitment section shows Finn Clancy drawn in characters instead of the 3D rocket, on
   phones too. He gets angry when the pointer (or a tap) touches him, and calms down after.
   three.js, gsap and the 3D models are gone, about 1 MB of JavaScript less.
@@ -68,6 +71,10 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 
 ### Added
 
+- **Connections in the portal** (`/portal/connections`): a graph of who shares interests,
+  ventures, majors, pledge class, class year and e-boards. The directory is now a list by year,
+  class or name with each person's ventures, and opening someone shows who they have most in
+  common with.
 - **Member portal at `/portal`**, behind a shared password: a directory of every brother and
   alum with search and filters (status, year, class, major, and location once there is data),
   past e-boards since Fall 2025, pitch comps and an account page.

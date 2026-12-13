@@ -382,10 +382,35 @@
   font-size: clamp(22px, 3vw, 48px);
   letter-spacing: -0.01em;
 }
+/* Logos are sized as a share of their tile: undo that where a tile is wider. */
+.fh-tile img {
+  scale: calc(1 / var(--widened, 1));
+}
+/* The wall always ends on a full row, however many ventures there are: the last tiles
+   widen to fill it, at the same height as the rest. */
+@media (min-width: 901px) {
+  .fh-tile:last-child:nth-child(4n + 1) {
+    --widened: 4;
+    grid-column: span 4;
+    aspect-ratio: 6 / 1;
+  }
+  .fh-tile:nth-last-child(2):nth-child(4n + 1),
+  .fh-tile:last-child:nth-child(4n + 2),
+  .fh-tile:last-child:nth-child(4n + 3) {
+    --widened: 2;
+    grid-column: span 2;
+    aspect-ratio: 3 / 1;
+  }
+}
 @media (max-width: 900px) {
   .fh-collage {
     --cols: 2;
     --gap-c: 4px;
+  }
+  .fh-tile:last-child:nth-child(odd) {
+    --widened: 2;
+    grid-column: span 2;
+    aspect-ratio: 3 / 1;
   }
 }
 
