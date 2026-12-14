@@ -35,7 +35,8 @@ are, our values, our members, the ventures they founded and the recruitment seas
 > **What this repo is not:** an application system. Applications go through a Google Form.
 > The public site has no backend, database or login: every word and photo on it lives in this
 > repository, which is public, except the ventures their founders choose to show on
-> `/studentVentures` and an admin approves, which come from the portal's public feed. The member portal at `/portal`
+> `/studentVentures` and the brothers who choose to show their card on `/brothers`, once an
+> admin approves them, which come from the portal's public feeds. The member portal at `/portal`
 > signs brothers in through the portal API, a separate project in `portal-api/` with its own
 > database ([Brothers portal backend](#-brothers-portal-backend)).
 
@@ -109,7 +110,7 @@ flowchart LR
 | `/studentVentures`      | `src/components/StudentVentures.jsx`       | Member ventures; search, filters in a popup, a responsive 4/3/2-column grid          |
 | `/SBC`                  | `src/components/SBC.jsx`                   | Small Business Collective, links to [sbc.entcornell.com](https://sbc.entcornell.com) |
 | `/recruitment`          | `src/components/Recruitment.jsx`           | Recruitment timeline, application rounds and FAQ                                     |
-| `/brothers`             | `src/components/Brothers.jsx`              | Executive board, members by pledge class                                             |
+| `/brothers`             | `src/components/Brothers.jsx`              | Executive board, members by pledge class, from the portal's feed                     |
 | `/newsletter`           | `src/components/Newsletter.jsx`            | Newsletter archive (hidden from the navbar, linked from the footer)                  |
 | `/privacy`              | `src/components/Privacy.jsx`               | What the member portal stores and who sees it (linked from the footer)               |
 | `/new`                  | `src/App.jsx`                              | Old preview link of the redesign; redirects to `/`                                   |
@@ -193,8 +194,10 @@ page's entcornell.com section (`AdminSite.jsx`) lists the ventures waiting (tick
 approved), each with Approve and Open, and the ventures changed since their approval, each with
 "Looks fine" (approves again with a new time) and "Take off" (withdraws the approval and
 unticks "Show on entcornell.com", so it doesn't come back as waiting). Each row shows the logo
-the public page would show. The
-number waiting shows next to Admin in the portal's nav and on the section's button.
+the public page would show. Below the ventures, the same section lists the brothers waiting and
+those changed since approval (see the Brothers page below), with the same buttons. The
+number waiting, ventures and brothers together, shows next to Admin in the portal's nav and on
+the section's button.
 
 `/studentVentures` shows the portal's public feed (`GET /api/portal/public/ventures`, no
 session): the ventures whose founders (or an admin) ticked "Show on entcornell.com" in the
@@ -217,6 +220,27 @@ by the same rule. `StudentVenturesData.js`
 is the fallback: the page shows it at once while the feed loads, and keeps it, with no error,
 when the portal can't be reached, answers something unexpected or lists no venture. A venture opens as a modal dialog: focus moves into
 it, the page behind it is inert, and closing it gives focus back to the card. The home page's wall of ventures reads only the static list.
+
+`/brothers` shows the portal's other public feed (`GET /api/portal/public/people`, no session,
+cached the same way): current members (active, new members and those away) who turned on
+"Show my profile on entcornell.com" on the portal's Account page and whom an admin approved.
+The Account page says exactly what the card shows (name, photo, pledge class, graduation year,
+majors and minors, campus involvement and hobbies, an e-board role if they hold one, and the
+email only if they choose it), shows a preview of the card (`src/components/BrotherCard.jsx`,
+the page's own card), a choice to show their email and a Contact button, a slider for where the
+photo is cropped (`photoFocus`, 0 for its top to 100 for its bottom) and the card's status: on
+the site, waiting for approval, or off. A new name or photo, or turning the email on, sends the
+card back to an admin; turning it off takes it off the page within a few minutes. Admins set
+the e-board role and its order from the person's dialog in the portal (`AdminSiteRole.jsx`).
+`src/components/brothersFeed.js`, loaded only with the page, lays the feed out as
+`BrothersData.js` does: the Executive Board first (everyone with a role, by its order then
+name), then every pledge class, oldest first (`classIndex`), people in a class by name, and
+people with no class last under "More brothers". A card shows the email line and the Contact
+button only with an email, a photo only from the site's image folders or
+`/api/portal/public/people/<id>/photo`, and the emblem otherwise. `BrothersData.js` is the
+fallback, shown at once while the feed loads and kept when the portal can't be reached, answers
+something unexpected or lists nobody. `npm run db:brothers-page` in `portal-api/` brings that
+file's people into the portal once (portal-api README, "Brothers page").
 
 Both ventures pages, `/studentVentures` and the portal's `/portal/ventures`, filter the same way
 (`src/components/VentureFilters.jsx`). A search box and a Filters button, which shows how many
@@ -288,7 +312,7 @@ to add a member, an event or a venture.
 ```mermaid
 %%{init: {"theme": "base", "themeVariables": {"primaryColor": "#6E1010", "primaryTextColor": "#ffffff", "primaryBorderColor": "#3D0808", "lineColor": "#D62828", "fontFamily": "Georgia, serif"}}}%%
 flowchart LR
-    brothers["BrothersData.js"] --> p1(["/brothers"])
+    brothers["BrothersData.js (fallback)"] --> p1(["/brothers"])
     events["recruitmentEvents.js"] --> p2(["/recruitment"])
     events --> popup(["Event popup, every page"])
     config["applicationConfig.js"] --> apply(["Every Apply Here button"])
@@ -300,7 +324,7 @@ flowchart LR
 
 | To change…                    | Edit                                      | Notes                                                                                       |
 | ----------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------- |
-| Members and e-board           | `src/components/BrothersData.js`          | Arrays `eboard` and `brotherhood` (one entry per pledge class)                              |
+| Members and e-board           | `src/components/BrothersData.js`          | The page's fallback (the portal's feed wins); `eboard` and `brotherhood` by pledge class    |
 | Past e-boards                 | `src/components/portal/historyData.js`    | The portal's History page, newest semester first                                            |
 | Recruitment events and rounds | `src/components/recruitmentEvents.js`     | `recruitmentEvents`, `applicationRounds` and `RECRUITMENT_YEAR`; also feeds the event popup |
 | Application form link         | `src/components/applicationConfig.js`     | Used by every "Apply Here" button, including Round One                                      |
@@ -310,6 +334,12 @@ flowchart LR
 
 <details>
 <summary><b>Add a member</b></summary>
+
+Once the portal's feed lists anyone, `/brothers` shows the feed: a member adds their own card
+from the portal's Account page ("Show my profile on entcornell.com") and an admin approves it
+in Admin, entcornell.com. Admins set e-board roles from the person's dialog. The steps below
+change the fallback list, which shows while the page loads and when the portal can't be
+reached.
 
 1. Put their headshot in `public/headshots-fall2026/` and shrink it:
 

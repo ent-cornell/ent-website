@@ -6,7 +6,7 @@
 //     becomes null, a list loses the id), and no name of theirs as a record's author;
 //   - the brother password never sees a membersOnly field, anywhere;
 //   - an account's google sub only reaches admins, its email only itself and admins.
-import { SCHEMA } from "./schema.js";
+import { SCHEMA, SITE_APPROVAL } from "./schema.js";
 import { canChangeVenture, canSeeRecord, isAdmin } from "./access.js";
 
 // What createdBy and updatedBy say when the viewer can't see the person who wrote.
@@ -76,21 +76,23 @@ export function stripMembersOnly(collection, record, schema = SCHEMA) {
 // without the authors' person ids. A view is required, so a response can't skip the filter.
 // A venture also carries canEdit: whether this viewer may change it (canChangeVenture), so the
 // site shows its Edit button by the API's own rule, hidden founders included, and its approval
-// for entcornell.com: siteApproved and siteApprovedAt. Who approved (siteApprovedBy) only
-// reaches admins.
+// for entcornell.com: siteApproved and siteApprovedAt. A person carries the same approval, for
+// their card on the Brothers page. Who approved (siteApprovedBy) only reaches admins.
 export function serializeRecord(collection, record, view) {
   if (!record) return null;
   if (typeof view?.seesPerson !== "function") {
     throw new Error("serializeRecord needs a view from viewFor().");
   }
+  const approval = SITE_APPROVAL.has(collection)
+    ? {
+        siteApproved: Boolean(record.siteApprovedAt),
+        siteApprovedAt: record.siteApprovedAt ?? null,
+      }
+    : {};
   const access =
     collection === "ventures"
-      ? {
-          siteApproved: Boolean(record.siteApprovedAt),
-          siteApprovedAt: record.siteApprovedAt ?? null,
-          canEdit: canChangeVenture(view.principal, record, view.seesPerson),
-        }
-      : {};
+      ? { ...approval, canEdit: canChangeVenture(view.principal, record, view.seesPerson) }
+      : approval;
   if (view.admin) return { ...record, ...access };
   const out = viewFields(SCHEMA[collection]?.fields ?? {}, record, {
     stripMembersOnly: view.principal.kind === "password",

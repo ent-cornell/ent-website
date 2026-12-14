@@ -9,6 +9,7 @@ import { toPerson } from "./people";
 import PersonDetails, { Avatar } from "./PersonDetails";
 import { usePortal } from "./PortalContext";
 import { fieldMessage } from "./fieldMessages";
+import SiteProfile from "./SiteProfile";
 
 const FIELDS = SCHEMA.people.fields;
 
@@ -463,6 +464,11 @@ function MemberProfile() {
           <PhotoField
             person={person}
             onSaved={(result) => saved(result, "Your photo is saved.")}
+            onRefresh={refresh}
+          />
+          <SiteProfile
+            person={person}
+            onSaved={(result) => saved(result, "Your choices for entcornell.com are saved.")}
             onRefresh={refresh}
           />
           <PersonDetails person={shown} />

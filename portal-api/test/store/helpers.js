@@ -90,6 +90,11 @@ export function complete(collection, links = {}) {
       family: "Red",
       photo: "/headshots-fall2026/example.webp",
       hidden: true,
+      showOnSite: true,
+      showEmailOnSite: true,
+      photoFocus: 35,
+      siteRole: "Treasurer",
+      siteRoleOrder: 4,
       sources,
     },
     ventures: {

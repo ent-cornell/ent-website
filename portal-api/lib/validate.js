@@ -5,8 +5,17 @@
 //
 // The server owns id, timestamps, versions and the people sign-in fields; sending them is an
 // error, as is any field schema.js doesn't define. `membersOnly` only affects output; `signIn`
-// fields (email, NetID) are admin only except on the member's own profile.
-import { COLLECTIONS, LIMITS, SCHEMA, cleanText, isSitePhoto, ventureNameKey } from "./schema.js";
+// fields (email, NetID) and `ownOnly` fields (the public card's choices) are admin only except
+// on the member's own profile.
+import {
+  COLLECTIONS,
+  LIMITS,
+  SCHEMA,
+  SITE_APPROVAL,
+  cleanText,
+  isSitePhoto,
+  ventureNameKey,
+} from "./schema.js";
 import { invalid } from "./http/errors.js";
 import { recordIdPattern } from "./ids.js";
 
@@ -338,7 +347,8 @@ function fieldProblem(key, spec, { serverFields, isAdmin, ownProfile }) {
   if (!spec) return "unknown field";
   if (spec.adminOnly && !isAdmin) return "admin only";
   // A sign-in field on someone else's profile would let whoever owns that email or NetID in.
-  if (spec.signIn && !isAdmin && !ownProfile) return "admin only";
+  // So would a public card (ownOnly): only its member or an admin puts it on entcornell.com.
+  if ((spec.signIn || spec.ownOnly) && !isAdmin && !ownProfile) return "admin only";
   return TYPES[spec.type] ? null : "unsupported field type";
 }
 
@@ -473,8 +483,8 @@ export function validateBody(fields, input, { mode = "create", isAdmin = false }
 // created (the name, and the member's person with it) and, for people, when the profile was
 // last reviewed; the store never applies them to a record that already exists, so an old file
 // can't undo a newer review. deletedAt is kept only by db:seed (keepDeleted), which restores a
-// backup's deletions too. A venture's approval for entcornell.com (siteApprovedAt, and
-// siteApprovedBy with it) is kept on every record the file carries, so a restore keeps it.
+// backup's deletions too. A venture's or person's approval for entcornell.com (siteApprovedAt,
+// and siteApprovedBy with it) is kept on every record the file carries, so a restore keeps it.
 const HISTORY_FIELDS = {
   createdAt: { type: "timestamp" },
   createdBy: { type: "string", max: MAX_ACTOR },
@@ -515,7 +525,7 @@ function enrichedList(value, path, errors) {
 function keepsHistory(collection, key, keepDeleted) {
   if (key === "reviewedAt") return collection === "people";
   if (key === "deletedAt") return keepDeleted;
-  if (key === "siteApprovedAt" || key === "siteApprovedBy") return collection === "ventures";
+  if (key === "siteApprovedAt" || key === "siteApprovedBy") return SITE_APPROVAL.has(collection);
   return true;
 }
 

@@ -4,7 +4,7 @@
 // planImport), so it refuses what Postgres refuses with the same StoreError codes and details;
 // test/store/contract.test.js runs the same scenarios on both stores to keep them in step.
 // Records are copied in and out, so a handler can't change stored data by mutating what it got.
-import { COLLECTIONS, SCHEMA, ventureNameKey } from "../../lib/schema.js";
+import { COLLECTIONS, SCHEMA, SITE_APPROVAL, ventureNameKey } from "../../lib/schema.js";
 import {
   StoreError,
   invalid,
@@ -125,7 +125,7 @@ export function createMemoryStore({ now = () => new Date() } = {}) {
       record.reviewedAt = row.reviewedAt ?? null;
       record.enrichedFields = [...(row.enrichedFields ?? [])];
     }
-    if (collection === "ventures") {
+    if (SITE_APPROVAL.has(collection)) {
       record.siteApprovedAt = row.siteApprovedAt ?? null;
       record.siteApprovedBy = row.siteApprovedBy ?? null;
     }

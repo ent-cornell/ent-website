@@ -1,62 +1,27 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import "./Brothers.css";
 import ApplyNowButton from "./ApplyNowButton";
+import BrotherCard from "./BrotherCard";
 import { brotherhood, eboard } from "./BrothersData";
 
 const visible = (members) => members.filter((m) => !m.hidden);
 
-function MemberCard({
-  role,
-  name,
-  email,
-  year,
-  major,
-  minors,
-  involvement,
-  hobbies,
-  image,
-  extra,
-  showRole = false,
-  style,
-}) {
-  return (
-    <article className="m-card">
-      <div className="m-card-media">
-        <img src={image} style={style} alt={name} loading="lazy" />
-      </div>
-      <div className="m-card-body">
-        {showRole && (
-          <p className="m-role">
-            <strong>{role}</strong>
-          </p>
-        )}
-        {extra && <p className="member-extra">{extra}</p>}
-        <p className="m-name">
-          <strong>{name}</strong>
-        </p>
-        <p className="m-email-line">{email}</p>
-        <p className="m-line">
-          <span>Year:</span> {year}
-        </p>
-        <p className="m-line">
-          <span>Major/Minor:</span> {major}
-          {minors ? `; ${minors}` : ""}
-        </p>
-        <p className="m-line">
-          <span>Involvements:</span> {involvement}
-        </p>
-        <p className="m-line">
-          <span>Hobbies:</span> {hobbies}
-        </p>
-        <a className="m-btn" href={`mailto:${email}`}>
-          Contact
-        </a>
-      </div>
-    </article>
-  );
-}
-
 export default function Members() {
+  // The static list at once, then the portal's public feed in its place if it lists anyone. The
+  // feed's code loads only with this page.
+  const [page, setPage] = useState({ eboard, brotherhood });
+
+  useEffect(() => {
+    let live = true;
+    import("./brothersFeed")
+      .then(({ loadBrothers }) => loadBrothers())
+      .then((shown) => live && shown && setPage(shown))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, []);
+
   return (
     <div className="members-page">
       {/* HERO */}
@@ -71,22 +36,26 @@ export default function Members() {
       </section>
 
       <main className="m-container">
-        {/* E-BOARD */}
-        <h2 className="m-section-title">EXECUTIVE BOARD</h2>
-        <div className="m-card-grid">
-          {visible(eboard).map((m, i) => (
-            <MemberCard key={`e-${i}`} {...m} showRole />
-          ))}
-        </div>
+        {/* E-BOARD: left out while the portal lists nobody with an e-board role. */}
+        {visible(page.eboard).length > 0 && (
+          <>
+            <h2 className="m-section-title">EXECUTIVE BOARD</h2>
+            <div className="m-card-grid">
+              {visible(page.eboard).map((m, i) => (
+                <BrotherCard key={m.id ?? `e-${i}`} {...m} showRole />
+              ))}
+            </div>
+          </>
+        )}
 
         {/* BROTHERHOOD */}
         <h2 className="m-section-title">Brotherhood</h2>
-        {brotherhood.map((group, gi) => (
-          <section className="m-class-block" key={gi}>
+        {page.brotherhood.map((group, gi) => (
+          <section className="m-class-block" key={group.className ?? gi}>
             <h3 className="m-class-title">{group.className}</h3>
             <div className="m-card-grid">
               {visible(group.members).map((m, i) => (
-                <MemberCard key={`${group.className}-${i}`} {...m} />
+                <BrotherCard key={m.id ?? `${group.className}-${i}`} {...m} />
               ))}
             </div>
           </section>

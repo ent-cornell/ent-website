@@ -430,9 +430,9 @@ describe("Admin entcornell.com", () => {
   it("lists the ventures waiting and those changed since approval, and no others", async () => {
     openAdmin("site", routes());
     await screen.findByRole("heading", { name: "entcornell.com" });
-    expect(screen.getByRole("heading", { name: "Waiting (1)" })).toBeInTheDocument();
-    expect(listNames("Waiting for approval")).toEqual(["Waiting Labs"]);
-    expect(listNames("Changed since approval")).toEqual(["Changed Labs"]);
+    expect(screen.getByRole("heading", { name: "Ventures waiting (1)" })).toBeInTheDocument();
+    expect(listNames("Ventures waiting for approval")).toEqual(["Waiting Labs"]);
+    expect(listNames("Ventures changed since approval")).toEqual(["Changed Labs"]);
     const row = screen.getByText("Waiting Labs", { selector: "strong" }).closest("li");
     expect(within(row).getByText(/Founded by Pat Example/)).toBeInTheDocument();
     // The logo the public page would show, so an admin sees it before approving.
@@ -496,7 +496,96 @@ describe("Admin entcornell.com", () => {
     openAdmin("site", routes({ "GET bootstrap": BOOTSTRAP }));
     expect(await screen.findByText("No venture is waiting.")).toBeInTheDocument();
     expect(screen.getByText("No approved venture has changed since.")).toBeInTheDocument();
+    expect(screen.getByText("No brother is waiting.")).toBeInTheDocument();
+    expect(screen.getByText("No approved brother has changed since.")).toBeInTheDocument();
     const nav = screen.getByRole("navigation", { name: "Portal" });
     expect(within(nav).getByRole("link", { name: "Admin" })).toBeInTheDocument();
+  });
+});
+
+// The brothers whose cards wait for an admin before they show on entcornell.com/brothers.
+describe("Admin entcornell.com, brothers", () => {
+  const APPROVED_AT = "2026-12-01T12:00:00.000Z";
+  const brother = (id, name, extra) => ({
+    ...person(id, name),
+    pledgeClass: "Xi",
+    gradYear: 2028,
+    email: `${name.split(" ")[0].toLowerCase()}@example.com`,
+    updatedAt: "2026-12-02T12:00:00.000Z",
+    updatedBy: name,
+    version: 4,
+    ...extra,
+  });
+  const PEOPLE = [
+    person("p_alexadmin", "Alex Admin"),
+    brother("p_waitingb01", "Wai Brother", { showOnSite: true, siteApproved: false }),
+    brother("p_changedb01", "Cha Brother", {
+      showOnSite: true,
+      siteApproved: true,
+      siteApprovedAt: APPROVED_AT,
+      showEmailOnSite: true,
+      siteRole: "President",
+      siteRoleOrder: 1,
+    }),
+    // Left out: hidden, alumni, not shown.
+    brother("p_hiddenb001", "Hid Brother", { showOnSite: true, hidden: true }),
+    brother("p_alumb00001", "Alu Brother", { showOnSite: true, status: "alumni" }),
+    brother("p_offb000001", "Off Brother", { showOnSite: false }),
+  ];
+  const routes = (extra = {}) => ({
+    "GET bootstrap": { ...BOOTSTRAP, people: PEOPLE },
+    "PATCH people/p_waitingb01": { item: {} },
+    "PATCH people/p_changedb01": { item: {} },
+    ...extra,
+  });
+  const listNames = (name) =>
+    within(screen.getByRole("list", { name }))
+      .getAllByRole("listitem")
+      .map((item) => within(item).getByText(/Brother$/, { selector: "strong" }).textContent);
+
+  it("counts and lists the brothers waiting and those changed since approval, and no others", async () => {
+    openAdmin("site", routes());
+    expect(await screen.findByRole("button", { name: "entcornell.com (1)" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Brothers waiting (1)" })).toBeInTheDocument();
+    expect(listNames("Brothers waiting for approval")).toEqual(["Wai Brother"]);
+    expect(listNames("Brothers changed since approval")).toEqual(["Cha Brother"]);
+    const row = screen.getByText("Cha Brother", { selector: "strong" }).closest("li");
+    expect(
+      within(row).getByText(/President · Xi class · Class of 2028 · Shows cha@example.com/),
+    ).toBeInTheDocument();
+  });
+
+  it("approves a waiting brother and takes a changed one off, with the version it saw", async () => {
+    const { fetch, user } = openAdmin("site", routes());
+    await user.click(await screen.findByRole("button", { name: "Approve: Wai Brother" }));
+    await waitFor(() => expect(calls(fetch, "PATCH people/p_waitingb01")).toHaveLength(1));
+    const [approve] = calls(fetch, "PATCH people/p_waitingb01");
+    expect(approve.body).toEqual({ siteApproved: true });
+    expect(approve.init.headers["If-Match"]).toBe("4");
+    await user.click(screen.getByRole("button", { name: "Take off: Cha Brother" }));
+    await waitFor(() => expect(calls(fetch, "PATCH people/p_changedb01")).toHaveLength(1));
+    expect(calls(fetch, "PATCH people/p_changedb01")[0].body).toEqual({
+      siteApproved: false,
+      showOnSite: false,
+    });
+  });
+
+  it("opens a brother's profile, where an admin sets the e-board role and its order", async () => {
+    const { fetch, user } = openAdmin("site", routes());
+    await user.click(await screen.findByRole("button", { name: "Open Cha Brother" }));
+    const dialog = await screen.findByRole("dialog", { name: "Cha Brother" });
+    expect(within(dialog).getByText("On entcornell.com/brothers.")).toBeInTheDocument();
+    const role = within(dialog).getByLabelText("E-board role");
+    expect(role).toHaveValue("President");
+    await user.clear(role);
+    await user.type(role, "VP Finance");
+    const order = within(dialog).getByLabelText("E-board order");
+    await user.clear(order);
+    await user.type(order, "3");
+    await user.click(within(dialog).getByRole("button", { name: "Save role" }));
+    await waitFor(() => expect(calls(fetch, "PATCH people/p_changedb01")).toHaveLength(1));
+    const [call] = calls(fetch, "PATCH people/p_changedb01");
+    expect(call.body).toEqual({ siteRole: "VP Finance", siteRoleOrder: 3 });
+    expect(call.init.headers["If-Match"]).toBe("4");
   });
 });

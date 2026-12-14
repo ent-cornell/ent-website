@@ -39,7 +39,12 @@ import {
   updateRequest,
 } from "./handlers/me.js";
 import { getPhoto, uploadPhoto } from "./handlers/photos.js";
-import { getPublicLogo, listPublicVentures } from "./handlers/public.js";
+import {
+  getPublicLogo,
+  getPublicPersonPhoto,
+  listPublicPeople,
+  listPublicVentures,
+} from "./handlers/public.js";
 import {
   createRecord,
   deleteRecord,
@@ -88,6 +93,22 @@ export const ROUTES = compileRoutes([
     method: "GET",
     path: "public/ventures/:id/logo",
     handler: getPublicLogo,
+    access: "public",
+    header: false,
+    session: false,
+  },
+  {
+    method: "GET",
+    path: "public/people",
+    handler: listPublicPeople,
+    access: "public",
+    header: false,
+    session: false,
+  },
+  {
+    method: "GET",
+    path: "public/people/:id/photo",
+    handler: getPublicPersonPhoto,
     access: "public",
     header: false,
     session: false,

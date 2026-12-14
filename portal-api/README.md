@@ -89,18 +89,19 @@ To sign in with the brother password locally, run `npm run hash-password` (it as
 password twice and prints `scrypt:…`) and set the result as `PORTAL_PASSWORD_HASH` in
 `.env.local`. Without `PORTAL_SESSION_SECRET`, local sessions last until the server restarts.
 
-| Command                       | What it does                                                         |
-| ----------------------------- | -------------------------------------------------------------------- |
-| `npm run dev`                 | The API on port 3001 (`PORT`), restarting on save                    |
-| `npm test`                    | Every test; needs the container                                      |
-| `npm run db:up`               | Starts the Postgres container                                        |
-| `npm run db:down`             | Stops it; the data stays in the volume                               |
-| `npm run db:migrate`          | Applies new migrations to `DATABASE_URL` (default: the container)    |
-| `npm run db:seed -- <file>`   | Imports an export-shaped file into `DATABASE_URL`, upserting by id   |
-| `npm run db:export -- <file>` | Writes every record to a private file outside any git working tree   |
-| `npm run db:reset -- --yes`   | Drops and rebuilds the local dev database `ent_portal`, nothing else |
-| `npm run db:psql`             | A `psql` shell in the container                                      |
-| `npm run hash-password`       | Prints the scrypt hash of a password, for the environment variables  |
+| Command                       | What it does                                                                                   |
+| ----------------------------- | ---------------------------------------------------------------------------------------------- |
+| `npm run dev`                 | The API on port 3001 (`PORT`), restarting on save                                              |
+| `npm test`                    | Every test; needs the container                                                                |
+| `npm run db:up`               | Starts the Postgres container                                                                  |
+| `npm run db:down`             | Stops it; the data stays in the volume                                                         |
+| `npm run db:migrate`          | Applies new migrations to `DATABASE_URL` (default: the container)                              |
+| `npm run db:seed -- <file>`   | Imports an export-shaped file into `DATABASE_URL`, upserting by id                             |
+| `npm run db:export -- <file>` | Writes every record to a private file outside any git working tree                             |
+| `npm run db:reset -- --yes`   | Drops and rebuilds the local dev database `ent_portal`, nothing else                           |
+| `npm run db:brothers-page`    | Brings the static Brothers page's people into `DATABASE_URL` ([Brothers page](#brothers-page)) |
+| `npm run db:psql`             | A `psql` shell in the container                                                                |
+| `npm run hash-password`       | Prints the scrypt hash of a password, for the environment variables                            |
 
 ## Tests
 
@@ -162,16 +163,17 @@ from the admin page is stored in the database and wins over the environment vari
 | Google tokens        | Verified against Google's keys: issuer, audience (`GOOGLE_CLIENT_ID`), RS256, expiry and `email_verified`. The roster trusts an email only when Google hosts it: Gmail, or a Google Workspace domain (the `hd` claim) such as cornell.edu. Only the first rejected token of each 15 minutes is audited; the rest are counted.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | Invite links         | 32 random bytes, shown once; only their SHA-256 is stored. They expire (1 to 60 days), have a use limit (1 to 500), can be revoked, and are used up atomically. An admin invite names its person, works once and lasts at most 2 days, and an admin account's open invites are revoked when it stops being an admin. A member invite also has a code: 8 characters from Crockford's base32 (40 random bits), shown once like the link. Its 40 bits are too few for a plain SHA-256, which anyone holding a copy of the database could reverse by trying every code, so only an HMAC-SHA256 keyed with `PORTAL_SESSION_SECRET` is stored. The code and the link share the invite's expiry, revocation and uses. Every code that doesn't work, for whatever reason, gets the same answer; the reason goes to the audit log, never the code. An admin invite has no code.                                                                                                                                                                                                                                                                                                                                                                                              |
 | Public feed          | `GET /public/ventures` and the logos it links to answer anyone, with no session. They carry only live ventures whose `showOnSite` a founder or an admin ticked and that an admin approved (`siteApproved`), so no member puts a venture on the club's site alone: not a new one, not one under a name that only looks like a listed one (Cyrillic or Greek lookalikes get past `ventureNameKey`), not one with any website, and not a shown one they took over by claiming it after its founders became invisible to them (a change of founders, of the other founders' names or of the name beyond case and spacing, or of the logo, sends it back to an admin). Of those ventures, only the fields the public page shows: name, one-liner, description, sectors, status, founding year, city, links, programs, awards, hiring, the logo and the founders' names. Never the deck, funding, what the venture is looking for, stage, sources, authors, versions or any id but the venture's. Founders are named as the brother password sees them: hidden and deleted members are left out, and no person id appears. A logo is served only while its venture is listed and isn't also any member's photo, so a members-only headshot never reaches the public page. |
+| Public cards         | `GET /public/people` and the photos it links to answer anyone, with no session. They carry only current members (active, new members, away; never alumni, hidden or deleted people) who turned `showOnSite` on themselves (or an admin did: `showOnSite`, `showEmailOnSite` and `photoFocus` are `ownOnly`, so no member sets them on someone else's profile) and whom an admin approved (`siteApproved`). A new name, a new photo, turning the email on or changing the email it shows sends the card back to an admin. Of those people, only the card: name, pledge class, graduation year, majors, minors, involvement, hobbies, the e-board role and its order (`siteRole` and `siteRoleOrder`, set by admins only), the photo and its crop, and the email only with `showEmailOnSite`. Never the NetID, status, bio, work, links, big, sources, authors or versions. A photo is served only while its person is listed, and not when a hidden or deleted person has the same upload.                                                                                                                                                                                                                                                                           |
 | Forged requests      | Every request except `GET /health`, `GET /photos/:id`, the public feed and `GET /cron/backup` (which needs the cron secret instead) must send `X-ENT-Portal: 1`, which a cross-site page cannot. Writes also check `Origin` against the allowed list. No CORS headers: same origin only.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | Bad input            | Every write is checked against [`lib/schema.js`](lib/schema.js): unknown fields are refused, lengths capped (a value far over its limit is refused before it is cleaned), links `http(s)` only. Photos are identified by their bytes, never by the declared type.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | Mistakes             | Deletes are soft and admins can restore them. `If-Match` versions stop two editors from overwriting each other. The audit log records who changed which fields, never the values, and a member whose name starts with "Admin" is marked "(member)". Records keep who created and last changed them: the name and, for a Google account, the account and the person it is linked to. To everyone but admins, an author they can't see (hidden or deleted) shows as "A member", however long ago they wrote, and by name again once shown. A name with no account or person behind it shows as written: the admin password's, `db:seed`'s, and an import file's `createdBy` when the file carries no `createdByPersonId` (migration 0004 gave older rows the account the audit log names for them, or the one person with their name).                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | Logs                 | Only method, route, status, duration and an error code. Never headers, bodies or values.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| Caching              | `Cache-Control: no-store` on everything but photos (`private`, one day) and the public feed (`public, max-age=60, s-maxage=300`, so the CDN answers most visits and a venture taken off the site, or whose approval goes, leaves the feed, and the Student Ventures page, within about five minutes; the site's own `StudentVenturesData.js` shows while the feed loads, and stays when the feed can't be read or lists none), `nosniff`, and a `default-src 'none'` CSP on JSON.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Caching              | `Cache-Control: no-store` on everything but photos (`private`, one day) and the public feeds (`public, max-age=60, s-maxage=300`, so the CDN answers most visits and a venture or a card taken off the site, or whose approval goes, leaves the feed, and the Student Ventures or Brothers page, within about five minutes; the site's own `StudentVenturesData.js` and `BrothersData.js` show while a feed loads, and stay when it can't be read or lists none), `nosniff`, and a `default-src 'none'` CSP on JSON.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | Database             | Parameterized SQL only; table and column names come from fixed lists. Constraints and triggers enforce id formats, unique emails, NetIDs and venture names, and lineage without loops.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | Storage              | Uploads no record links to are deleted a day after they were made. Sign-in audit entries are kept 180 days, record changes for good. Rate-limit counters go two days after their window.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 
-Signed-out visitors reach only `GET /health`, the public feed (`GET /public/ventures` and its
-logos) and the `/auth/*` endpoints (session, login, Google sign-in, logout and invite checks;
+Signed-out visitors reach only `GET /health`, the public feeds (`GET /public/ventures` and its
+logos, `GET /public/people` and its photos) and the `/auth/*` endpoints (session, login, Google sign-in, logout and invite checks;
 `POST /auth/code` answers them `401`); `GET /cron/backup` answers only Vercel Cron's secret. A
 pending account also reaches `GET /me`, `PATCH /me/request` and `POST /auth/code`; anything else
 is `403 pending_approval`. A disabled account counts as signed out, and signing in again gets
@@ -357,6 +359,29 @@ after the member.
 `admin`; `status` is `pending` or `active`. `features` says whether Google sign-in is configured
 and gives the client id the button needs.
 
+### People on entcornell.com
+
+A member's card on the public [Brothers](https://www.entcornell.com/brothers) page follows the
+venture rules, on their own profile:
+
+- **Showing.** `showOnSite` (false unless set) puts the card in the [public feed](#public-feed)
+  once an admin approved it. `showEmailOnSite` adds their email and a Contact button, and
+  `photoFocus` (0 to 100, null for the middle) moves the card's crop from the photo's top to its
+  bottom. The three are `ownOnly` in `lib/schema.js`: a member sets them on their own profile
+  (`PATCH /me/profile`, or `POST /me/profile` for a new one) and admins on anyone; a member who
+  sends them in `POST /people` gets `400 { "showOnSite": "admin only" }`. Turning `showOnSite`
+  off takes the card off at once (the feed and the CDN within about five minutes).
+- **Approval.** `siteApproved` works as for ventures: only admins send it, `true` stamps
+  `siteApprovedAt` and `siteApprovedBy`, `false` takes it away. A write by anyone but an admin
+  that changes the name in any way but letter case and ASCII spacing (`approvalNameKey`), the
+  photo, turns `showEmailOnSite` on, or changes the email while it is on takes the approval away
+  in the same write. Other changes keep it. Approving, withdrawing and a change that takes the
+  approval away show in the audit log as a change of `siteApproved`.
+- **E-board.** `siteRole` (the role the card shows, such as President, at most 60 characters)
+  and `siteRoleOrder` (0 to 999, lowest first) are `adminOnly`.
+- **Reading.** Every person the API sends carries `siteApproved` and `siteApprovedAt`, like a
+  venture; `siteApprovedBy` only reaches admins.
+
 ### Own account and profile
 
 | Method and path     | Who             | Body                 | Response                                                                                                          |
@@ -388,14 +413,16 @@ through someone the viewer can't see.
 
 ### Public feed
 
-For the public [Student Ventures](https://www.entcornell.com/studentVentures) page. Anyone may
+For the public [Student Ventures](https://www.entcornell.com/studentVentures) and Brothers pages. Anyone may
 call these, with no session and no `X-ENT-Portal` header; the session cookie is neither read nor
 cleared, so everyone gets the same answer and the CDN can cache it.
 
-| Method and path                 | Response                                                                                                                                                                                        |
-| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /public/ventures`          | `{ ventures: [{ id, name, tagline, description, sectors, status, foundedYear, location, website, instagram, linkedin, programs, awards, hiring, logoUrl, founders, otherFounders }] }`, by name |
-| `GET /public/ventures/:id/logo` | The venture's uploaded logo; `404` unless the venture is live, shown on the site, approved and has an uploaded logo that isn't also any member's photo                                          |
+| Method and path                 | Response                                                                                                                                                                                           |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /public/ventures`          | `{ ventures: [{ id, name, tagline, description, sectors, status, foundedYear, location, website, instagram, linkedin, programs, awards, hiring, logoUrl, founders, otherFounders }] }`, by name    |
+| `GET /public/ventures/:id/logo` | The venture's uploaded logo; `404` unless the venture is live, shown on the site, approved and has an uploaded logo that isn't also any member's photo                                             |
+| `GET /public/people`            | `{ people: [{ id, name, pledgeClass, gradYear, majors, minors, involvement, hobbies, siteRole, siteRoleOrder, photoFocus, photoUrl, email }] }`, by name; `email` is null unless `showEmailOnSite` |
+| `GET /public/people/:id/photo`  | The person's uploaded photo; `404` unless the person is listed in the feed and has an uploaded photo that no hidden or deleted person also has                                                     |
 
 The feed lists the live ventures whose `showOnSite` is true and that an admin approved
 (`siteApproved`, see [Ventures](#ventures)); a venture its founders ticked waits off the feed
@@ -404,8 +431,15 @@ until then. Its shape is the same either way, and it never carries the approval 
 founders in ENT that the brother password can see (no hidden or deleted members, no ids), in
 the venture's order; `otherFounders` is the free-text line. `logoUrl` is the site path as stored
 (`/images/x.webp`) when `isSitePhoto` takes it, `/api/portal/public/ventures/:id/logo` for an
-uploaded logo, or null (an older stored path outside the image folders included). Both
-answer with `Cache-Control: public, max-age=60, s-maxage=300`.
+uploaded logo, or null (an older stored path outside the image folders included).
+
+The people feed is for the public [Brothers](https://www.entcornell.com/brothers) page. It lists
+live people with `showOnSite` whom an admin approved (see
+[People on entcornell.com](#people-on-entcornellcom)), whose status is `active`, `new_member` or
+`away` (`SITE_PERSON_STATUSES`), and who aren't hidden. `photoUrl` follows the logo's rule:
+the site path as stored when `isSitePhoto` takes it, `/api/portal/public/people/:id/photo` for an
+upload, or null. The site lays the e-board and the pledge classes out itself. Every route here
+answers with `Cache-Control: public, max-age=60, s-maxage=300`.
 
 ### Records
 
@@ -540,6 +574,12 @@ save and in every import of a backup (rename the venture and run it again). Run 
 hosted Postgres is by default. Postgres keeps the key computed with its own Unicode tables
 (Unicode 16 in Postgres 18), and Node 24's are Unicode 17: of all code points, only U+A7F1, new in
 Unicode 17, keys differently, so it doesn't fold in the database until Postgres catches up.
+
+A person's card on entcornell.com (migration 0011) lives in `people.show_on_site`,
+`show_email_on_site`, `photo_focus` (0 to 100), `site_role`, `site_role_order` (0 to 999) and
+the same three `site_approved_*` columns as ventures, which hold the virtual `siteApproved`.
+Migration 0011 starts everyone off the site; `npm run db:brothers-page` brings in the people of
+the static page ([Brothers page](#brothers-page)).
 
 Every record also has `id` (the collection's prefix and 10 characters, like `p_k3x9m2q7wd`),
 `createdAt`, `updatedAt`, `createdBy`, `updatedBy`, `deletedAt` and `version`, which the
@@ -796,6 +836,27 @@ To restore it:
   import, with the file. Records are upserted by id; records deleted in the file or in the
   database are skipped, so restore a deleted record from the admin page first if it should come
   back. Take an export first.
+
+### Brothers page
+
+The public Brothers page showed `src/components/BrothersData.js` until the portal could list
+people. To bring that page's people into the portal once, without retyping anything:
+
+```sh
+DATABASE_URL='<unpooled connection string>' npm run db:brothers-page -- --dry-run
+DATABASE_URL='<unpooled connection string>' npm run db:brothers-page
+```
+
+It reads the file and matches each visible entry (no `hidden: true`) to one live person: by
+email, then by the NetID in a `cornell.edu` email, then by the exact name; a value two people
+share matches nobody. Each matched person gets `showOnSite`, an approval by `brothers page`,
+`showEmailOnSite` (the page shows those emails already), `photoFocus` from the entry's
+`style.objectPosition`, for e-board entries `siteRole` and `siteRoleOrder` (the e-board list's
+order, from 1), and the entry's image as `photo` when they have none. Only what differs is
+written, so running it twice changes nothing the second time. It prints counts and the names of
+the entries it could not match (from the public file, never from the database); add those people
+or fix their email, then run it again. `--dry-run` writes nothing, and `--data <file>` reads
+another file of the same shape. The audit log gets one `brothers-page` entry with the counts.
 
 ### Enrich profiles from public sources
 

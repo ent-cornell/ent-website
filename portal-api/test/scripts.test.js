@@ -205,6 +205,107 @@ describe("db:seed and db:export", () => {
   });
 });
 
+describe("db:brothers-page", () => {
+  let folder;
+  beforeEach(async () => {
+    folder = await mkdtemp(join(tmpdir(), "portal-brothers-"));
+  });
+  afterEach(() => rm(folder, { recursive: true, force: true }));
+
+  // A page in BrothersData.js's shape, with made-up people.
+  const PAGE = `
+    export const eboard = [
+      { role: "President", name: "Ada Example", email: "ae123@cornell.edu",
+        image: "/headshots-fall2026/ada.webp", style: { objectPosition: "center 35%" } },
+      { role: "VP Finance", name: "Bo Example", email: "bo@example.com",
+        image: "/headshots-fall2026/bo.webp", style: { objectPosition: "center 20" } },
+      { role: "VP Gone", name: "Hidden Entry", email: "hid@example.com", hidden: true },
+    ];
+    export const brotherhood = [
+      { className: "Xi Class", members: [
+        { name: "Ada Example", email: "ae123@cornell.edu", image: "/headshots-fall2026/ada.webp",
+          style: { objectPosition: "center 50%" } },
+        { name: "Cy Example", email: "cy@cornell.edu", image: "/headshots-fall2026/cy.webp" },
+        { name: "Nobody Here", email: "nh1@cornell.edu", image: "/headshots-fall2026/nh.webp" },
+      ] },
+    ];
+  `;
+
+  it("matches the page's people by email, NetID and name, and a second run changes nothing", async () => {
+    const data = join(folder, "BrothersData.js");
+    await writeFile(data, PAGE);
+    const ada = await db.store.create(
+      "people",
+      minimal("people", { name: "Ada Example", netid: "ae123", email: "ada@example.com" }),
+    );
+    const bo = await db.store.create(
+      "people",
+      minimal("people", {
+        name: "Bo Example",
+        email: "bo@example.com",
+        photo: "/headshots-fall2026/own.webp",
+      }),
+    );
+    const cy = await db.store.create("people", minimal("people", { name: "Cy Example" }));
+    const other = await db.store.create("people", minimal("people", { name: "Dee Other" }));
+
+    const dry = await script("brothers-page.mjs", ["--dry-run", "--data", data]);
+    expect(dry).toMatchObject({ code: 0, stderr: "" });
+    expect(dry.stdout).toContain("would change: 3");
+    expect(dry.stdout).toContain("Dry run: nothing was written.");
+    expect((await db.store.get("people", ada.id)).showOnSite).toBe(false);
+
+    const first = await script("brothers-page.mjs", ["--data", data]);
+    expect(first).toMatchObject({ code: 0, stderr: "" });
+    expect(first.stdout).toContain("entries on the page: 5");
+    expect(first.stdout).toContain("people matched: 3");
+    expect(first.stdout).toContain("changed: 3");
+    expect(first.stdout).toContain("not matched: 1\n    Nobody Here");
+    // Names from the database never print: only the file's unmatched entry does.
+    expect(first.stdout).not.toContain("Ada Example");
+    expect(first.stdout).not.toContain("Dee Other");
+
+    expect(await db.store.get("people", ada.id)).toMatchObject({
+      showOnSite: true,
+      showEmailOnSite: true,
+      photoFocus: 35,
+      siteRole: "President",
+      siteRoleOrder: 1,
+      photo: "/headshots-fall2026/ada.webp",
+      siteApprovedBy: "brothers page",
+      updatedBy: "brothers page",
+    });
+    expect(await db.store.get("people", bo.id)).toMatchObject({
+      photoFocus: 20,
+      siteRole: "VP Finance",
+      siteRoleOrder: 2,
+      photo: "/headshots-fall2026/own.webp",
+    });
+    expect(await db.store.get("people", cy.id)).toMatchObject({
+      showOnSite: true,
+      siteRole: null,
+      photoFocus: null,
+      photo: "/headshots-fall2026/cy.webp",
+    });
+    expect(await db.store.get("people", other.id)).toMatchObject({
+      showOnSite: false,
+      siteApprovedAt: null,
+    });
+
+    const versions = (await db.store.list("people")).map((person) => person.version);
+    const second = await script("brothers-page.mjs", ["--data", data]);
+    expect(second.stdout).toContain("changed: 0");
+    expect(second.stdout).toContain("already up to date: 3");
+    expect((await db.store.list("people")).map((person) => person.version)).toEqual(versions);
+  });
+
+  it("refuses an unknown option", async () => {
+    const run = await script("brothers-page.mjs", ["--force"]);
+    expect(run.code).toBe(1);
+    expect(run.stderr).toContain("Usage: npm run db:brothers-page");
+  });
+});
+
 describe("db:reset", () => {
   it("does nothing without --yes", async () => {
     const run = await script("reset.mjs");

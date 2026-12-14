@@ -8,7 +8,7 @@ import { AdminAudit, AdminDeleted } from "./AdminLog";
 import AdminSite from "./AdminSite";
 import PageTitle from "./PageTitle";
 import { usePortal } from "./PortalContext";
-import { isWaiting } from "./siteApproval";
+import { waitingCount } from "./siteApproval";
 import { errorText } from "./useLoad";
 import "./Admin.css";
 
@@ -153,8 +153,9 @@ export default function Admin() {
   const { data } = usePortal();
   // The open section lives in the address, so a reload stays on it.
   const [params, setParams] = useSearchParams();
-  // Ventures waiting for an admin before they show on entcornell.com, counted on their section.
-  const waiting = data.ventures.filter(isWaiting).length;
+  // Ventures and people waiting for an admin before they show on entcornell.com, counted on
+  // their section.
+  const waiting = waitingCount(data);
   const current = SECTIONS.find((s) => s.id === params.get("section")) ?? SECTIONS[0];
   const { Page } = current;
 
@@ -162,7 +163,7 @@ export default function Admin() {
     <>
       <PageTitle>Admin</PageTitle>
       <p className="portal-intro">
-        Accounts, the ventures on entcornell.com, invites and the portal's settings.
+        Accounts, the ventures and brothers on entcornell.com, invites and the portal's settings.
       </p>
       <div className="portal-bar portal-admin-sections">
         <fieldset className="portal-choices">

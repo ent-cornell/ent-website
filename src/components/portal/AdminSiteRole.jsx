@@ -1,0 +1,100 @@
+import { useId, useState } from "react";
+import { api } from "./api";
+import { usePortal } from "./PortalContext";
+import { siteStatus } from "./siteApproval";
+import { errorText } from "./useLoad";
+
+const STATUS_TEXT = {
+  shown: "On entcornell.com/brothers.",
+  waiting: "Waiting for approval to show on entcornell.com/brothers.",
+  off: "Not on entcornell.com: the member hasn't turned their card on.",
+};
+
+/**
+ * An admin's controls for a person's card on entcornell.com/brothers, in the person dialog: the
+ * e-board role it shows (siteRole) and where it comes in the e-board (siteRoleOrder), with the
+ * card's status. Renders nothing for anyone but admins.
+ */
+export default function AdminSiteRole({ id }) {
+  const { isAdmin, peopleById, reload } = usePortal();
+  const person = peopleById.get(id);
+  const [role, setRole] = useState(person?.siteRole ?? "");
+  const [order, setOrder] = useState(
+    person?.siteRoleOrder == null ? "" : String(person.siteRoleOrder),
+  );
+  const [error, setError] = useState("");
+  const [saved, setSaved] = useState("");
+  const [busy, setBusy] = useState(false);
+  const key = useId();
+  if (!isAdmin || !person) return null;
+
+  const body = {};
+  if (role.trim() !== (person.siteRole ?? "")) body.siteRole = role.trim();
+  const orderValue = order.trim() === "" ? null : Number(order);
+  if (orderValue !== (person.siteRoleOrder ?? null)) body.siteRoleOrder = orderValue;
+  const changed = Object.keys(body).length > 0;
+
+  const save = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    setSaved("");
+    try {
+      await api.patch(`people/${id}`, body, { version: person.version });
+      await reload();
+      setSaved("Saved.");
+    } catch (err) {
+      setError(errorText(err));
+      if (err.code === "version_conflict") await reload();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form className="portal-site-role" aria-labelledby={`${key}-heading`} onSubmit={save}>
+      <h3 id={`${key}-heading`}>entcornell.com</h3>
+      <p className="portal-site-what">{STATUS_TEXT[siteStatus(person)]}</p>
+      <div className="portal-field">
+        <label htmlFor={`${key}-role`}>E-board role</label>
+        <input
+          id={`${key}-role`}
+          type="text"
+          maxLength={60}
+          value={role}
+          aria-describedby={`${key}-role-hint`}
+          onChange={(e) => setRole(e.target.value)}
+        />
+        <small id={`${key}-role-hint`}>
+          Puts their card in the Executive Board on the Brothers page, such as President. Leave it
+          empty for none.
+        </small>
+      </div>
+      <div className="portal-field">
+        <label htmlFor={`${key}-order`}>E-board order</label>
+        <input
+          id={`${key}-order`}
+          type="number"
+          inputMode="numeric"
+          min={0}
+          max={999}
+          value={order}
+          aria-describedby={`${key}-order-hint`}
+          onChange={(e) => setOrder(e.target.value)}
+        />
+        <small id={`${key}-order-hint`}>Lower numbers come first.</small>
+      </div>
+      <div className="portal-actions">
+        <button type="submit" className="portal-button" disabled={!changed || busy}>
+          {busy ? "Saving..." : "Save role"}
+        </button>
+      </div>
+      {saved && <output>{saved}</output>}
+      {error && (
+        <p className="portal-error" role="alert">
+          {error}
+        </p>
+      )}
+    </form>
+  );
+}

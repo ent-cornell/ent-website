@@ -912,6 +912,53 @@ html:has(.portal-dialog[open]) {
   color: #a91c1c;
   font-size: 0.92rem;
 }
+/* Account: the member's card on entcornell.com, with a preview of it. */
+.portal-site-profile {
+  display: grid;
+  gap: 12px;
+  max-width: 640px;
+  margin: 24px 0;
+}
+.portal-site-profile h3 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+.portal-site-role {
+  display: grid;
+  gap: 10px;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid #eee;
+}
+.portal-site-role h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+.portal-site-profile .portal-check {
+  margin-left: 0;
+}
+.portal-site-status,
+.portal-site-what {
+  margin: 0;
+}
+.portal-site-what {
+  color: #555;
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+.portal-site-profile input[type="range"] {
+  width: 100%;
+  accent-color: #a91c1c;
+  max-width: 320px;
+}
+.portal-site-preview {
+  max-width: 320px;
+}
+.portal-site-profile .portal-error {
+  margin: 0;
+  color: #a91c1c;
+  font-size: 0.92rem;
+}
 /* "Open to": the checkboxes wrap, and its legend reads like the other labels. */
 .portal-form .portal-checks {
   display: flex;

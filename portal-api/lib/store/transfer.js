@@ -3,7 +3,7 @@
 // whose details name the collection, record id and field, never a value. A record deleted in
 // the database is left alone, whatever the file says: it is counted as skipped, and an admin
 // restores it on purpose if it should come back.
-import { COLLECTIONS, LIMITS } from "../schema.js";
+import { COLLECTIONS, LIMITS, SITE_APPROVAL } from "../schema.js";
 import { StoreError, invalid, toStoreError } from "./errors.js";
 import {
   authorColumns,
@@ -39,7 +39,7 @@ export const IMPORT_ORDER = [
 const KEPT_DATES = { deletedAt: "deleted_at", reviewedAt: "reviewed_at", createdAt: "created_at" };
 const KEPT_AUTHORS = { createdBy: "created_by", createdByPersonId: "created_by_person_id" };
 const SKIPPED = new Set(["updatedAt", "updatedBy", "updatedByPersonId", "version", "claimed"]);
-// A venture's approval for entcornell.com, kept on new and existing records alike, so restoring
+// A venture's or person's approval for entcornell.com, kept on new and existing records alike, so restoring
 // a backup restores it: siteApprovedAt, with siteApprovedBy naming who approved. A record that
 // carries siteApproved instead is approved (or not) now, by whoever imports.
 const KEPT_APPROVAL = new Set(["siteApprovedAt", "siteApprovedBy"]);
@@ -76,7 +76,7 @@ async function guarded(collection, id, work) {
 function systemKey(def, key) {
   if (SKIPPED.has(key) && (key !== "claimed" || def.collection === "people")) return "skip";
   if (key === "reviewedAt" && def.collection !== "people") return null;
-  if (KEPT_APPROVAL.has(key)) return def.collection === "ventures" ? "keep" : null;
+  if (KEPT_APPROVAL.has(key)) return SITE_APPROVAL.has(def.collection) ? "keep" : null;
   if (Object.hasOwn(KEPT_DATES, key) || Object.hasOwn(KEPT_AUTHORS, key)) return "keep";
   return null;
 }

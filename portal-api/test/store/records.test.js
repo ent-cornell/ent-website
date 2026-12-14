@@ -21,7 +21,13 @@ async function seedLinks() {
 // A change to one field of each type the collection has, refs reversed.
 function patchFor(collection, links) {
   const patches = {
-    people: { headline: "Changed", industries: ["Climate"], gradYear: 2029, hidden: false },
+    people: {
+      headline: "Changed",
+      industries: ["Climate"],
+      gradYear: 2029,
+      hidden: false,
+      photoFocus: null,
+    },
     ventures: { stage: "funded", founderIds: [...links.people].reverse(), hiring: false },
     contacts: { warmth: "strong", ownerIds: [links.people[1]], tags: [] },
     interactions: { summary: "Changed", contactIds: [...links.contacts].reverse(), personIds: [] },

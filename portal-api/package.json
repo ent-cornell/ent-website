@@ -16,6 +16,7 @@
     "db:seed": "node scripts/import.mjs",
     "db:export": "node scripts/export.mjs",
     "db:reset": "node scripts/reset.mjs",
+    "db:brothers-page": "node scripts/brothers-page.mjs",
     "db:psql": "docker compose exec db psql -U ent -d ent_portal",
     "hash-password": "node scripts/hash-password.mjs"
   },

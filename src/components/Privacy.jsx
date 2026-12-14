@@ -60,7 +60,7 @@ export default function Privacy() {
             with their own account.
           </p>
           <p>
-            One part is public. A venture that one of its founders, or an admin, marks "Show on
+            Two parts are public. A venture that one of its founders, or an admin, marks "Show on
             entcornell.com", and that an admin has checked, appears on our{" "}
             <Link to="/studentVentures">Student Ventures</Link> page for anyone to see: its name,
             description, links and logo, details such as its sectors, city, programs and awards, and
@@ -68,7 +68,19 @@ export default function Privacy() {
             its name, founders or logo change, and unmarking it takes it off that page within a few
             minutes. A logo is a picture its founders uploaded for it, never a member's profile
             photo. While the page loads, and when the portal can't be reached, it shows a list of
-            ventures the club keeps by hand on the site. Nothing else in the portal is public.
+            ventures the club keeps by hand on the site.
+          </p>
+          <p>
+            A current member can also choose to show a profile card on our{" "}
+            <Link to="/brothers">Brothers</Link> page, from "Show my profile on entcornell.com" on
+            their Account page. Once an admin has checked it, anyone can see the card: the member's
+            name, photo, pledge class, graduation year, majors and minors, campus involvement and
+            hobbies, an e-board role if they hold one, and their email only if they choose to show
+            it. Cards start off, alumni and hidden profiles never show, an admin checks the card
+            again after a new name or photo or when the email is turned on, and turning the card off
+            takes it off that page within a few minutes. While the page loads, and when the portal
+            can't be reached, it shows a list the club keeps by hand on the site. Nothing else in
+            the portal is public.
           </p>
         </section>
 
