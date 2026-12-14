@@ -35,27 +35,17 @@ export function rateLimitMethods(ctx) {
     return result(count, retryAfter, count <= options.max);
   }
 
-  // The state without counting a hit: whether one more attempt would be allowed. Lets the
-  // API turn away a blocked IP before it checks a password, so a correct guess made while
-  // blocked does not get through.
-  async function peek(key, options) {
-    checkOptions(options);
-    const { rows } = await ctx.query(
-      `select count,
-         ceil(extract(epoch from window_start + make_interval(secs => $2) - now()))::integer
-           as "retryAfter"
-       from rate_limits
-       where key = $1 and window_start + make_interval(secs => $2) > now()`,
-      [key, options.windowSeconds],
-    );
-    if (!rows[0]) return result(0, 0, true);
-    const { count, retryAfter } = rows[0];
-    return result(count, retryAfter, count < options.max);
+  // Gives back one hit, never going below zero: the API counts a login before it checks the
+  // password and refunds it when the password was right, so only failures stay counted. If
+  // another request opened a new window in between, the refund comes off that window, an error
+  // of one attempt at most.
+  async function refund(key) {
+    await ctx.query("update rate_limits set count = count - 1 where key = $1 and count > 0", [key]);
   }
 
   async function clear(key) {
     await ctx.query("delete from rate_limits where key = $1", [key]);
   }
 
-  return { hit, peek, clear };
+  return { hit, refund, clear };
 }

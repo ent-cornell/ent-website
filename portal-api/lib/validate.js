@@ -428,8 +428,11 @@ function enrichedList(value, path, errors) {
   return [...new Set(known)];
 }
 
-// One exported record back into the shape the store imports: its id, every schema field and,
-// for people, enrichedFields. The timestamps and versions an export carries are dropped.
+// One imported record in the shape the store takes: its id and the fields it carries, checked
+// like a PATCH, plus enrichedFields for people when given. The timestamps and versions an export
+// carries are dropped. Only the given fields are written, so an enrichment batch can carry just
+// the fields it fills in and the rest of the record stays; an export carries every field, so it
+// restores whole records. A record that is new must hold its required fields (the store checks).
 function importRecord(collection, record, prefix, errors) {
   if (!isPlainObject(record)) return fail(errors, prefix, "must be an object");
   const fields = Object.fromEntries(
@@ -437,13 +440,19 @@ function importRecord(collection, record, prefix, errors) {
       ([key]) => key !== "id" && key !== "enrichedFields" && !IMPORT_SYSTEM_FIELDS.has(key),
     ),
   );
-  const { values } = checkRecord(collection, fields, { isAdmin: true, prefix, errors });
+  const { values } = checkRecord(collection, fields, {
+    mode: "patch",
+    isAdmin: true,
+    prefix,
+    errors,
+  });
   const validId = typeof record.id === "string" && recordIdPattern(collection).test(record.id);
   if (!validId) fail(errors, `${prefix}.id`, "not a valid id");
   const out = { id: record.id, ...values };
+  if (record.enrichedFields === undefined) return out;
   if (collection === "people") {
     out.enrichedFields = enrichedList(record.enrichedFields, `${prefix}.enrichedFields`, errors);
-  } else if (record.enrichedFields !== undefined) {
+  } else {
     fail(errors, `${prefix}.enrichedFields`, "unknown field");
   }
   return out;

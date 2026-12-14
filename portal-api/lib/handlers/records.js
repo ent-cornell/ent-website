@@ -58,6 +58,16 @@ export async function createRecord(ctx) {
   return { status: 201, body: { item: serializeRecord(collection, item, ctx.principal) } };
 }
 
+// A field a member sets on their own profile is theirs now, so it stops being listed as filled
+// from public sources and waiting for confirmation. Others' edits (an admin's) leave the list.
+function confirmedByOwner(ctx, collection, existing, values) {
+  const own = collection === "people" && ctx.principal.account?.personId === existing.id;
+  const pending = existing.enrichedFields ?? [];
+  if (!own || pending.length === 0) return values;
+  const remaining = pending.filter((field) => !Object.hasOwn(values, field));
+  return remaining.length === pending.length ? values : { ...values, enrichedFields: remaining };
+}
+
 // Validates and applies a change; shared with PATCH /me/profile. Returns the serialized record.
 export async function patchRecord(ctx, collection, id) {
   const existing = await loadVisible(ctx, collection, id);
@@ -71,7 +81,8 @@ export async function patchRecord(ctx, collection, id) {
     mode: "patch",
     isAdmin: isAdmin(ctx.principal),
   });
-  const item = await ctx.store.update(collection, id, values, {
+  const patch = confirmedByOwner(ctx, collection, existing, values);
+  const item = await ctx.store.update(collection, id, patch, {
     actor: ctx.principal.actor,
     expectedVersion,
   });

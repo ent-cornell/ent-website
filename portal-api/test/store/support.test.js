@@ -220,23 +220,20 @@ describe("rateLimit", () => {
     });
   });
 
-  it("peeks without counting and clears a key", async () => {
+  it("refunds one hit at a time, never below zero, and clears a key", async () => {
     const { store } = db;
-    expect(await store.rateLimit.peek("login:ip3", options)).toEqual({
-      allowed: true,
-      count: 0,
-      retryAfterSeconds: 0,
-    });
+    await store.rateLimit.refund("login:ip3");
+    expect(await db.sql.query("select 1 from rate_limits")).toMatchObject({ rowCount: 0 });
+
     await store.rateLimit.hit("login:ip3", options);
-    expect(await store.rateLimit.peek("login:ip3", options)).toMatchObject({
-      allowed: true,
-      count: 1,
-    });
     await store.rateLimit.hit("login:ip3", options);
-    const full = await store.rateLimit.peek("login:ip3", options);
-    expect(full).toMatchObject({ allowed: false, count: 2 });
-    expect(full.retryAfterSeconds).toBeGreaterThan(0);
-    expect(await store.rateLimit.peek("login:ip3", options)).toMatchObject({ count: 2 });
+    await store.rateLimit.refund("login:ip3");
+    expect(await store.rateLimit.hit("login:ip3", options)).toMatchObject({
+      allowed: true,
+      count: 2,
+    });
+    for (let refund = 0; refund < 3; refund += 1) await store.rateLimit.refund("login:ip3");
+    expect(await store.rateLimit.hit("login:ip3", options)).toMatchObject({ count: 1 });
 
     await store.rateLimit.clear("login:ip3");
     expect(await store.rateLimit.hit("login:ip3", options)).toMatchObject({

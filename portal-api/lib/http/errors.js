@@ -85,10 +85,35 @@ export function isStoreError(error) {
   return error instanceof Error && !(error instanceof HttpError) && STORE_CODES.has(error.code);
 }
 
+// The store's reasons in the words the validator uses for the same problems.
+const REASON_MESSAGES = {
+  required: "required",
+  unknown_fields: "unknown field",
+  type: "wrong type",
+  bad_id: "not a valid id",
+  duplicate_id: "repeated id",
+  invalid_ref: "unknown or deleted record",
+  lineage_cycle: "would make a loop",
+  conflict: "already used",
+};
+
+function fieldNames(details) {
+  if (Array.isArray(details.fields)) {
+    return details.fields.filter((name) => typeof name === "string");
+  }
+  return typeof details.field === "string" ? [details.field] : [];
+}
+
+// The fields an "invalid" StoreError names, as { path: message }. Import errors also name the
+// record ({ collection, id }), so their paths read "people.p_k3x9m2q7wd.bigId".
 function fieldsFrom(details) {
-  if (details?.fields && typeof details.fields === "object") return details.fields;
-  if (typeof details?.field === "string") return { [details.field]: "invalid" };
-  return null;
+  const message = REASON_MESSAGES[details.reason] ?? "invalid";
+  const names = fieldNames(details);
+  const collection = typeof details.collection === "string" ? details.collection : null;
+  const id = typeof details.id === "string" ? details.id : null;
+  const record = collection && id ? `${collection}.${id}` : collection;
+  if (names.length === 0) return record ? { [record]: message } : null;
+  return Object.fromEntries(names.map((name) => [record ? `${record}.${name}` : name, message]));
 }
 
 export function fromStoreError(error) {
@@ -114,6 +139,11 @@ export function fromStoreError(error) {
         [field ?? "bigId"]: "would make a loop",
       });
     default:
-      return invalid("The data didn't pass the database checks.", fieldsFrom(details));
+      return invalid(
+        details.collection
+          ? "The import didn't pass the database checks, so nothing was imported."
+          : "The data didn't pass the database checks.",
+        fieldsFrom(details),
+      );
   }
 }

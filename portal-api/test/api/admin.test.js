@@ -103,7 +103,7 @@ describe("invites", () => {
       role: "member",
       maxUses: 3,
       uses: 0,
-      active: true,
+      valid: true,
       expiresAt: new Date(app.now().getTime() + 7 * 86400000).toISOString(),
     });
     expect(invite).not.toHaveProperty("tokenHash");
@@ -163,11 +163,11 @@ describe("invites", () => {
     const { cookie } = await app.adminAccount();
     const { json } = await app.call("POST", "admin/invites", { cookie, body: { label: "Xi" } });
     const revoked = await app.call("POST", `admin/invites/${json.invite.id}/revoke`, { cookie });
-    expect(revoked.json.invite).toMatchObject({ id: json.invite.id, active: false });
+    expect(revoked.json.invite).toMatchObject({ id: json.invite.id, valid: false });
     expect(revoked.json.invite.revokedAt).not.toBeNull();
     const list = await app.call("GET", "admin/invites", { cookie });
     expect(list.json.invites).toEqual([
-      expect.objectContaining({ id: json.invite.id, active: false }),
+      expect.objectContaining({ id: json.invite.id, valid: false }),
     ]);
     const check = await app.call("GET", `auth/invite?token=${json.token}`);
     expect(check.json).toMatchObject({ valid: false, reason: "revoked" });
@@ -175,7 +175,7 @@ describe("invites", () => {
     expect(missing.status).toBe(404);
   });
 
-  it("report expired and used-up invites as inactive", async () => {
+  it("report expired invites as no longer valid", async () => {
     const app = await createTestApp();
     const { cookie } = await app.adminAccount();
     const { json } = await app.call("POST", "admin/invites", {

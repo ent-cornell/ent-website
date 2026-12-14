@@ -74,6 +74,15 @@ export function accountPrincipal(account, person, session) {
   };
 }
 
+// The account and the person it links to. A link to a deleted person counts as no link, so the
+// member can make a new profile instead of being stuck without one; restoring the person brings
+// the link back.
+export async function withLinkedPerson(store, account) {
+  if (!account.personId) return { account, person: null };
+  const person = await store.get("people", account.personId);
+  return person ? { account, person } : { account: { ...account, personId: null }, person: null };
+}
+
 // Reads the session cookie. Account sessions reload the account each time, because an admin
 // can change its role or status at any moment; a disabled account counts as signed out.
 // `clear` is true when a cookie was sent but is no longer good, so the response removes it.
@@ -92,8 +101,8 @@ export async function resolvePrincipal(ctx) {
     const actorHeader = ctx.request.headers.get("x-portal-actor");
     return { principal: adminPrincipal(payload, actorHeader), clear: false };
   }
-  const account = await ctx.store.accounts.get(payload.accountId);
-  if (!account || account.status === "disabled") return { principal: SIGNED_OUT, clear: true };
-  const person = account.personId ? await ctx.store.get("people", account.personId) : null;
+  const stored = await ctx.store.accounts.get(payload.accountId);
+  if (!stored || stored.status === "disabled") return { principal: SIGNED_OUT, clear: true };
+  const { account, person } = await withLinkedPerson(ctx.store, stored);
   return { principal: accountPrincipal(account, person, payload), clear: false };
 }

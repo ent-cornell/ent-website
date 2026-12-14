@@ -65,7 +65,9 @@ function groupFamilies(nodes) {
 //               gone for the brother password); hidden ones may be included for family names
 //   rows        store.lineage(): [{ id, bigId, depth, rootId }]
 //   visibleIds  the ids the viewer may see
-// A visible person missing from `rows` is drawn as a root of their own.
+// A node's bigId comes from the tree, so it is null exactly when depth is 0: someone whose big
+// was deleted starts a tree of their own. A visible person missing from `rows` is drawn as a
+// root of their own too.
 export function buildLineage({ people, rows, visibleIds }) {
   const families = effectiveFamilies(people);
   const tree = new Map(rows.map((row) => [row.id, row]));
@@ -78,7 +80,7 @@ export function buildLineage({ people, rows, visibleIds }) {
         name: person.name ?? null,
         pledgeClass: person.pledgeClass ?? null,
         status: person.status ?? null,
-        bigId: person.bigId ?? null,
+        bigId: row?.bigId ?? null,
         family: families.get(person.id) ?? null,
         depth: row?.depth ?? 0,
         rootId: row?.rootId ?? person.id,

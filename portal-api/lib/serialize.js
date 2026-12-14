@@ -67,14 +67,6 @@ export function serializeAccount(account, principal) {
   return out;
 }
 
-function inviteIsUsable(invite, now) {
-  return (
-    !invite.revokedAt &&
-    new Date(invite.expiresAt).getTime() > now.getTime() &&
-    invite.uses < invite.maxUses
-  );
-}
-
 // Why an invite can't be used, or null when it can.
 export function inviteProblem(invite, now) {
   if (!invite) return "unknown";
@@ -83,9 +75,11 @@ export function inviteProblem(invite, now) {
   return invite.uses >= invite.maxUses ? "used_up" : null;
 }
 
+// `valid` (usable right now) is worked out here with the same clock and rules as
+// GET /auth/invite, so the admin list and the join page always agree.
 export function serializeInvite(invite, now) {
   if (!invite) return null;
-  const out = { ...invite, active: inviteIsUsable(invite, now) };
+  const out = { ...invite, valid: inviteProblem(invite, now) === null };
   delete out.tokenHash;
   return out;
 }

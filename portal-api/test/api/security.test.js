@@ -5,7 +5,7 @@ import { readBytes, readJson } from "../../lib/http/request.js";
 import { errorBody } from "../../lib/http/response.js";
 import { LIMITS } from "../../lib/schema.js";
 import { SITE_ORIGIN, createTestApp } from "../helpers/app.js";
-import { StoreError } from "../helpers/memoryStore.js";
+import { StoreError } from "../../lib/store/errors.js";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -374,6 +374,30 @@ describe("store errors", () => {
         "invalid",
         { maxUses: "invalid" },
       ],
+      [
+        new StoreError("invalid", "x", { fields: ["name", "status"], reason: "required" }),
+        400,
+        "invalid",
+        { name: "required", status: "required" },
+      ],
+      [
+        new StoreError("invalid", "x", {
+          collection: "people",
+          id: "p_aaaaaaaaaa",
+          field: "bigId",
+          reason: "lineage_cycle",
+        }),
+        400,
+        "invalid",
+        { "people.p_aaaaaaaaaa.bigId": "would make a loop" },
+      ],
+      [
+        new StoreError("invalid", "x", { collection: "ventures", reason: "too_many" }),
+        400,
+        "invalid",
+        { ventures: "invalid" },
+      ],
+      [new StoreError("invalid", "x", { reason: "empty" }), 400, "invalid", null],
     ];
     for (const [error, status, code, fields] of cases) {
       expect(isStoreError(error)).toBe(true);

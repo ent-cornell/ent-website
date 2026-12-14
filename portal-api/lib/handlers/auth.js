@@ -6,12 +6,13 @@ import {
   accountPrincipal,
   adminPrincipal,
   passwordPrincipal,
+  withLinkedPerson,
 } from "../auth/principal.js";
 import {
   RATE_LIMITS,
   beginLogin,
-  forgiveLogin,
   inviteCheckKey,
+  refundLogin,
   takeAttempt,
 } from "../auth/rateLimit.js";
 import { clearSessionCookie, issueSession, sessionEpoch } from "../auth/session.js";
@@ -65,13 +66,13 @@ async function passwordKind(ctx, password) {
 // POST /auth/login { password }
 export async function login(ctx) {
   const { password } = validateBody(LOGIN_FIELDS, ctx.body);
-  const attempt = await beginLogin(ctx.store, ctx.ipHash);
+  await beginLogin(ctx.store, ctx.ipHash);
   const kind = await passwordKind(ctx, password);
   if (!kind) {
     await ctx.audit("auth.login", { details: { result: "bad_password" } });
     throw badPassword();
   }
-  await forgiveLogin(ctx.store, ctx.ipHash, attempt);
+  await refundLogin(ctx.store, ctx.ipHash);
   const { payload, cookie } = await sessionFor(ctx, { kind });
   const principal =
     kind === "admin"
@@ -133,9 +134,8 @@ export async function googleSignIn(ctx) {
     await ctx.audit("auth.google", { principal, details });
     throw accountDisabled();
   }
-  await ctx.store.accounts.touchLogin(account.id);
-  const current = (await ctx.store.accounts.get(account.id)) ?? account;
-  const person = current.personId ? await ctx.store.get("people", current.personId) : null;
+  const touched = await ctx.store.accounts.touchLogin(account.id);
+  const { account: current, person } = await withLinkedPerson(ctx.store, touched);
   const { payload, cookie } = await sessionFor(ctx, {
     kind: "account",
     accountId: current.id,

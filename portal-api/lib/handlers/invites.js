@@ -47,20 +47,18 @@ export async function createInvite(ctx) {
   };
 }
 
-// GET /admin/invites: { invites }, each with `active` (usable right now).
+// GET /admin/invites: { invites }, newest first, each with `valid` (usable right now).
 export async function listInvites(ctx) {
   const invites = await ctx.store.invites.list();
   return { body: { invites: invites.map((invite) => serializeInvite(invite, ctx.now())) } };
 }
 
-// POST /admin/invites/:id/revoke → { invite }
+// POST /admin/invites/:id/revoke → { invite }. Revoking twice keeps the first time; an unknown
+// id is the store's not_found, a 404.
 export async function revokeInvite(ctx) {
   const { id } = ctx.params;
   if (!INVITE_ID.test(id)) throw notFound();
-  const existing = (await ctx.store.invites.list()).find((invite) => invite.id === id);
-  if (!existing) throw notFound();
-  const revoked = await ctx.store.invites.revoke(id);
-  const invite = revoked ?? { ...existing, revokedAt: ctx.now().toISOString() };
+  const invite = await ctx.store.invites.revoke(id);
   await ctx.audit("invite.revoke", { details: { inviteId: id } });
   return { body: { invite: serializeInvite(invite, ctx.now()) } };
 }

@@ -1,627 +1,435 @@
-// An in-memory stand-in for lib/store (Postgres) with the store contract the API layer uses:
-// the same record shapes, StoreError codes, version conflicts, reference and lineage checks, and
-// invite consumption that can never pass max_uses. Records are copied in and out, so a handler
-// can't change stored data by mutating what it got back.
-import { COLLECTIONS, SCHEMA } from "../../lib/schema.js";
-
-export class StoreError extends Error {
-  constructor(code, message = code, details = undefined) {
-    super(message);
-    this.name = "StoreError";
-    this.code = code;
-    this.details = details;
-  }
-}
-
-const LIST_TYPES = new Set(["urls", "enumList", "tags", "refs", "objects", "sources"]);
-const UNIQUE = { people: ["email", "netid"], classes: ["name"] };
-const IMPORT_ORDER = [
-  "classes",
-  "people",
-  "contacts",
-  "ventures",
-  "interactions",
-  "competitions",
-  "resources",
-];
-const ACCOUNT_FIELDS = [
-  "googleSub",
-  "email",
-  "emailVerified",
-  "name",
-  "pictureUrl",
-  "personId",
-  "role",
-  "status",
-  "verifiedVia",
-  "requestNote",
-];
-const ACCOUNT_CHECKS = {
-  role: ["member", "admin"],
-  status: ["pending", "active", "disabled"],
-  verifiedVia: [null, "roster_email", "roster_netid", "invite", "admin"],
-};
-const SETTINGS_KEYS = ["announcement", "passwordHash", "adminPasswordHash", "sessionEpoch"];
-const PHOTO_TYPES = ["image/webp", "image/jpeg", "image/png"];
+// An in-memory stand-in for lib/store (Postgres), so the API tests run without a database. It
+// uses the test's clock wherever Postgres uses now(), which lets a test move time forward.
+// It keeps the store's contract and shares the store's own input checks (prepareWrite,
+// planImport), so it refuses what Postgres refuses with the same StoreError codes and details;
+// test/store/contract.test.js runs the same scenarios on both stores to keep them in step.
+// Records are copied in and out, so a handler can't change stored data by mutating what it got.
+import { COLLECTIONS } from "../../lib/schema.js";
+import { StoreError, invalid, lineageCycle, versionConflict } from "../../lib/store/errors.js";
+import { prepareWrite, recordNotFound } from "../../lib/store/records.js";
+import { isPlainObject } from "../../lib/store/sql.js";
+import { DEFS } from "../../lib/store/tables.js";
+import { IMPORT_ORDER, importError, planImport } from "../../lib/store/transfer.js";
+import { supportMethods } from "./memorySupport.js";
 
 const clone = (value) => structuredClone(value);
+const UNIQUE = { people: ["email", "netid"], classes: ["name"] };
 
-function emptyFor(spec) {
-  if (LIST_TYPES.has(spec.type)) return [];
-  return spec.type === "bool" ? false : null;
+// Postgres column → the field it holds, to turn prepareWrite's output back into fields.
+const COLUMN_FIELDS = Object.fromEntries(
+  COLLECTIONS.map((collection) => [
+    collection,
+    new Map([
+      ...DEFS[collection].fields
+        .filter((field) => field.column)
+        .map((field) => [field.column, field]),
+      ["enriched_fields", { name: "enrichedFields", kind: "list" }],
+    ]),
+  ]),
+);
+
+// How the store reads each kind of column back (records.js READERS).
+const READ = {
+  text: (value) => (value === "" ? null : (value ?? null)),
+  int: (value) => value ?? null,
+  bool: (value) => value === true,
+  list: (value) => value ?? [],
+  json: (value) => value ?? [],
+  ref: (value) => value ?? null,
+  refs: (value) => value ?? [],
+};
+
+const compare = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+const byCreated = (a, b) => compare(a.createdAt, b.createdAt) || compare(a.id, b.id);
+const byDeleted = (a, b) => compare(b.deletedAt, a.deletedAt) || compare(a.id, b.id);
+
+function getDef(collection) {
+  const def = DEFS[collection];
+  if (!def) throw invalid("Unknown collection.", { collection });
+  return def;
 }
 
-function byCreated(a, b) {
-  if (a.createdAt !== b.createdAt) return a.createdAt < b.createdAt ? -1 : 1;
-  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
-}
-
-// Every ref a record holds: [{ field, of, ids }], refs inside objects (placements) included and
-// reported under the top-level field.
-function refsOf(fields, record, field = null) {
-  const found = [];
-  for (const [name, spec] of Object.entries(fields)) {
-    const value = record?.[name];
-    const label = field ?? name;
-    if (spec.type === "ref" && value) found.push({ field: label, of: spec.of, ids: [value] });
-    if (spec.type === "refs" && value?.length)
-      found.push({ field: label, of: spec.of, ids: value });
-    if (spec.type === "objects") {
-      for (const item of value ?? []) found.push(...refsOf(spec.fields, item, label));
-    }
+// { columns, joins } from prepareWrite as field values; jsonb columns arrive as JSON text.
+function writtenValues(def, { columns = [], joins = [] }) {
+  const values = {};
+  for (const { column, value } of columns) {
+    const field = COLUMN_FIELDS[def.collection].get(column);
+    values[field.name] = field.kind === "json" ? JSON.parse(value) : clone(value);
   }
-  return found;
+  for (const { field, ids } of joins) values[field.name] = [...ids];
+  return values;
+}
+
+// The system dates and createdBy an import keeps; an existing record keeps its own creation.
+function systemValues(system, { exists }) {
+  return Object.fromEntries(
+    system
+      .filter(({ key }) => !exists || (key !== "createdAt" && key !== "createdBy"))
+      .map(({ key, value }) => [key, value instanceof Date ? value.toISOString() : value]),
+  );
 }
 
 export function createMemoryStore({ now = () => new Date() } = {}) {
-  const tables = Object.fromEntries(COLLECTIONS.map((collection) => [collection, new Map()]));
+  let tables = Object.fromEntries(COLLECTIONS.map((collection) => [collection, new Map()]));
   const accounts = new Map();
-  const invites = new Map();
-  const photos = new Map();
-  const auditLog = [];
-  const limits = new Map();
-  const settings = {
-    announcement: "",
-    passwordHash: null,
-    adminPasswordHash: null,
-    sessionEpoch: 0,
-  };
-  let sequence = 0;
-
   const iso = () => now().toISOString();
-  const nextId = (prefix) => `${prefix}_${String((sequence += 1)).padStart(10, "0")}`;
-  const isLive = (collection, id) => {
-    const row = tables[collection].get(id);
-    return Boolean(row && !row.deletedAt);
-  };
 
   function output(collection, row) {
-    const record = clone(row);
+    const record = { id: row.id };
+    for (const field of DEFS[collection].fields) {
+      record[field.name] = clone(READ[field.kind](row[field.name]));
+    }
     if (collection === "people") {
       record.claimed = [...accounts.values()].some(
         (account) => account.personId === row.id && account.status === "active",
       );
+      record.reviewedAt = row.reviewedAt ?? null;
+      record.enrichedFields = [...(row.enrichedFields ?? [])];
     }
+    record.createdAt = row.createdAt;
+    record.createdBy = row.createdBy ?? null;
+    record.updatedAt = row.updatedAt;
+    record.updatedBy = row.updatedBy ?? null;
+    record.deletedAt = row.deletedAt ?? null;
+    record.version = row.version;
     return record;
   }
 
-  function assertKnownKeys(collection, input, extra = []) {
-    const fields = SCHEMA[collection].fields;
-    const unknown = Object.keys(input).filter(
-      (key) => !Object.hasOwn(fields, key) && !extra.includes(key),
-    );
-    if (unknown.length > 0) {
-      const details = { fields: Object.fromEntries(unknown.map((key) => [key, "unknown field"])) };
-      throw new StoreError("invalid", "unknown fields", details);
+  function sorted(collection, filter = () => true) {
+    return [...tables[collection].values()].filter(filter).sort(byCreated);
+  }
+
+  // Like checkRefs in records.js: every id must exist, and live writes refuse deleted ones.
+  function checkRefs(refs, { allowDeleted = false } = {}) {
+    for (const ref of refs) {
+      const missing = ref.ids.filter((id) => {
+        const row = tables[ref.of].get(id);
+        return !row || (!allowDeleted && row.deletedAt);
+      });
+      if (missing.length === 0) continue;
+      const details = { field: ref.field, ids: missing };
+      if (ref.id) details.id = ref.id;
+      throw new StoreError(
+        "invalid_ref",
+        "Some linked records do not exist or were deleted.",
+        details,
+      );
     }
   }
 
-  function checkRefs(collection, record) {
-    for (const { field, of, ids } of refsOf(SCHEMA[collection].fields, record)) {
-      const missing = ids.filter((id) => !isLive(of, id));
-      if (missing.length > 0) {
-        throw new StoreError("invalid_ref", `unknown ${field}`, { field, ids: missing });
-      }
-    }
-  }
+  const checkLivePerson = (personId) => {
+    if (personId) checkRefs([{ field: "personId", of: "people", ids: [personId] }]);
+  };
 
+  // The partial unique indexes: one live record per email, NetID or class name, any case.
   function checkUnique(collection, row) {
-    const key = (value) => (collection === "people" ? String(value).toLowerCase() : value);
+    if (row.deletedAt) return;
     for (const field of UNIQUE[collection] ?? []) {
-      if (row[field] === null || row[field] === undefined) continue;
+      const value = row[field];
+      if (typeof value !== "string") continue;
       const clash = [...tables[collection].values()].some(
         (other) =>
           other.id !== row.id &&
           !other.deletedAt &&
-          other[field] !== null &&
-          key(other[field]) === key(row[field]),
+          typeof other[field] === "string" &&
+          other[field].toLowerCase() === value.toLowerCase(),
       );
-      if (clash) throw new StoreError("conflict", `${field} already used`, { field });
+      if (clash) {
+        throw new StoreError("conflict", "That value is already used by another record.", {
+          field,
+        });
+      }
     }
   }
 
-  function checkLineage(row) {
-    if (!row.bigId) return;
-    const cycle = () => new StoreError("lineage_cycle", "lineage_cycle", { field: "bigId" });
-    if (row.bigId === row.id) throw cycle();
+  // The check_lineage trigger: a big may not be the person or one of their littles, counting
+  // deleted people too.
+  function checkLineage(id, bigId) {
+    if (!bigId) return;
+    if (bigId === id) throw lineageCycle();
     const seen = new Set();
-    let current = tables.people.get(row.bigId);
-    while (current && !seen.has(current.id)) {
-      if (current.bigId === row.id) throw cycle();
-      seen.add(current.id);
-      current = current.bigId ? tables.people.get(current.bigId) : null;
+    let current = tables.people.get(bigId)?.bigId ?? null;
+    while (current && !seen.has(current)) {
+      if (current === id) throw lineageCycle();
+      seen.add(current);
+      current = tables.people.get(current)?.bigId ?? null;
     }
   }
 
-  function checkRow(collection, row, changed) {
-    const fields = SCHEMA[collection].fields;
-    const subset = Object.fromEntries(
-      Object.keys(changed)
-        .filter((key) => Object.hasOwn(fields, key))
-        .map((key) => [key, row[key]]),
-    );
-    checkRefs(collection, subset);
-    checkUnique(collection, row);
-    if (collection === "people") checkLineage(row);
-  }
-
-  function schemaValues(collection, record, base = {}) {
-    const values = {};
-    for (const [name, spec] of Object.entries(SCHEMA[collection].fields)) {
-      const given = record[name];
-      if (given === undefined) values[name] = name in base ? base[name] : emptyFor(spec);
-      else values[name] = given === "" ? null : clone(given);
-    }
-    return values;
-  }
-
-  function newRow(collection, record, actor) {
-    const time = iso();
-    const row = {
-      id: record.id,
-      ...schemaValues(collection, record),
-      createdAt: time,
-      updatedAt: time,
-      createdBy: actor ?? null,
-      updatedBy: actor ?? null,
-      deletedAt: null,
-      version: 1,
-    };
-    if (collection === "people") {
-      row.reviewedAt = null;
-      row.enrichedFields = clone(record.enrichedFields ?? []);
-    }
-    return row;
-  }
-
-  function touch(row, actor) {
-    return { ...row, updatedAt: iso(), updatedBy: actor ?? null, version: row.version + 1 };
-  }
+  // The touch_record trigger: every update bumps updatedAt and version.
+  const touch = (row) => ({ ...row, updatedAt: iso(), version: row.version + 1 });
 
   function liveRow(collection, id) {
     const row = tables[collection].get(id);
-    if (!row || row.deletedAt) throw new StoreError("not_found", "not found");
+    if (!row || row.deletedAt) throw recordNotFound(collection, id);
     return row;
   }
 
-  // Accounts
-
-  function checkAccount(account) {
-    for (const [field, allowed] of Object.entries(ACCOUNT_CHECKS)) {
-      if (!allowed.includes(account[field])) {
-        throw new StoreError("invalid", `bad ${field}`, { field });
-      }
+  function insert(def, id, values, { actor, system = {} }) {
+    const time = iso();
+    const row = {
+      id,
+      ...values,
+      createdAt: time,
+      createdBy: actor ?? null,
+      updatedAt: time,
+      updatedBy: actor ?? null,
+      deletedAt: null,
+      version: 1,
+      ...system,
+    };
+    if (def.collection === "people") {
+      row.reviewedAt ??= null;
+      row.enrichedFields ??= [];
     }
-    if (account.personId && !tables.people.has(account.personId)) {
-      throw new StoreError("invalid_ref", "unknown person", {
-        field: "personId",
-        ids: [account.personId],
+    if (tables[def.collection].has(id)) {
+      throw new StoreError("conflict", "That value is already used by another record.", {
+        field: "id",
       });
     }
-    const clash = (field) =>
-      [...accounts.values()].some(
-        (other) => other.id !== account.id && account[field] && other[field] === account[field],
-      );
-    if (clash("googleSub")) throw new StoreError("conflict", "sub taken", { field: "googleSub" });
-    if (clash("personId")) throw new StoreError("conflict", "linked", { field: "personId" });
+    checkUnique(def.collection, row);
+    tables[def.collection].set(id, row);
+    return row;
   }
 
-  function assertAccountKeys(input) {
-    const unknown = Object.keys(input).filter((key) => !ACCOUNT_FIELDS.includes(key));
-    if (unknown.length > 0)
-      throw new StoreError("invalid", "unknown fields", { field: unknown[0] });
-  }
-
-  function saveAccount(account) {
-    checkAccount(account);
-    accounts.set(account.id, account);
-    return clone(account);
-  }
-
-  function findAccount(predicate) {
-    const account = [...accounts.values()].find(predicate);
-    return account ? clone(account) : null;
-  }
-
-  // Invites
-
-  const publicInvite = (invite) => {
-    const out = clone(invite);
-    delete out.tokenHash;
-    return out;
-  };
-
-  const usable = (invite) =>
-    !invite.revokedAt && new Date(invite.expiresAt) > now() && invite.uses < invite.maxUses;
-
-  // Import
-
-  function importRows(collection, records, actor) {
-    let inserted = 0;
-    let updated = 0;
-    const extra = collection === "people" ? ["id", "enrichedFields"] : ["id"];
-    for (const record of records) {
-      assertKnownKeys(collection, record, extra);
-      const values = collection === "people" ? { ...record, bigId: null } : record;
-      const existing = tables[collection].get(record.id);
-      if (existing) {
-        const row = { ...touch(existing, actor), ...schemaValues(collection, values) };
-        if (collection === "people") row.enrichedFields = clone(record.enrichedFields ?? []);
-        tables[collection].set(record.id, row);
-        updated += 1;
-      } else {
-        tables[collection].set(record.id, newRow(collection, values, actor));
-        inserted += 1;
-      }
-    }
-    return { inserted, updated };
-  }
-
-  function linkImportedBigs(people) {
-    for (const record of people) {
-      const row = tables.people.get(record.id);
-      tables.people.set(record.id, { ...row, bigId: record.bigId ?? null });
-    }
-    for (const record of people) checkLineage(tables.people.get(record.id));
-  }
-
-  function checkImported(collections) {
-    for (const collection of IMPORT_ORDER) {
-      for (const record of collections[collection] ?? []) {
-        const row = tables[collection].get(record.id);
-        checkRefs(collection, row);
-        checkUnique(collection, row);
-      }
-    }
-  }
-
-  return {
-    async ping() {
-      return { ok: true, serverTime: iso() };
-    },
-    async close() {},
-
+  const records = {
     async list(collection, { includeDeleted = false } = {}) {
-      return [...tables[collection].values()]
-        .filter((row) => includeDeleted || !row.deletedAt)
-        .sort(byCreated)
-        .map((row) => output(collection, row));
+      getDef(collection);
+      return sorted(collection, (row) => includeDeleted || !row.deletedAt).map((row) =>
+        output(collection, row),
+      );
     },
 
     async get(collection, id, { includeDeleted = false } = {}) {
-      const row = tables[collection].get(id);
+      getDef(collection);
+      const row = typeof id === "string" ? tables[collection].get(id) : null;
       return row && (includeDeleted || !row.deletedAt) ? output(collection, row) : null;
     },
 
     async create(collection, record, { actor } = {}) {
-      assertKnownKeys(collection, record, ["id"]);
-      if (tables[collection].has(record.id)) {
-        throw new StoreError("conflict", "id taken", { field: "id" });
+      const def = getDef(collection);
+      if (!isPlainObject(record)) throw invalid("Expected a record.", {});
+      const { id, ...fields } = record;
+      if (typeof id !== "string" || !def.idPattern.test(id)) {
+        throw invalid("The record id has the wrong format.", { field: "id" });
       }
-      const row = newRow(collection, record, actor);
-      checkRow(collection, row, row);
-      tables[collection].set(row.id, row);
-      return output(collection, row);
+      const write = prepareWrite(def, fields, { requireAll: true });
+      if (collection === "people" && fields.bigId === id) throw lineageCycle();
+      checkRefs(write.refs);
+      const values = writtenValues(def, write);
+      if (collection === "people") checkLineage(id, values.bigId);
+      return output(collection, insert(def, id, values, { actor }));
     },
 
     async update(collection, id, patch, { actor, expectedVersion } = {}) {
-      const current = liveRow(collection, id);
-      if (expectedVersion !== undefined && expectedVersion !== current.version) {
-        throw new StoreError("version_conflict", "version conflict", {
-          currentVersion: current.version,
-        });
+      const def = getDef(collection);
+      const write = prepareWrite(def, patch, { requireAll: false });
+      if (write.columns.length === 0 && write.joins.length === 0) {
+        throw invalid("Nothing to update.", { reason: "empty" });
       }
-      assertKnownKeys(collection, patch);
-      const next = { ...touch(current, actor), ...schemaValues(collection, patch, current) };
-      checkRow(collection, next, patch);
-      tables[collection].set(id, next);
-      return output(collection, next);
-    },
-
-    async softDelete(collection, id, { actor } = {}) {
-      const next = { ...touch(liveRow(collection, id), actor), deletedAt: iso() };
-      tables[collection].set(id, next);
-      return output(collection, next);
-    },
-
-    async restore(collection, id, { actor } = {}) {
-      const row = tables[collection].get(id);
-      if (!row) throw new StoreError("not_found", "not found");
-      if (!row.deletedAt) return output(collection, row);
-      const next = { ...touch(row, actor), deletedAt: null };
+      if (collection === "people" && patch.bigId === id) throw lineageCycle();
+      const current = liveRow(collection, id);
+      const expected = expectedVersion ?? null;
+      if (expected !== null && Number(expected) !== current.version) {
+        throw versionConflict(current.version);
+      }
+      checkRefs(write.refs);
+      const values = writtenValues(def, write);
+      if (collection === "people" && "bigId" in values) checkLineage(id, values.bigId);
+      const next = { ...touch(current), updatedBy: actor ?? null, ...values };
       checkUnique(collection, next);
       tables[collection].set(id, next);
       return output(collection, next);
     },
 
+    async softDelete(collection, id, { actor } = {}) {
+      getDef(collection);
+      const next = {
+        ...touch(liveRow(collection, id)),
+        updatedBy: actor ?? null,
+        deletedAt: iso(),
+      };
+      tables[collection].set(id, next);
+      return output(collection, next);
+    },
+
+    // Restoring a live record changes nothing and returns it.
+    async restore(collection, id, { actor } = {}) {
+      getDef(collection);
+      const row = tables[collection].get(id);
+      if (!row) throw recordNotFound(collection, id);
+      if (!row.deletedAt) return output(collection, row);
+      const next = { ...touch(row), updatedBy: actor ?? null, deletedAt: null };
+      checkUnique(collection, next);
+      tables[collection].set(id, next);
+      return output(collection, next);
+    },
+
+    // Most recently deleted first.
     async listDeleted() {
       return Object.fromEntries(
         COLLECTIONS.map((collection) => [
           collection,
           [...tables[collection].values()]
             .filter((row) => row.deletedAt)
-            .sort(byCreated)
+            .sort(byDeleted)
             .map((row) => output(collection, row)),
         ]),
       );
     },
+  };
 
-    people: {
-      async findForSignIn({ email, netid }) {
-        const live = [...tables.people.values()].filter((row) => !row.deletedAt);
-        const same = (a, b) => Boolean(a && b) && a.toLowerCase() === b.toLowerCase();
-        const byEmail = live.find((row) => same(row.email, email));
-        if (byEmail) return { person: output("people", byEmail), matchedOn: "email" };
-        const byNetid = live.find((row) => same(row.netid, netid));
-        return byNetid ? { person: output("people", byNetid), matchedOn: "netid" } : null;
-      },
-
-      async setReviewed(personId, { actor } = {}) {
-        const next = {
-          ...touch(liveRow("people", personId), actor),
-          reviewedAt: iso(),
-          enrichedFields: [],
-        };
-        tables.people.set(personId, next);
-        return output("people", next);
-      },
-    },
-
-    accounts: {
-      async findByGoogleSub(sub) {
-        return findAccount((account) => account.googleSub === sub);
-      },
-
-      async get(id) {
-        return findAccount((account) => account.id === id);
-      },
-
-      async getByPersonId(personId) {
-        return findAccount((account) => account.personId === personId);
-      },
-
-      async create(fields) {
-        assertAccountKeys(fields);
-        const time = iso();
-        return saveAccount({
-          id: nextId("a"),
-          googleSub: fields.googleSub,
-          email: fields.email,
-          emailVerified: Boolean(fields.emailVerified),
-          name: fields.name ?? null,
-          pictureUrl: fields.pictureUrl ?? null,
-          personId: fields.personId ?? null,
-          role: fields.role ?? "member",
-          status: fields.status ?? "pending",
-          verifiedVia: fields.verifiedVia ?? null,
-          requestNote: fields.requestNote ?? null,
-          createdAt: time,
-          updatedAt: time,
-          lastLoginAt: null,
-          version: 1,
-        });
-      },
-
-      async update(id, patch, { expectedVersion } = {}) {
-        const current = accounts.get(id);
-        if (!current) throw new StoreError("not_found", "not found");
-        if (expectedVersion !== undefined && expectedVersion !== current.version) {
-          throw new StoreError("version_conflict", "version conflict", {
-            currentVersion: current.version,
-          });
-        }
-        assertAccountKeys(patch);
-        const next = {
-          ...current,
-          ...clone(patch),
-          updatedAt: iso(),
-          version: current.version + 1,
-        };
-        return saveAccount(next);
-      },
-
-      async list({ status } = {}) {
-        return [...accounts.values()]
-          .filter((account) => !status || account.status === status)
-          .sort(byCreated)
-          .map(clone);
-      },
-
-      async linkPerson(accountId, personId) {
-        const current = accounts.get(accountId);
-        if (!current) throw new StoreError("not_found", "not found");
-        const next = { ...current, personId, updatedAt: iso(), version: current.version + 1 };
-        return saveAccount(next);
-      },
-
-      async touchLogin(id) {
-        const current = accounts.get(id);
-        if (current) accounts.set(id, { ...current, lastLoginAt: iso() });
-      },
-    },
-
-    invites: {
-      async create({
-        tokenHash,
-        label,
-        pledgeClass,
-        personId,
-        role,
-        maxUses,
-        expiresAt,
-        createdBy,
-      }) {
-        if (!Number.isInteger(maxUses) || maxUses < 1 || maxUses > 500) {
-          throw new StoreError("invalid", "bad max_uses", { field: "maxUses" });
-        }
-        if ([...invites.values()].some((invite) => invite.tokenHash === tokenHash)) {
-          throw new StoreError("conflict", "token taken", { field: "tokenHash" });
-        }
-        const invite = {
-          id: nextId("inv"),
-          tokenHash,
-          label,
-          pledgeClass: pledgeClass ?? null,
-          personId: personId ?? null,
-          role: role ?? "member",
-          maxUses,
-          uses: 0,
-          expiresAt: new Date(expiresAt).toISOString(),
-          createdBy: createdBy ?? null,
-          createdAt: iso(),
-          revokedAt: null,
-        };
-        invites.set(invite.id, invite);
-        return publicInvite(invite);
-      },
-
-      async findByTokenHash(hash) {
-        const invite = [...invites.values()].find((candidate) => candidate.tokenHash === hash);
-        return invite ? publicInvite(invite) : null;
-      },
-
-      // Check and increment happen with no await in between, like the single
-      // UPDATE … WHERE uses < max_uses RETURNING: concurrent consumes can't pass max_uses.
-      async consume(tokenHash) {
-        const invite = [...invites.values()].find((candidate) => candidate.tokenHash === tokenHash);
-        if (!invite || !usable(invite)) return null;
-        invite.uses += 1;
-        return publicInvite(invite);
-      },
-
-      async list() {
-        return [...invites.values()].sort((a, b) => byCreated(b, a)).map(publicInvite);
-      },
-
-      async revoke(id) {
-        const invite = invites.get(id);
-        if (!invite) throw new StoreError("not_found", "not found");
-        invite.revokedAt ??= iso();
-        return publicInvite(invite);
-      },
-    },
-
-    settings: {
-      async get() {
-        return { ...settings };
-      },
-
-      async set(patch) {
-        const unknown = Object.keys(patch).filter((key) => !SETTINGS_KEYS.includes(key));
-        if (unknown.length > 0) throw new StoreError("invalid", "unknown setting");
-        Object.assign(settings, clone(patch));
-        return { ...settings };
-      },
-
-      async bumpEpoch() {
-        settings.sessionEpoch += 1;
-        return settings.sessionEpoch;
-      },
-    },
-
-    audit: {
-      async append(entry) {
-        auditLog.push({ id: auditLog.length + 1, at: iso(), ...clone(entry) });
-      },
-
-      async list({ limit = 200, beforeId } = {}) {
-        return auditLog
-          .filter((entry) => beforeId === undefined || entry.id < beforeId)
-          .toReversed()
-          .slice(0, limit)
-          .map(clone);
-      },
-    },
-
-    photos: {
-      async put({ id, contentType, bytes, createdBy }) {
-        if (!PHOTO_TYPES.includes(contentType)) throw new StoreError("invalid", "bad type");
-        if (bytes.length < 1 || bytes.length > 1_500_000) throw new StoreError("invalid", "size");
-        photos.set(id, { contentType, bytes: Buffer.from(bytes), createdBy, createdAt: iso() });
-      },
-
-      async get(id) {
-        const photo = photos.get(id);
-        return photo ? { contentType: photo.contentType, bytes: Buffer.from(photo.bytes) } : null;
-      },
-    },
-
-    rateLimit: {
-      async hit(key, { windowSeconds, max }) {
-        const current = now().getTime();
-        const windowMs = windowSeconds * 1000;
-        const previous = limits.get(key);
-        const entry =
-          previous && current < previous.windowStart + windowMs
-            ? { ...previous, count: previous.count + 1 }
-            : { windowStart: current, count: 1 };
-        limits.set(key, entry);
-        const retryAfterSeconds = Math.max(
-          1,
-          Math.ceil((entry.windowStart + windowMs - current) / 1000),
+  const people = {
+    // Email first; hidden people still match, deleted people never do.
+    async findForSignIn({ email, netid } = {}) {
+      const attempts = [
+        ["email", email],
+        ["netid", netid],
+      ].filter(([, value]) => typeof value === "string" && value.trim() !== "");
+      for (const [field, value] of attempts) {
+        const wanted = value.trim().toLowerCase();
+        const [person] = sorted(
+          "people",
+          (row) =>
+            !row.deletedAt && typeof row[field] === "string" && row[field].toLowerCase() === wanted,
         );
-        return { allowed: entry.count <= max, count: entry.count, retryAfterSeconds };
-      },
-
-      async clear(key) {
-        limits.delete(key);
-      },
+        if (person) return { person: output("people", person), matchedOn: field };
+      }
+      return null;
     },
 
-    async lineage() {
-      const live = [...tables.people.values()].filter((row) => !row.deletedAt).sort(byCreated);
-      const byId = new Map(live.map((row) => [row.id, row]));
-      return live.map((row) => {
-        let root = row;
-        let depth = 0;
-        const seen = new Set([row.id]);
-        while (root.bigId && byId.has(root.bigId) && !seen.has(root.bigId)) {
-          root = byId.get(root.bigId);
-          seen.add(root.id);
-          depth += 1;
-        }
-        return { id: row.id, bigId: row.bigId, depth, rootId: root.id };
-      });
+    async setReviewed(personId, { actor } = {}) {
+      const current = liveRow("people", personId);
+      const next = {
+        ...touch(current),
+        updatedBy: actor ?? null,
+        reviewedAt: iso(),
+        enrichedFields: [],
+      };
+      tables.people.set(personId, next);
+      return output("people", next);
     },
+  };
 
-    async importCollections(collections, { actor } = {}) {
-      const snapshot = Object.fromEntries(
-        COLLECTIONS.map((collection) => [collection, clone(tables[collection])]),
+  // The forest over live people: someone whose big is missing or deleted starts a tree.
+  async function lineage() {
+    const live = new Map(sorted("people", (row) => !row.deletedAt).map((row) => [row.id, row]));
+    const littles = new Map();
+    for (const row of live.values()) {
+      if (row.bigId && live.has(row.bigId)) {
+        littles.set(row.bigId, [...(littles.get(row.bigId) ?? []), row]);
+      }
+    }
+    const queue = [...live.values()]
+      .filter((row) => !row.bigId || !live.has(row.bigId))
+      .map((row) => ({ id: row.id, bigId: null, depth: 0, rootId: row.id }));
+    const rows = [];
+    while (queue.length > 0) {
+      const node = queue.shift();
+      rows.push(node);
+      for (const little of littles.get(node.id) ?? []) {
+        queue.push({ id: little.id, bigId: node.id, depth: node.depth + 1, rootId: node.rootId });
+      }
+    }
+    return rows.sort((a, b) => a.depth - b.depth || compare(a.id, b.id));
+  }
+
+  // Import: the same plan and errors as transfer.js, applied to the maps -------------------
+
+  function guarded(collection, id, work) {
+    try {
+      return work();
+    } catch (error) {
+      throw importError(error, collection, id);
+    }
+  }
+
+  // Present keys are written; on an existing record the absent ones stay as they are.
+  function writeImported(def, row, { exists, actor }) {
+    const values = writtenValues(def, { columns: row.columns });
+    const system = systemValues(row.system, { exists });
+    if (exists) {
+      const current = tables[def.collection].get(row.id);
+      const next = { ...touch(current), updatedBy: actor ?? null, ...system, ...values };
+      checkUnique(def.collection, next);
+      tables[def.collection].set(row.id, next);
+      return;
+    }
+    prepareWrite(def, row.fields, { requireAll: true });
+    insert(def, row.id, values, { actor, system });
+  }
+
+  function importRows(def, rows, actor) {
+    const table = tables[def.collection];
+    const existing = new Set(rows.map((row) => row.id).filter((id) => table.has(id)));
+    for (const row of rows) {
+      guarded(def.collection, row.id, () =>
+        writeImported(def, row, { exists: existing.has(row.id), actor }),
       );
+    }
+    try {
+      checkRefs(
+        rows.flatMap((row) => row.refs),
+        { allowDeleted: true },
+      );
+    } catch (error) {
+      throw importError(error, def.collection, error.details?.id);
+    }
+    for (const row of rows) {
+      const joined = writtenValues(def, { joins: row.joins });
+      table.set(row.id, { ...table.get(row.id), ...joined });
+    }
+    const inserted = rows.filter((row) => !existing.has(row.id)).length;
+    return { inserted, updated: rows.length - inserted };
+  }
+
+  // Unhooks every big that changes, then sets the new ones, so the file's order can't make a
+  // passing loop. Each change is an update of its own, as in Postgres.
+  function importBigs(rows) {
+    const moves = rows.filter((row) => row.bigId !== undefined);
+    const refs = moves
+      .filter((row) => row.bigId !== null)
+      .map((row) => ({ field: "bigId", of: "people", ids: [row.bigId], id: row.id }));
+    try {
+      checkRefs(refs, { allowDeleted: true });
+    } catch (error) {
+      throw importError(error, "people", error.details?.id);
+    }
+    for (const move of moves) {
+      const current = tables.people.get(move.id);
+      const bigId = current.bigId ?? null;
+      if (bigId !== null && bigId !== move.bigId) {
+        tables.people.set(move.id, { ...touch(current), bigId: null });
+      }
+    }
+    for (const move of moves.filter((row) => row.bigId !== null)) {
+      guarded("people", move.id, () => {
+        const current = tables.people.get(move.id);
+        if ((current.bigId ?? null) === move.bigId) return;
+        checkLineage(move.id, move.bigId);
+        tables.people.set(move.id, { ...touch(current), bigId: move.bigId });
+      });
+    }
+  }
+
+  const transfer = {
+    // One transaction in Postgres: here, any error puts the saved tables back.
+    async importCollections(collections, { actor } = {}) {
+      const plan = planImport(collections);
+      const saved = clone(tables);
       try {
-        const result = {};
+        const counts = Object.fromEntries(
+          COLLECTIONS.map((collection) => [collection, { inserted: 0, updated: 0 }]),
+        );
         for (const collection of IMPORT_ORDER) {
-          if (collections[collection]) {
-            result[collection] = importRows(collection, collections[collection], actor);
-          }
+          if (plan[collection].length === 0) continue;
+          counts[collection] = importRows(DEFS[collection], plan[collection], actor);
+          if (collection === "people") importBigs(plan.people);
         }
-        linkImportedBigs(collections.people ?? []);
-        checkImported(collections);
-        return result;
+        return counts;
       } catch (error) {
-        for (const collection of COLLECTIONS) tables[collection] = snapshot[collection];
-        if (!(error instanceof StoreError)) throw error;
-        throw new StoreError("invalid", error.message, error.details);
+        tables = saved;
+        throw error;
       }
     },
 
@@ -631,10 +439,36 @@ export function createMemoryStore({ now = () => new Date() } = {}) {
         collections: Object.fromEntries(
           COLLECTIONS.map((collection) => [
             collection,
-            [...tables[collection].values()].sort(byCreated).map((row) => output(collection, row)),
+            sorted(collection).map((row) => output(collection, row)),
           ]),
         ),
       };
     },
+  };
+
+  const state = {
+    accounts,
+    invites: new Map(),
+    settings: new Map(),
+    auditLog: [],
+    photos: new Map(),
+    limits: new Map(),
+    iso,
+    now,
+    checkLivePerson,
+  };
+
+  return {
+    ...records,
+    ...transfer,
+    lineage,
+    people,
+    ...supportMethods(state),
+
+    async ping() {
+      return { ok: true, serverTime: iso() };
+    },
+
+    async close() {},
   };
 }

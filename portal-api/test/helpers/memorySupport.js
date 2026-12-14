@@ -1,0 +1,500 @@
+// The in-memory store's accounts, invites, settings, audit log, photos and rate limits. Each
+// method refuses what the Postgres store (and its constraints) refuses, with the same StoreError
+// code and details; see test/store/contract.test.js.
+import { ACCOUNT_ID, PHOTO_ID, prefixedId } from "../../lib/ids.js";
+import { LIMITS } from "../../lib/schema.js";
+import { StoreError, invalid, notFound, versionConflict } from "../../lib/store/errors.js";
+import { isPlainObject, optionalString, toDate, unknownKeys } from "../../lib/store/sql.js";
+
+const clone = (value) => structuredClone(value);
+const isSet = (value) => value !== null && value !== undefined;
+
+function byCreated(a, b) {
+  if (a.createdAt !== b.createdAt) return a.createdAt < b.createdAt ? -1 : 1;
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+}
+
+function taken(field) {
+  return new StoreError("conflict", "That value is already used by another record.", { field });
+}
+
+// Accounts --------------------------------------------------------------------------------
+
+const ACCOUNT_FIELDS = [
+  "googleSub",
+  "email",
+  "emailVerified",
+  "name",
+  "pictureUrl",
+  "personId",
+  "role",
+  "status",
+  "verifiedVia",
+  "requestNote",
+];
+const ACCOUNT_CREATABLE = new Set(["id", ...ACCOUNT_FIELDS]);
+const ACCOUNT_UPDATABLE = new Set(ACCOUNT_FIELDS.filter((key) => key !== "googleSub"));
+const ACCOUNT_NOT_NULL = ["googleSub", "email", "emailVerified", "role", "status"];
+const ACCOUNT_CHECKS = {
+  role: ["member", "admin"],
+  status: ["pending", "active", "disabled"],
+  verifiedVia: ["roster_email", "roster_netid", "invite", "admin"],
+};
+
+function accountValues(input) {
+  const values = {};
+  for (const [key, value] of Object.entries(input)) {
+    if (key === "id" || value === undefined) continue;
+    const ok =
+      key === "emailVerified"
+        ? typeof value === "boolean"
+        : value === null || typeof value === "string";
+    if (!ok) throw invalid(`${key} has the wrong type.`, { field: key, reason: "type" });
+    values[key] = value === "" ? null : value;
+  }
+  return values;
+}
+
+// A sign-in only stamps lastLoginAt; any other change bumps the version (touch_account).
+function touchAccount(current, next, time) {
+  const changed = ACCOUNT_FIELDS.some((key) => next[key] !== current[key]);
+  return changed ? { ...next, updatedAt: time, version: current.version + 1 } : next;
+}
+
+function accountMethods(state) {
+  const { accounts, iso, checkLivePerson } = state;
+
+  // In Postgres's order: NOT NULL, then CHECK constraints, then unique indexes.
+  function checkRow(row, { isNew = false } = {}) {
+    for (const key of ACCOUNT_NOT_NULL) {
+      if (row[key] === null) throw invalid("A required value is missing.", { field: key });
+    }
+    if (typeof row.id !== "string" || !ACCOUNT_ID.test(row.id)) {
+      throw invalid("A value is out of range.", { field: "id" });
+    }
+    for (const [key, allowed] of Object.entries(ACCOUNT_CHECKS)) {
+      if (row[key] !== null && !allowed.includes(row[key])) {
+        throw invalid("A value is out of range.", { field: key });
+      }
+    }
+    if (isNew && accounts.has(row.id)) throw taken("id");
+    for (const field of ["googleSub", "personId"]) {
+      const clash = [...accounts.values()].some(
+        (other) => other.id !== row.id && row[field] && other[field] === row[field],
+      );
+      if (clash) throw taken(field);
+    }
+  }
+
+  function save(row, options) {
+    checkRow(row, options);
+    accounts.set(row.id, row);
+    return clone(row);
+  }
+
+  function find(predicate) {
+    const account = [...accounts.values()].find(predicate);
+    return account ? clone(account) : null;
+  }
+
+  function existing(id) {
+    const account = accounts.get(id);
+    if (!account) throw notFound("account", id);
+    return account;
+  }
+
+  return {
+    async get(id) {
+      return find((account) => account.id === id);
+    },
+
+    async findByGoogleSub(sub) {
+      return find((account) => isSet(sub) && account.googleSub === sub);
+    },
+
+    async getByPersonId(personId) {
+      return find((account) => isSet(personId) && account.personId === personId);
+    },
+
+    async create(fields = {}) {
+      if (!isPlainObject(fields)) throw invalid("Expected account fields.", {});
+      const unknown = unknownKeys(fields, ACCOUNT_CREATABLE);
+      if (unknown.length > 0) throw invalid("Unknown fields.", { fields: unknown });
+      const input = { role: "member", status: "pending", ...fields };
+      const missing = ["googleSub", "email", "emailVerified"].filter(
+        (key) => input[key] === undefined || input[key] === null || input[key] === "",
+      );
+      if (missing.length > 0) throw invalid("Required fields are empty.", { fields: missing });
+      const id = input.id ?? prefixedId("a");
+      const values = accountValues(input);
+      checkLivePerson(values.personId);
+      const time = iso();
+      const blank = Object.fromEntries(ACCOUNT_FIELDS.map((key) => [key, null]));
+      const row = { id, ...blank, ...values, createdAt: time, updatedAt: time };
+      return save({ ...row, lastLoginAt: null, version: 1 }, { isNew: true });
+    },
+
+    async update(id, patch, { expectedVersion } = {}) {
+      if (!isPlainObject(patch)) throw invalid("Expected account fields.", {});
+      const unknown = unknownKeys(patch, ACCOUNT_UPDATABLE);
+      if (unknown.length > 0) throw invalid("Unknown fields.", { fields: unknown });
+      const values = accountValues(patch);
+      if (Object.keys(values).length === 0)
+        throw invalid("Nothing to update.", { reason: "empty" });
+      const current = existing(id);
+      const expected = expectedVersion ?? null;
+      if (expected !== null && Number(expected) !== current.version) {
+        throw versionConflict(current.version);
+      }
+      checkLivePerson(patch.personId);
+      return save(touchAccount(current, { ...current, ...values }, iso()));
+    },
+
+    async list({ status } = {}) {
+      return [...accounts.values()]
+        .filter((account) => !isSet(status) || account.status === status)
+        .sort(byCreated)
+        .map(clone);
+    },
+
+    async linkPerson(accountId, personId) {
+      const current = existing(accountId);
+      if (personId) {
+        checkLivePerson(personId);
+        const holder = [...accounts.values()].find(
+          (other) => other.personId === personId && other.id !== accountId,
+        );
+        if (holder) {
+          throw new StoreError("conflict", "Another account is already linked to that person.", {
+            field: "personId",
+            accountId: holder.id,
+          });
+        }
+      }
+      return save(touchAccount(current, { ...current, personId: personId ?? null }, iso()));
+    },
+
+    async touchLogin(id) {
+      const next = { ...existing(id), lastLoginAt: iso() };
+      accounts.set(id, next);
+      return clone(next);
+    },
+  };
+}
+
+// Invites ---------------------------------------------------------------------------------
+
+const INVITE_CREATABLE = new Set([
+  "tokenHash",
+  "label",
+  "pledgeClass",
+  "personId",
+  "role",
+  "maxUses",
+  "expiresAt",
+  "createdBy",
+]);
+const TOKEN_HASH = /^[0-9a-f]{64}$/;
+
+function inviteValues(fields) {
+  const { tokenHash, label, maxUses = 1, role = "member" } = fields;
+  if (typeof tokenHash !== "string" || !TOKEN_HASH.test(tokenHash)) {
+    throw invalid("tokenHash is the sha256 hex of the token.", { field: "tokenHash" });
+  }
+  if (typeof label !== "string" || label.trim() === "") {
+    throw invalid("An invite needs a label.", { field: "label" });
+  }
+  if (!Number.isInteger(maxUses)) throw invalid("maxUses is a whole number.", { field: "maxUses" });
+  const expiresAt = toDate(fields.expiresAt);
+  if (!expiresAt) throw invalid("expiresAt is a date.", { field: "expiresAt" });
+  const values = { tokenHash, label, role, maxUses, expiresAt: expiresAt.toISOString() };
+  for (const key of ["pledgeClass", "personId", "createdBy"]) {
+    const value = optionalString(fields[key]);
+    if (value === undefined) throw invalid(`${key} has the wrong type.`, { field: key });
+    values[key] = value;
+  }
+  return values;
+}
+
+function inviteMethods(state) {
+  const { invites, iso, now, checkLivePerson } = state;
+
+  // The same columns as the store's, with valid worked out on the store's clock.
+  function output(invite) {
+    const valid =
+      invite.revokedAt === null &&
+      new Date(invite.expiresAt) > now() &&
+      invite.uses < invite.maxUses;
+    return {
+      id: invite.id,
+      label: invite.label,
+      pledgeClass: invite.pledgeClass,
+      personId: invite.personId,
+      role: invite.role,
+      maxUses: invite.maxUses,
+      uses: invite.uses,
+      expiresAt: invite.expiresAt,
+      createdBy: invite.createdBy,
+      createdAt: invite.createdAt,
+      revokedAt: invite.revokedAt,
+      valid,
+    };
+  }
+
+  const byToken = (hash) => [...invites.values()].find((invite) => invite.tokenHash === hash);
+
+  return {
+    async create(fields = {}) {
+      if (!isPlainObject(fields)) throw invalid("Expected invite fields.", {});
+      const unknown = unknownKeys(fields, INVITE_CREATABLE);
+      if (unknown.length > 0) throw invalid("Unknown fields.", { fields: unknown });
+      const values = inviteValues(fields);
+      if (fields.personId) checkLivePerson(fields.personId);
+      if (values.role === null) throw invalid("A required value is missing.", { field: "role" });
+      if (values.maxUses < 1 || values.maxUses > 500) {
+        throw invalid("A value is out of range.", { field: "maxUses" });
+      }
+      if (!["member", "admin"].includes(values.role)) {
+        throw invalid("A value is out of range.", { field: "role" });
+      }
+      if (byToken(values.tokenHash)) throw taken("tokenHash");
+      const invite = {
+        id: prefixedId("inv"),
+        ...values,
+        uses: 0,
+        createdAt: iso(),
+        revokedAt: null,
+      };
+      invites.set(invite.id, invite);
+      return output(invite);
+    },
+
+    async findByTokenHash(hash) {
+      const invite = byToken(hash);
+      return invite ? output(invite) : null;
+    },
+
+    // Check and increment with no await in between, like the single UPDATE … WHERE
+    // uses < max_uses RETURNING: concurrent uses can't pass maxUses.
+    async consume(hash) {
+      const invite = byToken(hash);
+      if (!invite || !output(invite).valid) return null;
+      invite.uses += 1;
+      return output(invite);
+    },
+
+    async list() {
+      return [...invites.values()].sort((a, b) => byCreated(b, a)).map(output);
+    },
+
+    async revoke(id) {
+      const invite = invites.get(id);
+      if (!invite) throw notFound("invite", id);
+      invite.revokedAt ??= iso();
+      return output(invite);
+    },
+  };
+}
+
+// Settings --------------------------------------------------------------------------------
+
+const SETTING_KEYS = new Set(["announcement", "passwordHash", "adminPasswordHash", "sessionEpoch"]);
+
+function settingsMethods({ settings }) {
+  function current() {
+    return {
+      announcement: settings.get("announcement") ?? null,
+      passwordHash: settings.get("passwordHash") ?? null,
+      adminPasswordHash: settings.get("adminPasswordHash") ?? null,
+      sessionEpoch: settings.get("sessionEpoch") ?? 0,
+    };
+  }
+
+  return {
+    async get() {
+      return current();
+    },
+
+    // null or "" removes a key, which restores its default.
+    async set(patch) {
+      if (!isPlainObject(patch)) throw invalid("Expected settings.", {});
+      const unknown = unknownKeys(patch, SETTING_KEYS);
+      if (unknown.length > 0) throw invalid("Unknown settings.", { fields: unknown });
+      const changes = Object.entries(patch)
+        .filter(([, value]) => value !== undefined)
+        .map(([name, value]) => [name, value === "" ? null : value]);
+      for (const [name, value] of changes) {
+        const ok =
+          value === null ||
+          (name === "sessionEpoch"
+            ? Number.isInteger(value) && value >= 0
+            : typeof value === "string");
+        if (!ok) throw invalid(`${name} has the wrong type.`, { field: name, reason: "type" });
+      }
+      for (const [name, value] of changes) {
+        if (value === null) settings.delete(name);
+        else settings.set(name, value);
+      }
+      return current();
+    },
+
+    async bumpEpoch() {
+      const epoch = (settings.get("sessionEpoch") ?? 0) + 1;
+      settings.set("sessionEpoch", epoch);
+      return epoch;
+    },
+  };
+}
+
+// Audit log -------------------------------------------------------------------------------
+
+const AUDIT_KEYS = [
+  "actor",
+  "accountId",
+  "role",
+  "action",
+  "collection",
+  "recordId",
+  "ipHash",
+  "details",
+];
+
+function auditValue(key, value) {
+  if (value === null) return null;
+  if (key === "details") {
+    if (!isPlainObject(value)) throw invalid("details is an object.", { field: key });
+    return JSON.parse(JSON.stringify(value));
+  }
+  if (typeof value !== "string") throw invalid(`${key} is text.`, { field: key });
+  return value;
+}
+
+function auditMethods({ auditLog, iso }) {
+  return {
+    async append(entry) {
+      if (!isPlainObject(entry)) throw invalid("Expected an audit entry.", {});
+      const unknown = unknownKeys(entry, new Set(AUDIT_KEYS));
+      if (unknown.length > 0) throw invalid("Unknown audit fields.", { fields: unknown });
+      if (typeof entry.action !== "string" || entry.action === "") {
+        throw invalid("An audit entry needs an action.", { field: "action" });
+      }
+      const values = AUDIT_KEYS.map((key) => [key, auditValue(key, entry[key] ?? null)]);
+      const row = { id: auditLog.length + 1, at: iso(), ...Object.fromEntries(values) };
+      auditLog.push(row);
+      return clone(row);
+    },
+
+    async list({ limit = 200, beforeId } = {}) {
+      const size = Math.min(Math.max(Math.trunc(Number(limit)) || 200, 1), 1000);
+      const before = beforeId ?? null;
+      if (before !== null && !/^\d+$/.test(String(before))) {
+        throw invalid("beforeId is an entry id.", { field: "beforeId" });
+      }
+      return auditLog
+        .filter((entry) => before === null || entry.id < Number(before))
+        .toReversed()
+        .slice(0, size)
+        .map(clone);
+    },
+  };
+}
+
+// Photos ----------------------------------------------------------------------------------
+
+const PHOTO_TYPES = ["image/webp", "image/jpeg", "image/png"];
+
+function toBuffer(bytes) {
+  if (bytes instanceof ArrayBuffer) return Buffer.from(bytes);
+  if (bytes instanceof Uint8Array) return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.length);
+  return null;
+}
+
+function photoMethods({ photos, iso }) {
+  return {
+    async put({ id, contentType, bytes, createdBy } = {}) {
+      if (typeof id !== "string" || !PHOTO_ID.test(id)) {
+        throw invalid("A photo id is 22 base64url characters.", { field: "id" });
+      }
+      const buffer = toBuffer(bytes);
+      if (!buffer) throw invalid("bytes is a Buffer or Uint8Array.", { field: "bytes" });
+      if (buffer.length < 1 || buffer.length > LIMITS.maxPhotoBytes) {
+        throw invalid("A photo is 1 byte to 1.5 MB.", { field: "bytes", reason: "size" });
+      }
+      if (!isSet(contentType)) {
+        throw invalid("A required value is missing.", { field: "contentType" });
+      }
+      if (!PHOTO_TYPES.includes(contentType)) {
+        throw invalid("A value is out of range.", { field: "contentType" });
+      }
+      if (photos.has(id)) throw taken("id");
+      photos.set(id, {
+        contentType,
+        bytes: Buffer.from(buffer),
+        createdBy: createdBy ?? null,
+        createdAt: iso(),
+      });
+      return { id, contentType, size: buffer.length };
+    },
+
+    async get(id) {
+      const photo = photos.get(id);
+      return photo ? { contentType: photo.contentType, bytes: Buffer.from(photo.bytes) } : null;
+    },
+  };
+}
+
+// Rate limits -----------------------------------------------------------------------------
+
+function rateLimitMethods({ limits, now }) {
+  function checkOptions({ windowSeconds, max } = {}) {
+    if (!Number.isInteger(windowSeconds) || windowSeconds < 1) {
+      throw invalid("windowSeconds is a whole number of seconds.", { field: "windowSeconds" });
+    }
+    if (!Number.isInteger(max) || max < 1) {
+      throw invalid("max is a whole number.", { field: "max" });
+    }
+  }
+
+  return {
+    async hit(key, options) {
+      checkOptions(options);
+      const time = now().getTime();
+      const windowMs = options.windowSeconds * 1000;
+      const previous = limits.get(key);
+      const entry =
+        previous && previous.windowStart + windowMs > time
+          ? { ...previous, count: previous.count + 1 }
+          : { windowStart: time, count: 1 };
+      limits.set(key, entry);
+      const allowed = entry.count <= options.max;
+      const retryAfter = Math.ceil((entry.windowStart + windowMs - time) / 1000);
+      return {
+        allowed,
+        count: entry.count,
+        retryAfterSeconds: allowed ? 0 : Math.max(1, retryAfter),
+      };
+    },
+
+    async refund(key) {
+      const entry = limits.get(key);
+      if (entry && entry.count > 0) limits.set(key, { ...entry, count: entry.count - 1 });
+    },
+
+    async clear(key) {
+      limits.delete(key);
+    },
+  };
+}
+
+// The non-record parts of the store over `state`: { accounts, invites, settings, auditLog,
+// photos, limits, iso, now, checkLivePerson }.
+export function supportMethods(state) {
+  return {
+    accounts: accountMethods(state),
+    invites: inviteMethods(state),
+    settings: settingsMethods(state),
+    audit: auditMethods(state),
+    photos: photoMethods(state),
+    rateLimit: rateLimitMethods(state),
+  };
+}

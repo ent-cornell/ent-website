@@ -9,7 +9,7 @@ import { DEFS, ident } from "./tables.js";
 
 // Referenced collections first. People's bigs are set in a second pass, once every person
 // in the file exists, so a big may appear anywhere in the list.
-const IMPORT_ORDER = [
+export const IMPORT_ORDER = [
   "classes",
   "people",
   "contacts",
@@ -25,7 +25,9 @@ const IMPORT_ORDER = [
 const KEPT_DATES = { deletedAt: "deleted_at", reviewedAt: "reviewed_at", createdAt: "created_at" };
 const SKIPPED = new Set(["updatedAt", "updatedBy", "version", "claimed"]);
 
-function importError(error, collection, id) {
+// The test suite's in-memory store reuses importError and planImport, so both stores refuse
+// the same files with the same details.
+export function importError(error, collection, id) {
   const mapped = toStoreError(error);
   if (!(mapped instanceof StoreError)) return mapped;
   const reason = mapped.code === "invalid" ? (mapped.details.reason ?? "invalid") : mapped.code;
@@ -103,7 +105,7 @@ function planRecord(def, record, seen) {
   };
 }
 
-function planImport(collections) {
+export function planImport(collections) {
   if (!isPlainObject(collections)) {
     throw invalid("Expected { people: [...], ventures: [...], ... }.", { reason: "shape" });
   }

@@ -379,6 +379,35 @@ describe("validateImport", () => {
     expect(collections.people[0]).not.toHaveProperty("deletedAt");
   });
 
+  it("keeps a partial record partial, so an enrichment batch merges", () => {
+    const id = newRecordId("people");
+    const batch = validateImport({
+      people: [
+        {
+          id,
+          linkedin: " https://www.linkedin.com/in/someone ",
+          interests: ["Climate", "climate"],
+          sources: [{ kind: "linkedin", ref: "https://www.linkedin.com/in/someone" }],
+          enrichedFields: ["linkedin", "interests", "linkedin"],
+        },
+      ],
+    });
+    expect(batch.collections.people).toEqual([
+      {
+        id,
+        linkedin: "https://www.linkedin.com/in/someone",
+        interests: ["Climate"],
+        sources: [{ kind: "linkedin", ref: "https://www.linkedin.com/in/someone", asOf: null }],
+        enrichedFields: ["linkedin", "interests"],
+      },
+    ]);
+    const plain = validateImport({ people: [{ id, headline: "Founder" }] });
+    expect(plain.collections.people).toEqual([{ id, headline: "Founder" }]);
+    expect(problems(() => validateImport({ people: [{ id, name: " " }] }))).toEqual({
+      "people.0.name": "required",
+    });
+  });
+
   it("skips deleted records", () => {
     const result = validateImport({
       people: [person(), person({ deletedAt: "2026-02-01T00:00:00Z" })],

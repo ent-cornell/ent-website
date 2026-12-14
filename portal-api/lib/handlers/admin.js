@@ -67,13 +67,12 @@ export async function changePassword(ctx) {
     });
   }
   const hash = await hashPassword(password);
+  const actor = ctx.principal.actor;
   await ctx.store.settings.set(
     kind === "brother" ? { passwordHash: hash } : { adminPasswordHash: hash },
-    {
-      actor: ctx.principal.actor,
-    },
+    { actor },
   );
-  const epoch = Number(await ctx.store.settings.bumpEpoch());
+  const epoch = Number(await ctx.store.settings.bumpEpoch({ actor }));
   const { cookie } = issueSession({
     kind: ctx.principal.kind,
     accountId: ctx.principal.account?.id,
