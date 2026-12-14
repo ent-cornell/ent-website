@@ -277,8 +277,8 @@ majors and minors, campus involvement and hobbies, an e-board role if they hold 
 email only if they choose it), shows a preview of the card (`src/components/BrotherCard.jsx`,
 the page's own card), a choice to show their email and a Contact button, a slider for where the
 photo is cropped (`photoFocus`, 0 for its top to 100 for its bottom) and the card's status: on
-the site, waiting for approval, or off. A new name or photo, or turning the email on, sends the
-card back to an admin; turning it off takes it off the page within a few minutes. Admins set
+the site, waiting for approval, or off. A new name, pledge class or photo, or turning the email on, sends
+the card back to an admin; turning it off takes it off the page within a few minutes. Admins set
 the e-board role and its order, the card's note (such as "Currently Away") and its place in the
 pledge class from the person's dialog in the portal (`AdminSiteRole.jsx`).
 Statuses change on their own as semesters end: when a pledge class's semester ends (Fall on

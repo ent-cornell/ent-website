@@ -217,7 +217,7 @@ describe("a member's own card", () => {
     expect(await names()).toEqual(["Mo Member"]);
   });
 
-  it("goes back to an admin after a new name, a new photo or turning the email on", async () => {
+  it("goes back to an admin after a new name, a new photo, a new pledge class or turning the email on", async () => {
     const app = await createTestApp();
     const { cookie, person } = await app.member({
       person: { name: "Mo Member", email: "mo@example.com", ...SHOWN },
@@ -231,6 +231,7 @@ describe("a member's own card", () => {
     for (const body of [
       { name: "Mo Renamed" },
       { photo: "/headshots-fall2026/mo.webp" },
+      { pledgeClass: "Visit example.com today" },
       { showEmailOnSite: true },
     ]) {
       const changed = await app.call("PATCH", "me/profile", { cookie, body });

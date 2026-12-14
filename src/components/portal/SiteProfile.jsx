@@ -80,10 +80,10 @@ export default function SiteProfile({ person, onSaved, onRefresh }) {
         Anyone on the internet can see this card on entcornell.com/brothers once an admin approves
         it. It shows your name, photo, pledge class, graduation year, majors and minors, campus
         involvement and hobbies, and your e-board role if you have one. Your email shows only if you
-        choose it below. Nothing else from your portal profile is shown. A new name or photo, or
-        turning your email on, sends the card back to an admin first. Turning it off takes it off
-        the site within a few minutes. The site also keeps a fixed list of brothers that it shows
-        only when it can't reach the portal; if you are on it and want off, ask an admin.
+        choose it below. Nothing else from your portal profile is shown. A new name, pledge class or
+        photo, or turning your email on, sends the card back to an admin first. Turning it off takes
+        it off the site within a few minutes. The site also keeps a fixed list of brothers that it
+        shows only when it can't reach the portal; if you are on it and want off, ask an admin.
       </p>
       {note && <p className="portal-site-what">{note}</p>}
       <label className="portal-check">

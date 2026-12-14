@@ -526,12 +526,14 @@ function ventureNeedsApproval(stored, after) {
   return founders || named("name") || named("otherFounders") || logo;
 }
 
-// A person's card goes back to an admin when the member changes their name in any way but letter
-// case and spacing, or their photo, or turns their email on, or changes the email the card shows,
-// or moves their status from one the page leaves out (alumni) to one it lists. Turning showOnSite
+// A person's card goes back to an admin when the member changes their name or pledge class in any
+// way but letter case and spacing (the class names a section heading on the page), or their
+// photo, or turns their email on, or changes the email the card shows, or moves their status
+// from one the page leaves out (alumni) to one it lists. Turning showOnSite
 // off needs nothing: the feed leaves them out at once.
 function personNeedsApproval(stored, after) {
-  const named = approvalNameKey(after("name")) !== approvalNameKey(stored.name);
+  const keyed = (field) => approvalNameKey(after(field)) !== approvalNameKey(stored[field]);
+  const named = keyed("name") || keyed("pledgeClass");
   const photo = (after("photo") ?? null) !== (stored.photo ?? null);
   const emailOn = after("showEmailOnSite") === true;
   const email = emailOn && (!stored.showEmailOnSite || after("email") !== stored.email);

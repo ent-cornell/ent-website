@@ -177,9 +177,10 @@ function PeopleSection({ people }) {
       <h3 className="portal-admin-subtitle">Brothers waiting ({waiting.length})</h3>
       <p className="portal-intro">
         A brother's card shows on the public Brothers page once they turn on "Show my profile on
-        entcornell.com" on their Account page and an admin approves it. A new name or photo, or
-        turning the email on, sends it back here. Check the photo, the name and what the card says
-        before approving. Set an e-board role and its order from Open.
+        entcornell.com" on their Account page and an admin approves it. A new name, pledge class or
+        photo, or turning the email on, sends it back here. Their other changes go live at once and
+        show under "Brothers changed since approval". Check the photo, the name and what the card
+        says before approving. Set an e-board role and its order from Open.
       </p>
       {waiting.length > 0 ? (
         <ul className="portal-list" aria-label="Brothers waiting for approval">
