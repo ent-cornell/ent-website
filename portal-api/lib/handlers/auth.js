@@ -64,41 +64,41 @@ export async function getSession(ctx) {
   return { body: sessionView(ctx.principal, ctx.config) };
 }
 
-// { kind, hash, charged }: the password's kind and hash, kind null when it matches neither.
-// The brother password is checked first, then the admin one; one changed from the admin page
-// (stored in settings) wins over the environment. Each check of a password the browser hasn't
-// proven it knows takes the global budget first, and `charged` says whether it was taken. An
-// admin browser counts as knowing both: it can set the brother password.
-async function passwordKind(ctx, password, settings) {
+// { kind, hash, globalAttempt }: the password's kind and hash, kind null when it matches
+// neither. The brother password is checked first, then the admin one; one changed from the
+// admin page (stored in settings) wins over the environment. Each check of a password the
+// browser hasn't proven it knows takes the global budget first, and `globalAttempt` is that
+// attempt when it was taken (null otherwise). An admin browser counts as knowing both: it can
+// set the brother password. `attempt` is this login's per-address attempt from beginLogin.
+async function passwordKind(ctx, password, settings, attempt) {
   const known = knownPasswordKind(ctx.request, {
     secret: ctx.config.sessionSecret,
     settings,
     config: ctx.config,
     now: ctx.now(),
   });
-  let charged = false;
+  let globalAttempt = null;
   for (const kind of ["password", "admin"]) {
-    if (!charged && known !== kind && known !== "admin") {
-      await takeGlobalLogin(ctx.store, ctx.ipHash);
-      charged = true;
+    if (!globalAttempt && known !== kind && known !== "admin") {
+      globalAttempt = await takeGlobalLogin(ctx.store, ctx.ipHash, attempt);
     }
     const hash = activePasswordHash(kind, settings, ctx.config);
-    if (hash && (await verifyPassword(password, hash))) return { kind, hash, charged };
+    if (hash && (await verifyPassword(password, hash))) return { kind, hash, globalAttempt };
   }
-  return { kind: null, charged };
+  return { kind: null, globalAttempt };
 }
 
 // POST /auth/login { password }
 export async function login(ctx) {
   const { password } = validateBody(LOGIN_FIELDS, ctx.body);
-  await beginLogin(ctx.store, ctx.ipHash);
+  const attempt = await beginLogin(ctx.store, ctx.ipHash);
   const settings = await ctx.settings();
-  const { kind, hash, charged } = await passwordKind(ctx, password, settings);
+  const { kind, hash, globalAttempt } = await passwordKind(ctx, password, settings, attempt);
   if (!kind) {
     await ctx.audit("auth.login", { details: { result: "bad_password" } });
     throw badPassword();
   }
-  await refundLogin(ctx.store, ctx.ipHash, { global: charged });
+  await refundLogin(ctx.store, ctx.ipHash, attempt, globalAttempt);
   const pw = passwordStamp(ctx.config.sessionSecret, hash);
   const { payload, cookie } = await sessionFor(ctx, { kind, pw });
   const known = knownBrowserCookie({
@@ -152,7 +152,7 @@ async function verifiedIdentity(ctx, credential) {
 export async function googleSignIn(ctx) {
   if (!ctx.config.googleClientId) throw googleNotConfigured();
   const { credential, invite } = validateBody(GOOGLE_FIELDS, ctx.body);
-  await beginGoogleSignIn(ctx.store, ctx.ipHash);
+  const attempt = await beginGoogleSignIn(ctx.store, ctx.ipHash);
   const identity = await verifiedIdentity(ctx, credential);
   const {
     account,
@@ -172,7 +172,7 @@ export async function googleSignIn(ctx) {
     await ctx.audit("auth.google", { principal, details });
     throw accountDisabled();
   }
-  if (account.status === "active") await refundGoogleSignIn(ctx.store, ctx.ipHash);
+  if (account.status === "active") await refundGoogleSignIn(ctx.store, ctx.ipHash, attempt);
   const touched = await ctx.store.accounts.touchLogin(account.id);
   const { account: current, person } = await withLinkedPerson(ctx.store, touched);
   const { payload, cookie } = await sessionFor(ctx, {

@@ -535,6 +535,9 @@ function photoMethods({ photos, accounts, iso, now, photoInUse }) {
 
 const TWO_DAYS_MS = 2 * 24 * 60 * 60 * 1000;
 
+// The window's start in microseconds, as a string, like the Postgres store's.
+const windowId = (windowStart) => String(windowStart * 1000);
+
 function rateLimitMethods({ limits, now }) {
   function checkOptions({ windowSeconds, max } = {}) {
     if (!Number.isInteger(windowSeconds) || windowSeconds < 1 || windowSeconds > 86_400) {
@@ -567,12 +570,18 @@ function rateLimitMethods({ limits, now }) {
         allowed,
         count: entry.count,
         retryAfterSeconds: allowed ? 0 : Math.max(1, retryAfter),
+        window: windowId(entry.windowStart),
       };
     },
 
-    async refund(key) {
+    async refund(key, window) {
+      if (typeof window !== "string" || !/^\d{1,20}$/.test(window)) {
+        throw invalid("window is the window of the hit being refunded.", { field: "window" });
+      }
       const entry = limits.get(key);
-      if (entry && entry.count > 0) limits.set(key, { ...entry, count: entry.count - 1 });
+      if (entry && entry.count > 0 && windowId(entry.windowStart) === window) {
+        limits.set(key, { ...entry, count: entry.count - 1 });
+      }
     },
 
     async clear(key) {

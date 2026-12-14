@@ -255,6 +255,7 @@ describe("rateLimit", () => {
       allowed: true,
       count: 1,
       retryAfterSeconds: 0,
+      window: expect.stringMatching(/^\d+$/),
     });
     expect(await store.rateLimit.hit("login:ip1", options)).toMatchObject({
       allowed: true,
@@ -278,29 +279,51 @@ describe("rateLimit", () => {
       allowed: true,
       count: 1,
       retryAfterSeconds: 0,
+      window: expect.stringMatching(/^\d+$/),
     });
   });
 
   it("refunds one hit at a time, never below zero, and clears a key", async () => {
     const { store } = db;
-    await store.rateLimit.refund("login:ip3");
+    await store.rateLimit.refund("login:ip3", "0");
     expect(await db.sql.query("select 1 from rate_limits")).toMatchObject({ rowCount: 0 });
 
+    const { window } = await store.rateLimit.hit("login:ip3", options);
     await store.rateLimit.hit("login:ip3", options);
-    await store.rateLimit.hit("login:ip3", options);
-    await store.rateLimit.refund("login:ip3");
+    await store.rateLimit.refund("login:ip3", window);
     expect(await store.rateLimit.hit("login:ip3", options)).toMatchObject({
       allowed: true,
       count: 2,
+      window,
     });
-    for (let refund = 0; refund < 3; refund += 1) await store.rateLimit.refund("login:ip3");
+    for (let refund = 0; refund < 3; refund += 1) {
+      await store.rateLimit.refund("login:ip3", window);
+    }
     expect(await store.rateLimit.hit("login:ip3", options)).toMatchObject({ count: 1 });
+    await expect(store.rateLimit.refund("login:ip3")).rejects.toMatchObject({ code: "invalid" });
 
     await store.rateLimit.clear("login:ip3");
     expect(await store.rateLimit.hit("login:ip3", options)).toMatchObject({
       allowed: true,
       count: 1,
     });
+  });
+
+  it("refunds only into the window the hit was counted in", async () => {
+    const { store } = db;
+    const first = await store.rateLimit.hit("login:ip4", options);
+    // The window rolls over: the next hit opens a new one, which a late refund must not touch.
+    await db.sql.query(
+      "update rate_limits set window_start = now() - interval '16 minutes' where key = $1",
+      ["login:ip4"],
+    );
+    const old = (await store.rateLimit.hit("login:ip4", options)).window;
+    expect(old).not.toBe(first.window);
+    await store.rateLimit.hit("login:ip4", options);
+    await store.rateLimit.refund("login:ip4", first.window);
+    expect(await store.rateLimit.hit("login:ip4", options)).toMatchObject({ count: 3 });
+    await store.rateLimit.refund("login:ip4", old);
+    expect(await store.rateLimit.hit("login:ip4", options)).toMatchObject({ count: 3 });
   });
 
   it("counts every concurrent hit once", async () => {

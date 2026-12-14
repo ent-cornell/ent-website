@@ -452,18 +452,29 @@ describe("both stores", () => {
       await step(() => store.photos.recentUploads(uploader.id));
 
       const options = { windowSeconds: 900, max: 2 };
+      const windows = new Map();
+      // Window ids differ between the stores (the memory clock is fake), so only their shape
+      // is compared; refunds reuse each store's own.
       const hit = async (key) => {
         const result = await store.rateLimit.hit(key, options);
-        return { ...result, retryAfterSeconds: result.retryAfterSeconds > 0 };
+        windows.set(key, result.window);
+        return {
+          ...result,
+          retryAfterSeconds: result.retryAfterSeconds > 0,
+          window: /^\d+$/.test(result.window),
+        };
       };
+      const refund = (key) => store.rateLimit.refund(key, windows.get(key) ?? "0");
       for (let round = 0; round < 3; round += 1) await step(() => hit("login:k"));
-      await step(() => store.rateLimit.refund("login:k"));
+      await step(() => refund("login:k"));
       await step(() => hit("login:k"));
-      for (let round = 0; round < 5; round += 1) await store.rateLimit.refund("login:k");
+      for (let round = 0; round < 5; round += 1) await refund("login:k");
       await step(() => hit("login:k"));
       await step(() => store.rateLimit.clear("login:k"));
       await step(() => hit("login:k"));
-      await step(() => store.rateLimit.refund("login:none"));
+      await step(() => refund("login:none"));
+      await step(() => store.rateLimit.refund("login:k"));
+      await step(() => store.rateLimit.refund("login:k", "not a window"));
       await step(() => store.rateLimit.hit("login:k", { windowSeconds: 0, max: 1 }));
       await step(() => store.rateLimit.hit("login:k", { windowSeconds: 86_401, max: 1 }));
       await step(() => store.rateLimit.hit("login:k", { windowSeconds: 60 }));

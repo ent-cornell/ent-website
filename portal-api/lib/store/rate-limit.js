@@ -14,8 +14,16 @@ function checkOptions({ windowSeconds, max } = {}) {
   if (!Number.isInteger(max) || max < 1) throw invalid("max is a whole number.", { field: "max" });
 }
 
-function result(count, retryAfter, allowed) {
-  return { allowed, count, retryAfterSeconds: allowed ? 0 : Math.max(1, retryAfter) };
+// A hit's `window` names the window it was counted in (the window's start in microseconds, as a
+// string). Refunds need it, so a refund never comes off a later window.
+function checkWindow(window) {
+  if (typeof window !== "string" || !/^\d{1,20}$/.test(window)) {
+    throw invalid("window is the window of the hit being refunded.", { field: "window" });
+  }
+}
+
+function result(count, retryAfter, allowed, window) {
+  return { allowed, count, retryAfterSeconds: allowed ? 0 : Math.max(1, retryAfter), window };
 }
 
 export function rateLimitMethods(ctx) {
@@ -32,22 +40,29 @@ export function rateLimitMethods(ctx) {
                       then 1 else r.count + 1 end
        returning r.count,
          ceil(extract(epoch from r.window_start + make_interval(secs => $2) - now()))::integer
-           as "retryAfter"`,
+           as "retryAfter",
+         (extract(epoch from r.window_start) * 1000000)::bigint::text as "window"`,
       [key, options.windowSeconds],
     );
-    const { count, retryAfter } = rows[0];
+    const { count, retryAfter, window } = rows[0];
     if (count === 1) {
       await ctx.query("delete from rate_limits where window_start < now() - interval '2 days'");
     }
-    return result(count, retryAfter, count <= options.max);
+    return result(count, retryAfter, count <= options.max, window);
   }
 
-  // Gives back one hit, never going below zero: the API counts a login before it checks the
-  // password and refunds it when the password was right, so only failures stay counted. If
-  // another request opened a new window in between, the refund comes off that window, an error
-  // of one attempt at most.
-  async function refund(key) {
-    await ctx.query("update rate_limits set count = count - 1 where key = $1 and count > 0", [key]);
+  // Gives back one hit, never going below zero, and only to the window it was counted in
+  // (`window` from that hit's result). The API counts a login before it checks the password and
+  // refunds it when the password was right, so only failures stay counted. When another request
+  // opened a new window in between, the refund is dropped instead of erasing one of the new
+  // window's failures.
+  async function refund(key, window) {
+    checkWindow(window);
+    await ctx.query(
+      "update rate_limits set count = count - 1 where key = $1 and count > 0 " +
+        "and (extract(epoch from window_start) * 1000000)::bigint = $2::bigint",
+      [key, window],
+    );
   }
 
   async function clear(key) {
