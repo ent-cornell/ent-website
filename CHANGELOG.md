@@ -265,7 +265,10 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 - Card images in `public/studentbusinesses/` for the ten portal ventures that had no logo: Bryfd,
   ENT Small Business Collective, Meridies, Oxto, Pareto, Reva, Seven48, SudsWell, Tenet and
   Wardstone. Each is the logo from the venture's own site, centered on its own colors.
-- A headshot for one Xi class member's card, `public/headshots-fall2026/UmangSharma-HeadshotFA26.webp`.
+- Headshots for the Xi class's cards, from the club's fall 2026 shoot:
+  `public/headshots-fall2026/<FirstLast>-HeadshotFA26.webp` for 13 of its 15 members. Evan Xu
+  and JP Coogan were not in the shoot, so their cards show the club's emblem until they add a
+  photo from the portal.
 
 ### Removed
 
@@ -280,6 +283,9 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 
 ### Changed
 
+- `/brothers` loads its static list (`BrothersData.js`) only when it falls back to it, when the
+  portal can't be reached in time or lists nobody, so the list no longer adds to every page's
+  download and the main bundle keeps room under its 500 kB limit as classes are added.
 - The way into the portal from the home page's portrait takes more than four quick taps: after
   them, one circle traced around his face within six seconds, with the mouse (just moving) or a
   finger (a drag), opens `/portal`. It counts the angle the pointer turns around the face while
@@ -486,8 +492,8 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
   the card's crop, and the person dialog's "Save role" button is now "Save card settings", since
   it saves the note and the class order too.
 - A card on `/brothers` leaves out its Year, Major/Minor, Involvements and Hobbies lines when
-  they are empty, instead of showing a bare label. `BrothersData.js` has a Xi Class with Umang
-  Sharma's card, so the static page the site falls back to when the portal can't be reached
+  they are empty, instead of showing a bare label. `BrothersData.js` has the Xi Class, all 15
+  new members, so the static page the site falls back to when the portal can't be reached
   shows the Xi Class too.
 - Photos straight from a phone can be uploaded. The Account page's photo and a venture's logo
   shrink a picture over 1.5 MB, or a HEIC photo where the browser opens it, to 1200 px on its

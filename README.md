@@ -404,8 +404,8 @@ flowchart LR
 Once the portal's feed lists anyone, `/brothers` shows the feed: a member adds their own card
 from the portal's Account page ("Show my profile on entcornell.com") and an admin approves it
 in Admin, entcornell.com. Admins set e-board roles from the person's dialog. The steps below
-change the fallback list, which shows while the page loads and when the portal can't be
-reached.
+change the fallback list, which shows when the portal can't be reached in time or lists
+nobody.
 
 1. Put their headshot in `public/headshots-fall2026/` and shrink it:
 

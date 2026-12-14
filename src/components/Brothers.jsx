@@ -2,14 +2,14 @@ import React, { useEffect, useState } from "react";
 import "./Brothers.css";
 import ApplyNowButton from "./ApplyNowButton";
 import BrotherCard from "./BrotherCard";
-import { brotherhood, eboard } from "./BrothersData";
 
 const visible = (members) => members.filter((m) => !m.hidden);
 
 export default function Members() {
   // The portal's public feed, or the static list when the feed fails or lists nobody. Nothing
   // shows while it loads, so a member who turned their card off is never shown from the static
-  // list on the way. The feed's code loads only with this page.
+  // list on the way. The feed's code loads only with this page, and the static list only when
+  // it is needed, so neither adds to the download of every other page.
   const [page, setPage] = useState(null);
 
   useEffect(() => {
@@ -17,7 +17,10 @@ export default function Members() {
     import("./brothersFeed")
       .then(({ loadBrothers }) => loadBrothers())
       .catch(() => null)
-      .then((shown) => live && setPage(shown ?? { eboard, brotherhood }));
+      .then((shown) => shown ?? import("./BrothersData"))
+      .then(({ eboard, brotherhood }) => ({ eboard, brotherhood }))
+      .catch(() => ({ eboard: [], brotherhood: [] }))
+      .then((shown) => live && setPage(shown));
     return () => {
       live = false;
     };
