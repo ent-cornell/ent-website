@@ -65,14 +65,19 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
   deleted founders count as absent, so no answer gives them away. Every venture the API sends
   carries `canEdit`, the same rule for the viewer, for the site's Edit button. A member's change
   is judged on the venture as read and goes through only if it is still at that version, so a
-  claim in between answers `409 version_conflict`.
+  claim in between answers `409 version_conflict`, also when the member's `If-Match` names a
+  later version (a guessed next version no longer slips a change past a claim).
 - Unique venture names. Two live ventures can't share a name key (`ventureNameKey` in
-  `lib/schema.js`: the name decomposed, with everything but the letters a to z and digits
-  removed, in lowercase), and a name needs a letter or a digit. Migration 0007 adds the key as a
-  generated column with a unique index on live ventures, so of two saves at the same moment one
-  wins. A clash on create, rename, restore or import answers `409 conflict` with
-  `{ "name": "already listed" }` (in an import, `400` naming the record). Migration 0007 must run
-  before the code that needs it is deployed.
+  `lib/schema.js`: the name decomposed with compatibility folding (NFKD), with everything but the
+  letters a to z and digits removed, in lowercase), and a name needs a letter or a digit. So
+  full-width, mathematical, circled and ligature letters and Roman numerals count as the letters
+  they stand for; look-alike letters of other scripts are a documented gap. Migration 0007 adds
+  the key as a generated column with a unique index on live ventures, so of two saves at the same
+  moment one wins, and migration 0008 rebuilds it with NFKD. 0008 stops, leaving the database at
+  0007, if a live venture's name has no key or two live names share the new one; the README has
+  the query to run before the deploy. A clash on create, rename, restore or import answers
+  `409 conflict` with `{ "name": "already listed" }` (in an import, `400` naming the record).
+  Migrations 0007 and 0008 must run before the code that needs them is deployed.
 - Durability for the portal API. A daily Vercel Cron calls `GET /api/portal/cron/backup`, which
   needs `Authorization: Bearer <CRON_SECRET>` (refused while the new `CRON_SECRET` is unset) and
   writes the same JSON as the admin export to the private Blob store under `backups/`, keeping the

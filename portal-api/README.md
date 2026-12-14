@@ -248,7 +248,13 @@ everyone else ([`lib/access.js`](lib/access.js), `canChangeVenture` and `canShow
   (`400`, `409 conflict`).
 - **Concurrency.** The founders are judged on the venture as the API read it, and a member's
   change goes through only if the venture is still at that version. If someone changed it in
-  between (say, claimed it), the answer is `409 version_conflict`, `If-Match` or not.
+  between (say, claimed it), the answer is `409 version_conflict`, `If-Match` or not. A member's
+  `If-Match` must name that same version: any other answers `409 version_conflict`, even a
+  version the venture reaches in between, so a guessed next version can't slip a change past a
+  claim.
+- **Claiming for someone else.** A member may claim a venture nobody they can see founded for
+  another member, by sending founders without themself. From then on only those founders and
+  admins can change it, so the site should ask before saving founders that leave the writer out.
 - **`canEdit`.** Every venture the API sends (`GET /bootstrap`, `GET /ventures`,
   `GET /ventures/:id`, `GET /match` and the answers to writes) carries `canEdit`: whether this
   viewer may change it by the rule above, hidden founders included. It is false for the brother
@@ -450,16 +456,29 @@ to Media, Fashion, Food & Beverage and Retail to Consumer goods, Consumer and Tr
 apps, Services to B2B, the rest to the sector of the same name, and Tech and Other to none.
 
 Two live ventures can't share a name. Names are compared by their key, `ventureNameKey(name)`
-from `lib/schema.js`: `name.normalize("NFD").replace(/[^a-z0-9]/gi, "").toLowerCase()`, so
-"Café Labs", "cafe-labs" and "CAFE LABS!" are one name. A name whose key is empty (no letter a
-to z and no digit, such as "!!!" or a name in another script alone) is refused with
-`{ "name": "needs a letter or a digit" }`. Migration 0007 keeps the key in the generated column
-`ventures.name_key` (null for a name without one) with the partial unique index
-`ventures_name_key` on live ventures, so of two simultaneous saves of one name only one wins. A
-deleted venture's name is free; restoring it while a live venture has that name is refused. The
-site imports `ventureNameKey` to warn about a clash before saving. The migration stops without
-changing anything if two live ventures already share a key (rename one and run it again), and
-needs a UTF8 database, which hosted Postgres is by default.
+from `lib/schema.js`: `name.normalize("NFKD").replace(/[^a-z0-9]/gi, "").toLowerCase()`, so
+"Café Labs", "cafe-labs" and "CAFE LABS!" are one name. NFKD also folds compatibility forms to
+the letters they stand for: full-width "Ｆｒａｎ Labs", mathematical "𝐅𝐫𝐚𝐧 Labs" and circled
+letters are "Fran Labs", the ligature in "Proﬁt Co" is "fi", and "Ⅸ Co" is "IX Co". A name whose
+key is empty (no letter a to z and no digit, such as "!!!" or a name in another script alone) is
+refused with `{ "name": "needs a letter or a digit" }`. Known gaps: letters of other scripts
+that look Latin (Cyrillic "а", Greek "ο") are different letters, dropped from the key like any
+other, so "Frаn Labs" with a Cyrillic "а" keys as "frnlabs" and is allowed; letters NFKD doesn't
+split ("ß", "Æ", "Ł", "ø") are dropped too, so "Straße" and "Strasse" are two names. Catching
+those would need a confusables table.
+
+Migration 0007 added the key as the generated column `ventures.name_key` (null for a name
+without one) with the partial unique index `ventures_name_key` on live ventures, so of two
+simultaneous saves of one name only one wins. Migration 0008 rebuilds the column with NFKD,
+matching `ventureNameKey`. A deleted venture's name is free; restoring it while a live venture
+has that name is refused. The site imports `ventureNameKey` to warn about a clash before saving.
+Each migration stops without changing anything if two live ventures share its key, and 0008
+also stops if a live venture's name has no key, since the API would refuse that name on every
+save and in every import of a backup (rename the venture and run it again). Run the check in
+[Set up production](#set-up-production) before deploying them. Both need a UTF8 database, which
+hosted Postgres is by default. Postgres keeps the key computed with its own Unicode tables
+(Unicode 16 in Postgres 18), and Node 24's are Unicode 17: of all code points, only U+A7F1, new in
+Unicode 17, keys differently, so it doesn't fold in the database until Postgres catches up.
 
 Every record also has `id` (the collection's prefix and 10 characters, like `p_k3x9m2q7wd`),
 `createdAt`, `updatedAt`, `createdBy`, `updatedBy`, `deletedAt` and `version`, which the
@@ -509,6 +528,28 @@ an applied file changed.
    `DATABASE_URL_UNPOOLED`). Each migration holds a lock in its own transaction, which a
    transaction pooler can't keep, so `db:migrate` refuses a pooler host. On Vercel the
    connection string must ask for TLS (`sslmode=require`).
+
+   Before running migrations 0007 and 0008 (production runs 0003 to the newest in one go),
+   list the live ventures they would stop on and rename them in the portal first. Each row is a
+   name key that two live ventures share (`form` `nfd` stops 0007, `nfkd` stops 0008), or, with
+   an empty `key`, the live ventures whose name has no key (they stop 0008). No rows means both
+   will run:
+
+   ```sql
+   select form, key, array_agg(id order by id) as ids
+   from (
+     select id, 'nfd' as form,
+       lower(regexp_replace(normalize(name, NFD), '[^A-Za-z0-9]', '', 'g')) as key
+     from ventures where deleted_at is null and name is not null
+     union all
+     select id, 'nfkd',
+       lower(regexp_replace(normalize(name, NFKD), '[^A-Za-z0-9]', '', 'g'))
+     from ventures where deleted_at is null and name is not null
+   ) as keys
+   group by form, key
+   having (key <> '' and count(*) > 1) or (form = 'nfkd' and key = '');
+   ```
+
 3. Set `PORTAL_SESSION_SECRET` and `PORTAL_PASSWORD_HASH`, and optionally
    `PORTAL_ADMIN_PASSWORD_HASH` and `GOOGLE_CLIENT_ID`.
 4. Deploy the project with `portal-api` as its root directory (`npx vercel deploy --prod` from

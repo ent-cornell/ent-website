@@ -9,7 +9,7 @@ import {
   isAdmin,
 } from "../access.js";
 import { RATE_LIMITS, takeAttempt } from "../auth/rateLimit.js";
-import { forbidden, invalid, notFound } from "../http/errors.js";
+import { forbidden, invalid, notFound, versionConflict } from "../http/errors.js";
 import { parseIfMatch } from "../http/request.js";
 import { newRecordId, recordIdPattern } from "../ids.js";
 import { serializeRecord, viewFor, visibleRecords } from "../serialize.js";
@@ -171,7 +171,8 @@ function confirmedByOwner(ctx, collection, existing, values) {
 //
 // A venture's founders are judged on the venture as read here, so for everyone but admins the
 // write goes through only if the venture is still at that version: a change in between (say,
-// someone claiming it) answers 409 version_conflict, If-Match or not.
+// someone claiming it) answers 409 version_conflict, If-Match or not. An If-Match for any version
+// but the one read is refused the same way, even one the venture reaches in between.
 export async function patchRecord(ctx, collection, id) {
   const existing = await loadVisible(ctx, collection, id);
   if (!canEditRecord(ctx.principal, collection, existing)) {
@@ -185,7 +186,9 @@ export async function patchRecord(ctx, collection, id) {
     throw forbidden(VENTURE_FOUNDERS_ONLY);
   }
   const sentVersion = parseIfMatch(ctx.request.headers);
-  const expectedVersion = sentVersion ?? (owned ? existing.version : null);
+  // The founders were judged at existing.version, so that is the version the write is pinned to.
+  // An If-Match for any other version (say, the next one, guessed) answers version_conflict.
+  const expectedVersion = owned ? existing.version : (sentVersion ?? null);
   const values = validateRecord(collection, ctx.body, {
     mode: "patch",
     isAdmin: isAdmin(ctx.principal),
@@ -195,6 +198,9 @@ export async function patchRecord(ctx, collection, id) {
   if (owned) checkVentureShow(ctx, values, existing);
   const patch = confirmedByOwner(ctx, collection, existing, values);
   if (collection === "people") await limitUniqueChanges(ctx, values, existing);
+  if (owned && sentVersion !== undefined && sentVersion !== existing.version) {
+    throw versionConflict();
+  }
   const item = await ctx.store
     .update(collection, id, patch, { ...writer(ctx, view), expectedVersion })
     .catch(async (error) => {

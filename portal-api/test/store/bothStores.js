@@ -1,7 +1,7 @@
 // Runs a scenario on the in-memory store and on the Postgres store, for
-// test/store/contract.test.js: each step's value, or its StoreError's code and details. Times
-// and the account and invite ids the stores generate differ by nature, so they become
-// placeholders before the comparison.
+// test/store/contract.test.js and ventureNames.test.js: each step's value, or its StoreError's
+// code and details. Times and the account and invite ids the stores generate differ by nature,
+// so they become placeholders before the comparison.
 import { StoreError } from "../../lib/store/errors.js";
 import { createMemoryStore } from "../helpers/memoryStore.js";
 

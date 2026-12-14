@@ -26,7 +26,7 @@ const SYSTEM = {
   version: "integer",
 };
 // Columns the store keeps beyond the schema's fields. ventures.name_key is generated from the
-// name (migration 0007) and never read or written by the store.
+// name (migrations 0007 and 0008) and never read or written by the store.
 const EXTRA = {
   people: { reviewed_at: "timestamptz", enriched_fields: "text[]" },
   ventures: { name_key: "text" },

@@ -419,6 +419,53 @@ describe("the order of the answers", () => {
     expect([late.status, late.json.error.code]).toEqual([409, "version_conflict"]);
     expect((await stored(w, w.orphan)).founderIds).toEqual([w.fran.person.id]);
   });
+
+  it("answers version_conflict to an If-Match newer than the version the founders were checked on", async () => {
+    // Fran claims the venture right after Gus's read, and Gus sends the version her claim brings
+    // it to, guessed.
+    const inner = createMemoryStore();
+    let meanwhile = null;
+    const store = {
+      ...inner,
+      async get(collection, id) {
+        const record = await inner.get(collection, id);
+        const work = collection === "ventures" ? meanwhile : null;
+        if (work) meanwhile = null;
+        if (work) await work();
+        return record;
+      },
+    };
+    const w = await world({ store });
+    const next = String(w.orphan.version + 1);
+    meanwhile = () => inner.update("ventures", w.orphan.id, { founderIds: [w.fran.person.id] });
+    const late = await patch(
+      w,
+      w.gus.cookie,
+      w.orphan,
+      { founderIds: [w.gus.person.id], showOnSite: true },
+      { "If-Match": next },
+    );
+    expect([late.status, late.json.error.code]).toEqual([409, "version_conflict"]);
+    expect(await stored(w, w.orphan)).toMatchObject({
+      founderIds: [w.fran.person.id],
+      showOnSite: false,
+    });
+    // Without a write in between, the same If-Match is simply out of date.
+    const stale = await patch(w, w.gus.cookie, w.franLabs, { tagline: "x" }, { "If-Match": "1" });
+    expect(stale.status).toBe(403);
+    const ahead = await patch(w, w.fran.cookie, w.franLabs, { tagline: "x" }, { "If-Match": "9" });
+    expect([ahead.status, ahead.json.error.code]).toEqual([409, "version_conflict"]);
+    // An admin's If-Match is checked by the store, as for every other record.
+    const current = (await stored(w, w.orphan)).version;
+    const adminWrite = await patch(
+      w,
+      w.admin.cookie,
+      w.orphan,
+      { tagline: "Checked" },
+      { "If-Match": String(current) },
+    );
+    expect(adminWrite.status).toBe(200);
+  });
 });
 
 describe("venture names", () => {
@@ -428,6 +475,36 @@ describe("venture names", () => {
     expect(ventureNameKey("Ünïcode & Co. 2")).toBe("unicodeco2");
     expect(ventureNameKey("!!!")).toBe("");
     expect(ventureNameKey(null)).toBe("");
+    // Compatibility forms fold to the letters they stand for (NFKD).
+    expect(ventureNameKey("\uFF26\uFF52\uFF41\uFF4E Labs")).toBe("franlabs");
+    expect(ventureNameKey("\u{1D405}\u{1D42B}\u{1D41A}\u{1D427} Labs")).toBe("franlabs");
+    expect(ventureNameKey("Pro\uFB01t Co")).toBe("profitco");
+    expect(ventureNameKey("\u2168 Co")).toBe("ixco");
+    expect(ventureNameKey("\u24BB\u24C7\u24B6\u24C3 Labs")).toBe("franlabs");
+  });
+
+  it("fold full-width, mathematical, ligature, Roman numeral and circled forms", async () => {
+    const w = await world();
+    const create = (name) =>
+      w.app.call("POST", "ventures", { cookie: w.gus.cookie, body: { name } });
+    expect((await create("Profit Co")).status).toBe(201);
+    expect((await create("IX Co")).status).toBe(201);
+    for (const name of [
+      "\uFF26\uFF52\uFF41\uFF4E Labs",
+      "Fran La\uFF42s",
+      "\u{1D405}\u{1D42B}\u{1D41A}\u{1D427} Labs",
+      "\u24BB\u24C7\u24B6\u24C3 Labs",
+      "Pro\uFB01t Co",
+      "\u2168 Co",
+    ]) {
+      const result = await create(name);
+      expect([name, result.status, result.json]).toEqual([name, 409, NAME_TAKEN]);
+    }
+    // A lookalike letter of another script is a different letter, dropped from the key, so
+    // "Fr\u0430n Labs" (Cyrillic a) keys as "frnlabs". A known gap, written up in the README.
+    expect((await create("Fr\u0430n Labs")).status).toBe(201);
+    // A folded name no longer takes a shorter name's key: "Labs" stays free.
+    expect((await create("Labs")).status).toBe(201);
   });
 
   it("refuse a second live venture by case, accents, punctuation or spacing", async () => {

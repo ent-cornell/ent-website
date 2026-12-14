@@ -153,7 +153,7 @@ export function createMemoryStore({ now = () => new Date() } = {}) {
     if (personId) checkRefs([{ field: "personId", of: "people", ids: [personId] }]);
   };
 
-  // ventures_name_key (migration 0007): one live venture per name key; a name without one
+  // ventures_name_key (migrations 0007 and 0008): one live venture per name key; a name without one
   // (null, or no letter or digit) never clashes.
   function checkVentureName(row) {
     const key = ventureNameKey(row.name);
