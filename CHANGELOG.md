@@ -250,6 +250,7 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 - Card images in `public/studentbusinesses/` for the ten portal ventures that had no logo: Bryfd,
   ENT Small Business Collective, Meridies, Oxto, Pareto, Reva, Seven48, SudsWell, Tenet and
   Wardstone. Each is the logo from the venture's own site, centered on its own colors.
+- A headshot for one Xi class member's card, `public/headshots-fall2026/UmangSharma-HeadshotFA26.webp`.
 
 ### Removed
 

@@ -903,8 +903,8 @@ To restore it:
   DATABASE_URL='<unpooled connection string>' npm run db:seed -- ~/ent-portal-backup.json
   ```
 
-- **Into the live database** (to undo a bad edit): `POST /admin/import` or the admin page's
-  import, with the file. Records are upserted by id; records deleted in the file or in the
+- **Into the live database** (to undo a bad edit): `POST /admin/import` with the file (the admin page
+  exports but has no import). Records are upserted by id; records deleted in the file or in the
   database are skipped, so restore a deleted record from the admin page first if it should come
   back. Take an export first.
 
