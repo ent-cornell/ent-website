@@ -2,6 +2,7 @@ import { useState } from "react";
 import { api, linkHref, photoUrl } from "./api";
 import { usePortal } from "./PortalContext";
 import VentureForm from "./VentureForm";
+import VentureImage from "../VentureImage";
 import { canShowPerson, changedSinceApproval, isWaiting } from "./siteApproval";
 import { errorText, shortDate } from "./useLoad";
 
@@ -85,7 +86,7 @@ function SiteRow({ venture, actions, onOpen }) {
   return (
     <li className="portal-admin-item">
       <div className="portal-admin-head">
-        {logo && <img className="portal-admin-logo" src={logo} alt={`${venture.name} logo`} />}
+        <VentureImage className="portal-admin-logo" src={logo} alt={`${venture.name} logo`} />
         <strong>{venture.name}</strong>
       </div>
       {venture.tagline && <p className="portal-admin-meta">{venture.tagline}</p>}

@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import StudentVentures from "./StudentVentures";
 import { feedVentures } from "./studentVenturesFeed";
 import { MAX_SECTORS, VENTURE_SECTORS } from "./portal/ventureOptions";
+import { loadImage, mockCanvas, paintPixels, wordmark } from "../test/images";
 
 // Made-up ventures and founders: the repository is public. The page reads this list in place
 // of StudentVenturesData.js; the first test checks the file itself.
@@ -113,6 +114,7 @@ function open(answer, path = "/studentVentures") {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 // A phone query that can change while the popup is open, as when a phone turns. Returns what
@@ -643,6 +645,63 @@ describe("Student Ventures page", () => {
       "href",
       "https://ledgerly.example.com",
     );
+  });
+});
+
+describe("Student Ventures images", () => {
+  const RED = [200, 30, 40, 255];
+
+  it("shows a wide logo whole on its own color, and keeps the hover color from it", async () => {
+    // A red wordmark on white, cut close.
+    mockCanvas(wordmark(RED, [255, 255, 255, 255]));
+    open(json({ ventures: [] }));
+    const ledgerly = card("Ledgerly");
+    const image = within(ledgerly).getByRole("img", { name: "Ledgerly" });
+    expect(image).not.toHaveClass("is-shown");
+    expect(ledgerly.style.getPropertyValue("--venture-average")).toBe("#111111");
+
+    loadImage(image, 872, 180);
+    expect(image).toHaveClass("venture-img", "is-shown", "is-contain");
+    expect(image).toHaveStyle({ backgroundColor: "#ffffff" });
+    // The hover tint still comes from the image: its red, darkened for white text.
+    expect(ledgerly.style.getPropertyValue("--venture-average")).toMatch(/^rgb\(\d+, \d+, \d+\)$/);
+    expect(ledgerly.style.getPropertyValue("--venture-button-color")).toBe(
+      ledgerly.style.getPropertyValue("--venture-average"),
+    );
+  });
+
+  it("fills the card with a designed card near its shape", async () => {
+    mockCanvas(paintPixels(64, 64, () => RED));
+    open(json({ ventures: [] }));
+    const image = within(card("Ledgerly")).getByRole("img");
+    loadImage(image, 1200, 800);
+    expect(image).toHaveAttribute("data-fit", "cover");
+    expect(image).toHaveClass("is-shown");
+  });
+
+  it("shows the name, as with no logo, when the image fails to load", async () => {
+    open(json({ ventures: [] }));
+    const ledgerly = card("Ledgerly");
+    fireEvent.error(within(ledgerly).getByRole("img"));
+    expect(within(ledgerly).queryByRole("img")).not.toBeInTheDocument();
+    expect(ledgerly.querySelector(".venture-img-name")).toHaveTextContent("Ledgerly");
+    // The card still opens; its dialog has no image.
+    fireEvent.click(within(ledgerly).getByRole("button", { name: "Read more about Ledgerly" }));
+    const dialog = await screen.findByRole("dialog", { name: "Ledgerly" });
+    fireEvent.error(within(dialog).getByRole("img"));
+    expect(within(dialog).queryByRole("img")).not.toBeInTheDocument();
+  });
+
+  it("fits the image in the venture's dialog too", async () => {
+    mockCanvas(wordmark([250, 250, 250, 255]));
+    open(json({ ventures: [] }));
+    fireEvent.click(screen.getByRole("button", { name: "Read more about Ledgerly" }));
+    const dialog = await screen.findByRole("dialog", { name: "Ledgerly" });
+    const image = within(dialog).getByRole("img", { name: "Ledgerly" });
+    expect(image).toHaveClass("venture-modal-img");
+    loadImage(image, 900, 169);
+    expect(image).toHaveClass("is-shown", "is-contain");
+    expect(image).toHaveStyle({ backgroundColor: "#111111" });
   });
 });
 

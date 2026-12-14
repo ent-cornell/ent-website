@@ -463,7 +463,6 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
   account pending, without taking a use, and the Admin page says a person-named invite only works
   while that person is free. `POST /auth/code` answers `401` instead of the disabled `403` when
   the account is gone by the time the code is checked.
-
 - A sign-in with the old Google account that overlaps a move to a new one (`POST /me/google`)
   no longer gets a session for the moved account or writes the old email back over the new
   one: a sign-in refreshes the account only while it still has the Google ID it was found by,
@@ -473,7 +472,29 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
   profile another account holds now uses an invite link that came with it, as a second sign-in
   already did. The invite form and the portal API README say that a disabled account still
   holds its profile, so a person-named invite won't free it; use Move a profile here instead.
-
+- Venture logos show whole. Every venture image (the portal's venture cards, the logo preview
+  in the venture form, the Admin page's entcornell.com list, and the `/studentVentures` cards
+  and their dialog) goes through `VentureImage.jsx`, which decides how the image fills its box
+  once it loads (`imageFit.js`). A photo still fills the box, unless it is a banner 2.4:1 or
+  wider. A logo is shown whole, with even padding, when filling the box would cut its mark, as it
+  did with wide wordmarks ("chor" for AnchorSmart), press it against the box's sides (Crescendo
+  and TalentTap on phones), or when the mark is cut close to its edges. A logo on its own solid
+  color sits on that color, and one on a gradient or in a thin frame on its edges' mean color.
+  One on a transparent background sits on the beige, on near-black when the mark is light
+  (Hotake and N1X were close to invisible), or on a mid gray when it has light and dark parts
+  that neither would show. A tiny upload shows at no more than twice its size instead of a
+  blur, and an image that reports no size shows whole. Only images on the site's own origin
+  are sampled, uploads included; for any other, or when the pixels can't be read, an image far
+  from the box's shape is shown whole on the beige. The image fades in once its fit is decided
+  (at once with reduced motion) and shows after 2.5 seconds whatever happens, and its fit is
+  decided again when the box changes shape (the public cards are square on phones). The portal
+  card's box now keeps its 3:2 shape: a square image used to stretch it. The public card's hover
+  color still comes from the image.
+- A venture logo that fails to load shows the venture's name, as a venture with no logo does, on
+  both ventures pages. Long names wrap inside the box, to three lines at most. On touch screens
+  the `/studentVentures` cards drop their caption when the box already shows the name, keep a
+  logo shown whole above the caption, and wrap a long name in the caption to two lines instead
+  of running it past the card's edge.
 - Admin, Accounts no longer offers Remove admin or Disable on the admin's own row, which the
   API always refused; a hint says another admin has to make that change.
 - Portal dialogs (venture, professional, interaction and person) give focus back to the button

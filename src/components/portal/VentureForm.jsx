@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { api, photoUrl } from "./api";
 import DeleteRecord from "./DeleteRecord";
+import VentureImage from "../VentureImage";
 import { usePortal } from "./PortalContext";
 import { needsApprovalAgain, siteStatus } from "./siteApproval";
 import { programName, sectorsOf, statusOf } from "./ventureFilters";
@@ -293,7 +294,7 @@ function LogoField({ logo, onChange, onError }) {
   };
   return (
     <div className="portal-form-logo">
-      {src && <img src={src} alt="" />}
+      <VentureImage src={src} />
       <input
         type="file"
         aria-label="Logo"

@@ -4,6 +4,7 @@ import CountMark from "./CountMark";
 import PageTitle from "./PageTitle";
 import { usePortal } from "./PortalContext";
 import VentureForm from "./VentureForm";
+import VentureImage from "../VentureImage";
 import { siteStatus } from "./siteApproval";
 import {
   SORTS,
@@ -53,11 +54,11 @@ function VentureCard({ venture, onEdit }) {
   return (
     <li className="portal-venture">
       <div className="portal-venture-logo">
-        {logo ? (
-          <img src={logo} alt="" loading="lazy" />
-        ) : (
-          <span aria-hidden="true">{venture.name}</span>
-        )}
+        <VentureImage
+          src={logo}
+          loading="lazy"
+          fallback={<span aria-hidden="true">{venture.name}</span>}
+        />
       </div>
       <div className="portal-venture-body">
         <h2>{venture.name}</h2>

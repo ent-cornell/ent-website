@@ -199,15 +199,28 @@ body {
   transition: opacity 0.25s ease;
 }
 
-/* A venture from the portal with no logo shows its name instead. */
+/* A venture with no logo, or one that fails to load, shows its name instead, wrapped to at
+   most three lines inside the card. */
 .venture-img-name {
   display: grid;
   place-items: center;
+  box-sizing: border-box;
   padding: 1rem;
   color: #6e1010;
   font-size: 1.4rem;
   font-weight: 700;
+  line-height: 1.2;
   text-align: center;
+}
+
+.venture-img-name span {
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
 }
 
 /* Average-color hover overlay */
@@ -246,6 +259,25 @@ body {
   font-family: "Kaisei Opti", serif;
   font-size: 0.95rem;
   font-weight: 800;
+  /* Long names wrap, to two lines at most. */
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+/* Where the caption shows, a logo shown whole sits above it, not under it, and a card that
+   shows its name in place of a logo needs no caption. */
+@media not all and (hover: hover) and (pointer: fine) {
+  .venture-card {
+    --venture-image-pad-bottom: 2.2rem;
+  }
+
+  .venture-card:has(.venture-img-name) .venture-caption {
+    display: none;
+  }
 }
 
 .venture-hover h3 {

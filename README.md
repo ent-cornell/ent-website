@@ -248,6 +248,27 @@ is the fallback: the page shows it at once while the feed loads, and keeps it, w
 when the portal can't be reached, answers something unexpected or lists no venture. A venture opens as a modal dialog: focus moves into
 it, the page behind it is inert, and closing it gives focus back to the card. The home page's wall of ventures reads only the static list.
 
+Every venture image goes through `src/components/VentureImage.jsx`: the cards on both ventures
+pages, the `/studentVentures` dialog, the logo preview in the portal's venture form and the
+Admin page's entcornell.com list. The cards' boxes are 3:2 (square on `/studentVentures` on
+phones). Once the image loads, `src/components/imageFit.js` reads it on a 64 px canvas and
+decides how it fills its box. A photo (an edge of many colors) fills it, unless it is a banner
+2.4:1 or wider, which shows whole on its edges' mean color. A logo fills the box only when
+filling it cuts nothing off the mark and leaves it room at the box's sides; otherwise it shows
+whole with even padding, as does any logo cut close to its edges. A logo on its own background
+(one solid color, or a gradient or thin frame that changes smoothly along every side) sits on
+that color, or on the edges' mean color. One on a transparent background sits on the cards'
+beige, on near-black when the mark is too light to read on the beige, or on a mid gray when it
+has both light and dark parts. An image that would be blown up past twice its size shows at
+twice its size, centered. Only images on the site's own origin are read (production serves
+`/api/portal` through the rewrite in `vercel.json`, so uploads are too); for any other, or when
+reading fails, an image far from the box's shape shows whole on the beige. The image stays
+hidden until its fit is decided, then fades in (at once with reduced motion), and shows after
+2.5 seconds whatever happens. An image that fails to load shows the venture's name, as a
+venture with no logo does. On touch screens the `/studentVentures` cards lay the name over the
+bottom of the box, so a logo shown whole sits above it, and a card showing the name in place of
+a logo drops that caption.
+
 `/brothers` shows the portal's other public feed (`GET /api/portal/public/people`, no session,
 cached the same way): current members (active, new members and those away) who turned on
 "Show my profile on entcornell.com" on the portal's Account page and whom an admin approved.
