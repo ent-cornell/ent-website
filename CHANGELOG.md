@@ -43,11 +43,16 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 
 ### Changed
 
-- The recruitment section shows Ezra Cornell drawn in characters instead of the 3D rocket.
+- One list of ventures (`StudentVenturesData.js`) for the Ventures page, the home page's wall and
+  the portal: N1X, Hotake and Tempest join the Ventures page, and The Outdoor Wholesaler no
+  longer appears twice on the wall, which always ends on a full row.
+- New photo for Mahin Hardaway, cropped from the recruitment page's group picture.
+- The recruitment section shows Finn Clancy drawn in characters instead of the 3D rocket, on
+  phones too. He gets angry when the pointer (or a tap) touches him, and calms down after.
   three.js, gsap and the 3D models are gone, about 1 MB of JavaScript less.
 - "A year at ENT" no longer pins the page: the strip slides by itself in a loop and
   can be swiped or dragged.
-- The Alumni section is hidden from the Brothers page; its data stays in `BrothersData.js`.
+- Alumni moved from the Brothers page to the member portal.
 - The shared navbar is dark red on every non-home page, with a white logo and white
   navigation links. The Home navbar is transparent with a deep maroon logo and links, and
   becomes solid dark red when the venture mosaic takes over or the phone menu opens.
@@ -96,6 +101,15 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 
 ### Added
 
+- **Connections in the portal** (`/portal/connections`): a graph of who shares interests,
+  ventures, majors, pledge class, class year and e-boards. The directory is now a list by year,
+  class or name with each person's ventures, and opening someone shows who they have most in
+  common with.
+- **Member portal at `/portal`**, behind a shared password: a directory of every brother and
+  alum with search and filters (status, year, class, major, and location once there is data),
+  past e-boards since Fall 2025, pitch comps and an account page.
+- Pledge classes of 15 alumni, recovered from earlier versions of the site. Alumni now live in
+  `AlumniData.js`.
 - **New home at `/`**, in a rose-copper metal identity with Playfair Display and DM Mono:
   - a pinned, scroll-driven hero: Paul Graham's "Live in the future, then build what's
     missing." turns into "ENT turns Cornell students into founders." and "With real

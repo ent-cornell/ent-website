@@ -1,5 +1,5 @@
 // App.jsx
-import React from "react";
+import React, { lazy } from "react";
 import { BrowserRouter, Routes, Route, Outlet, Navigate } from "react-router-dom";
 
 import Newsletter from "./components/Newsletter";
@@ -14,7 +14,14 @@ import About from "./components/About";
 import Values from "./components/Values";
 import EventPopUp from "./components/EventPopUp";
 import FoundersHome from "./components/founders/FoundersHome";
+import Portal from "./components/portal/Portal";
 import "./index.css";
+
+// Only downloaded after signing in to the portal: they carry the alumni data.
+const PortalDirectory = lazy(() => import("./components/portal/Directory"));
+const PortalConnections = lazy(() => import("./components/portal/Connections"));
+const PortalHistory = lazy(() => import("./components/portal/History"));
+const PortalAccount = lazy(() => import("./components/portal/Account"));
 
 function Layout() {
   return (
@@ -45,6 +52,12 @@ export default function App() {
           <Route path="/about" element={<About />} />
           <Route path="/SBC" element={<SBC />} />
           <Route path="/Values" element={<Values />} />
+          <Route path="/portal" element={<Portal />}>
+            <Route index element={<PortalDirectory />} />
+            <Route path="/portal/connections" element={<PortalConnections />} />
+            <Route path="/portal/history" element={<PortalHistory />} />
+            <Route path="/portal/account" element={<PortalAccount />} />
+          </Route>
         </Route>
       </Routes>
     </BrowserRouter>
