@@ -128,6 +128,87 @@ describe("Admin accounts", () => {
   });
 });
 
+describe("Admin profile moves", () => {
+  const OLD = account("a_samold0001", "Sam Sample", "active", {
+    personId: "p_samexample",
+    email: "sam@school.example",
+  });
+  const NEW = account("a_samnew0001", "Sam Sample", "pending", {
+    email: "sam.personal@example.com",
+  });
+
+  it("moves a profile to a new account after asking, and shows both accounts changed", async () => {
+    const { fetch, user } = openAdmin("accounts", {
+      "GET admin/accounts": { accounts: [...ACCOUNTS, OLD, NEW] },
+      "POST admin/accounts/a_samnew0001/move": {
+        from: { ...OLD, status: "disabled", personId: null, version: 4 },
+        to: { ...NEW, status: "active", personId: "p_samexample", version: 4 },
+      },
+    });
+    const meta = await screen.findByText(/sam\.personal@example\.com/);
+    const row = meta.closest("li");
+    await user.click(within(row).getByRole("button", { name: "Move a profile here" }));
+    const select = within(row).getByLabelText("Profile to move here");
+    // Your own profile is never offered: moving it would disable your account.
+    expect(within(select).queryByText(/Alex Admin/)).toBeNull();
+    expect(within(row).getByRole("button", { name: "Move profile" })).toBeDisabled();
+    await user.selectOptions(select, "a_samold0001");
+    await user.click(within(row).getByRole("button", { name: "Move profile" }));
+    expect(
+      within(row).getByText(
+        "Move Sam Sample's profile to sam.personal@example.com? sam@school.example loses it and is disabled, so it can't sign in anymore.",
+      ),
+    ).toBeInTheDocument();
+    expect(calls(fetch, "POST admin/accounts/a_samnew0001/move")).toHaveLength(0);
+    await user.click(within(row).getByRole("button", { name: "Yes, move it" }));
+
+    const [call] = calls(fetch, "POST admin/accounts/a_samnew0001/move");
+    expect(call.body).toEqual({ fromAccountId: "a_samold0001", personId: "p_samexample" });
+    expect(await within(row).findByText("Active")).toBeInTheDocument();
+    expect(within(row).getByText(/Profile: Sam Sample/)).toBeInTheDocument();
+    const old = screen.getByText(/sam@school\.example/).closest("li");
+    expect(within(old).getByText("Disabled")).toBeInTheDocument();
+    expect(within(old).getByText("sam@school.example · No profile")).toBeInTheDocument();
+    expect(within(old).queryByRole("button", { name: "Save profile" })).toBeNull();
+  });
+
+  it("shows the API's answer when the profile moved meanwhile", async () => {
+    const { user } = openAdmin("accounts", {
+      "GET admin/accounts": { accounts: [...ACCOUNTS, OLD, NEW] },
+      "POST admin/accounts/a_samnew0001/move": fail(
+        409,
+        "conflict",
+        "That profile isn't on that account anymore. Reload and try again.",
+      ),
+    });
+    const row = (await screen.findByText(/sam\.personal@example\.com/)).closest("li");
+    await user.click(within(row).getByRole("button", { name: "Move a profile here" }));
+    await user.selectOptions(within(row).getByLabelText("Profile to move here"), "a_samold0001");
+    await user.click(within(row).getByRole("button", { name: "Move profile" }));
+    await user.click(within(row).getByRole("button", { name: "Yes, move it" }));
+    expect(await within(row).findByText(/isn't on that account anymore/)).toBeInTheDocument();
+    expect(within(row).getByText("Waiting")).toBeInTheDocument();
+  });
+
+  it("offers no move to an account that has a profile or is disabled", async () => {
+    openAdmin("accounts", {
+      "GET admin/accounts": {
+        accounts: [...ACCOUNTS, OLD, { ...NEW, status: "disabled" }],
+      },
+    });
+    await screen.findByText(/sam\.personal@example\.com/);
+    // A waiting account with no profile is offered one.
+    const waiting = screen.getByText("Pat Example", { selector: "strong" }).closest("li");
+    expect(
+      within(waiting).getByRole("button", { name: "Move a profile here" }),
+    ).toBeInTheDocument();
+    const old = screen.getByText(/sam@school\.example/).closest("li");
+    expect(within(old).queryByRole("button", { name: "Move a profile here" })).toBeNull();
+    const off = screen.getByText(/sam\.personal@example\.com/).closest("li");
+    expect(within(off).queryByRole("button", { name: "Move a profile here" })).toBeNull();
+  });
+});
+
 describe("Admin invites", () => {
   const INVITE = {
     id: "inv_abc123",

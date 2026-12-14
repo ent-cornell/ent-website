@@ -159,9 +159,9 @@ from the admin page is stored in the database and wins over the environment vari
 | Sessions             | An HMAC-signed cookie, `ent_portal`: `HttpOnly`, `Secure` (except plain-http localhost), `SameSite=Strict`, `Path=/api/portal`, 30 days. Account sessions reload the account on every request, so disabling or demoting takes effect at once. A password login also sets `ent_portal_known` (signed the same way under its own label, `Path=/api/portal/auth/login`, one year): it marks a browser that signed in with the current brother or admin password and grants nothing but skipping the overall login limit for that password.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | Signing everyone out | Changing a password from the admin page stores the new hash and bumps a session epoch that every cookie carries, in one transaction. A brother or admin password session also carries a keyed digest of the hash it signed in with, so a new hash set in the environment ends the old password's sessions too. Rotating `PORTAL_SESSION_SECRET` signs everyone out.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | Passwords            | Stored only as scrypt hashes (`scrypt:N:r:p:salt:hash`) and compared in constant time.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| Guessing             | Password logins: 10 failures per 15 minutes per address and 300 overall, and 30 attempts per address right or wrong, then `429` with `Retry-After`. A browser that signed in before with the current password skips the overall limit for that password (an admin browser for both), so a flood of guesses from many addresses can't lock out the people who know it. Google sign-ins that don't end in an active session: 30 per 15 minutes per address. Invite checks: 30 per 15 minutes per address. Invite codes: 5 tries per 15 minutes per account, right or wrong, and 20 tries an hour per address that don't work (a code that works gives the address its try back, so a chapter typing one code on one network isn't blocked, and tries the account limit turns away don't count, so one account can't block its network). New approval notes: 5 a day per account. A member's changes to their own email or NetID: 5 per 24-hour window, which starts at the first change. Photo uploads: 20 and 10 MB a day per member. An IPv6 address counts by its /64. Addresses are stored only as an HMAC.                                                                                                                                                       |
+| Guessing             | Password logins: 10 failures per 15 minutes per address and 300 overall, and 30 attempts per address right or wrong, then `429` with `Retry-After`. A browser that signed in before with the current password skips the overall limit for that password (an admin browser for both), so a flood of guesses from many addresses can't lock out the people who know it. Google sign-ins that don't end in an active session: 30 per 15 minutes per address. Invite checks: 30 per 15 minutes per address. Invite codes: 5 tries per 15 minutes per account, right or wrong, and 20 tries an hour per address that don't work (a code that works gives the address its try back, so a chapter typing one code on one network isn't blocked, and tries the account limit turns away don't count, so one account can't block its network). New approval notes: 5 a day per account. A member's changes to their own email or NetID: 5 per 24-hour window, which starts at the first change. Moving an account to another Google account: 5 tries an hour per account, right or wrong. Photo uploads: 20 and 10 MB a day per member. An IPv6 address counts by its /64. Addresses are stored only as an HMAC.                                                             |
 | Google tokens        | Verified against Google's keys: issuer, audience (`GOOGLE_CLIENT_ID`), RS256, expiry and `email_verified`. The roster trusts an email only when Google hosts it: Gmail, or a Google Workspace domain (the `hd` claim) such as cornell.edu. Only the first rejected token of each 15 minutes is audited; the rest are counted.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| Invite links         | 32 random bytes, shown once; only their SHA-256 is stored. They expire (1 to 60 days), have a use limit (1 to 500), can be revoked, and are used up atomically. An admin invite names its person, works once and lasts at most 2 days, and an admin account's open invites are revoked when it stops being an admin. A member invite also has a code: 8 characters from Crockford's base32 (40 random bits), shown once like the link. Its 40 bits are too few for a plain SHA-256, which anyone holding a copy of the database could reverse by trying every code, so only an HMAC-SHA256 keyed with `PORTAL_SESSION_SECRET` is stored. The code and the link share the invite's expiry, revocation and uses. Every code that doesn't work, for whatever reason, gets the same answer; the reason goes to the audit log, never the code. An admin invite has no code.                                                                                                                                                                                                                                                                                                                                                                                              |
+| Invite links         | 32 random bytes, shown once; only their SHA-256 is stored. They expire (1 to 60 days), have a use limit (1 to 500), can be revoked, and are used up atomically. An admin invite names its person, works once and lasts at most 2 days, and an admin account's open invites are revoked when it stops being an admin. A member invite also has a code: 8 characters from Crockford's base32 (40 random bits), shown once like the link. Its 40 bits are too few for a plain SHA-256, which anyone holding a copy of the database could reverse by trying every code, so only an HMAC-SHA256 keyed with `PORTAL_SESSION_SECRET` is stored. The code and the link share the invite's expiry, revocation and uses. An invite that names a person works only while no other account holds that person: otherwise its link leaves the account pending and its code doesn't work, and no use is taken. Every code that doesn't work, for whatever reason, gets the same answer; the reason goes to the audit log, never the code. An admin invite has no code.                                                                                                                                                                                                             |
 | Public feed          | `GET /public/ventures` and the logos it links to answer anyone, with no session. They carry only live ventures whose `showOnSite` a founder or an admin ticked and that an admin approved (`siteApproved`), so no member puts a venture on the club's site alone: not a new one, not one under a name that only looks like a listed one (Cyrillic or Greek lookalikes get past `ventureNameKey`), not one with any website, and not a shown one they took over by claiming it after its founders became invisible to them (a change of founders, of the other founders' names or of the name beyond case and spacing, or of the logo, sends it back to an admin). Of those ventures, only the fields the public page shows: name, one-liner, description, sectors, status, founding year, city, links, programs, awards, hiring, the logo and the founders' names. Never the deck, funding, what the venture is looking for, stage, sources, authors, versions or any id but the venture's. Founders are named as the brother password sees them: hidden and deleted members are left out, and no person id appears. A logo is served only while its venture is listed and isn't also any member's photo, so a members-only headshot never reaches the public page. |
 | Public cards         | `GET /public/people` and the photos it links to answer anyone, with no session. They carry only current members (active, new members, away; never alumni, hidden or deleted people) who turned `showOnSite` on themselves (or an admin did: `showOnSite`, `showEmailOnSite` and `photoFocus` are `ownOnly`, so no member sets them on someone else's profile) and whom an admin approved (`siteApproved`). A new name, a new photo, turning the email on, changing the email it shows or a member's own move from alumni back to a listed status sends the card back to an admin, and so does a delete. Of those people, only the card: name, pledge class, graduation year, majors, minors, involvement, hobbies, the e-board role and its order (`siteRole` and `siteRoleOrder`, set by admins only), the photo and its crop, and the email only with `showEmailOnSite`. Never the NetID, status, bio, work, links, big, sources, authors or versions. A photo is served only while its person is listed, and not when a hidden or deleted person has the same upload.                                                                                                                                                                                            |
 | Forged requests      | Every request except `GET /health`, `GET /photos/:id`, the public feed and `GET /cron/backup` (which needs the cron secret instead) must send `X-ENT-Portal: 1`, which a cross-site page cannot. Writes also check `Origin` against the allowed list. No CORS headers: same origin only.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
@@ -306,14 +306,22 @@ account in this order:
    Google doesn't host this email" (decision `roster_unconfirmed`) unless an invite comes with
    it. An email or NetID still listed in `enrichedFields` never matches.
 3. **Invite**: a valid invite is used up and the account becomes active with the invite's role,
-   linked to the invite's person when it names a free one. Otherwise the member creates a
+   linked to the invite's person when it names one. An invite whose person another account
+   already holds lets nobody in: the account stays pending, no use is taken, and the audit entry
+   says `inviteRefused: "person_taken"`. An invite with no person leaves the member to create a
    profile with `POST /me/profile`, which starts as a new member of the invite's pledge class.
 4. **Anyone else**: a pending account. The person explains who they are with
    `PATCH /me/request`, and an admin approves, links or disables the account.
 
 A pending account goes through steps 2 and 3 again at every sign-in, so adding someone's email
-to their profile or sending them an invite is enough to let them in. Every decision lands in the
-audit log, without token contents.
+to their profile or sending them an invite is enough to let them in. A first sign-in without a
+roster match starts as a pending account too, which the invite then lets in. Each way in is one
+transaction that holds the account row and only goes ahead while the account is still pending:
+the roster links the person and activates (`store.accounts.activateFromRoster`), and an invite
+link takes its use, activates and links the invite's person (`store.invites.redeemLink`) exactly
+as a typed code does. So an account an admin disables meanwhile stays disabled
+(`403 account_disabled`), and a link and a code sent at once from one account take one use
+between them. Every decision lands in the audit log, without token contents.
 
 A pending account can also type an invite's code instead of opening its link: `POST /auth/code`
 with `{ "code": "7KQ2-M9XD" }`. The code is matched without regard to case, hyphens or spaces
@@ -321,19 +329,44 @@ with `{ "code": "7KQ2-M9XD" }`. The code is matched without regard to case, hyph
 are dropped), and Crockford's look-alikes count as the digits they stand for (O as 0, I and L as 1). If it
 belongs to a member invite that is live (not expired, not revoked, uses left), the account
 becomes active at once exactly as in step 3: a use is taken, the account is linked to the
-invite's person when it names a free one, and the answer is the session (`decision: "invite"`)
+invite's person when it names one, and the answer is the session (`decision: "invite"`)
 with a new cookie that carries the invite, so `POST /me/profile` starts in its pledge class.
 The use is taken and the account made active in one transaction that holds the account row and
 only goes ahead while it is still pending, so several tries sent at once from one account take
 one use (the others get `409`), and an account an admin disables meanwhile stays disabled
-(`403 account_disabled`, and the use is not taken).
-Every other code, malformed or unknown, expired, revoked or used up, gets
+(`403 account_disabled`, and the use is not taken). An account gone by then gets `401`.
+Every other code, malformed or unknown, expired, revoked, used up, or naming a person another
+account holds, gets
 `400 invalid` with "That code doesn't work. Check it with whoever sent it." and
 `{ "code": "doesn't work" }`. Only a pending Google account may send one: signed out (or
 disabled) is `401`, the brother password `403 sign_in_required`, the admin password
 `403 forbidden` and an active account `409 conflict`. Each try is audited as `auth.code` with
-`{ result, reason }` or, when it works, `{ result: "redeemed", inviteId, personId }`, never
-the code.
+`{ result, reason }` (`reason` is `person_taken` for an invite whose person someone else holds)
+or, when it works, `{ result: "redeemed", inviteId, personId }`, never the code.
+
+### Moving to another Google account
+
+An active member can move their portal account to another Google account, for example a
+personal Gmail before they lose a school one: on the Account page they sign in to the new
+Google account with Google's button, and the site sends its ID token to `POST /me/google`
+with `{ "credential": "…" }`. The token is verified exactly as at sign-in (Google's keys,
+issuer, audience, expiry and a verified email), and in one transaction that holds the account
+row its Google subject, email, name and picture become the new account's. The account keeps its
+id, profile, role and session; the old Google account no longer signs in to it (signing in with
+it again starts a new pending account). The answer is `{ account }`.
+
+Only the account's own Google session can do it: the brother password gets
+`403 sign_in_required`, the admin password `403 forbidden`, a pending account
+`403 pending_approval` and signed out `401`. A token that fails the checks is `400 invalid` with
+`{ "credential": "didn't work" }`; the Google account the member already uses is `400` with
+`{ "credential": "same account" }`; one another portal account has (pending ones too) is
+`409 conflict`, "That Google account already has its own portal account. Ask an admin to move
+your profile to it.", since that is what an admin does ([When a member loses their Google
+account](#when-a-member-loses-their-google-account)). An account an admin disables meanwhile
+gets `403 account_disabled` and is not moved. Every try counts (5 an hour per account) and is
+audited as `account.google` with `{ result, reason }`: `switched`, `rejected` or `refused`, never
+the token. A switch also records the old and new email as `from` and `to`, so the log shows
+where the account went.
 
 ## API
 
@@ -393,6 +426,7 @@ venture rules, on their own profile:
 | `PATCH /me/profile` | member          | the fields to change | `{ person }`; same rules as `PATCH /people/:id`                                                                   |
 | `POST /me/review`   | member          |                      | `{ person }` with `reviewedAt` set and `enrichedFields` emptied                                                   |
 | `PATCH /me/request` | pending account | `{ note }` (max 500) | `{ account }`; at most 5 new notes a day, and resending the same note changes nothing                             |
+| `POST /me/google`   | member          | `{ credential }`     | `{ account }`, now on the Google account of that ID token ([Moving](#moving-to-another-google-account))           |
 
 ### Reading
 
@@ -460,19 +494,20 @@ answers with `Cache-Control: public, max-age=60, s-maxage=300`.
 
 ### Admin
 
-| Method and path                     | Body                                                                                                                                | Response                                                                                                                         |
-| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /admin/accounts?status=`       |                                                                                                                                     | `{ accounts }`                                                                                                                   |
-| `PATCH /admin/accounts/:id`         | `{ status?, role?, personId? }` (status `active` or `disabled`); optional `If-Match`                                                | `{ account }`                                                                                                                    |
-| `POST /admin/invites`               | `{ label, pledgeClass?, personId?, role?, maxUses?, expiresInDays? }`; an admin invite needs `personId`, one use and at most 2 days | `201 { invite, token, url, code }`; the token and the code (`XXXX-XXXX`, null for an admin invite) appear only here              |
-| `GET /admin/invites`                |                                                                                                                                     | `{ invites }`, newest first, each with `valid` (usable right now) and `hasCode`                                                  |
-| `POST /admin/invites/:id/revoke`    |                                                                                                                                     | `{ invite }`                                                                                                                     |
-| `GET /admin/audit?limit=&beforeId=` |                                                                                                                                     | `{ entries }`, newest first; `limit` 1 to 500, default 200                                                                       |
-| `GET /admin/deleted`                |                                                                                                                                     | `{ items: [{ collection, item }] }`, most recently deleted first                                                                 |
-| `POST /admin/password`              | `{ kind: "brother" \| "admin", password }` (at least 8 characters)                                                                  | `{ ok: true }`; everyone is signed out and the caller gets a fresh cookie                                                        |
-| `PUT /admin/settings`               | `{ announcement }`                                                                                                                  | `{ announcement }`                                                                                                               |
-| `GET /admin/export`                 |                                                                                                                                     | `{ exportedAt, collections }`: every record, deleted ones included, no secrets                                                   |
-| `POST /admin/import`                | `{ collections: { people: [...], ... } }` (at most 4 MB)                                                                            | `{ imported: { people: { inserted, updated }, ... }, skipped }`; `skipped` counts records deleted in the file or in the database |
+| Method and path                     | Body                                                                                                                                | Response                                                                                                                                |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /admin/accounts?status=`       |                                                                                                                                     | `{ accounts }`                                                                                                                          |
+| `PATCH /admin/accounts/:id`         | `{ status?, role?, personId? }` (status `active` or `disabled`); optional `If-Match`                                                | `{ account }`                                                                                                                           |
+| `POST /admin/accounts/:id/move`     | `{ fromAccountId, personId }`: the profile and the account that holds it now                                                        | `{ from, to }`: `from` unlinked and disabled, `to` (`:id`) active and linked ([lost access](#when-a-member-loses-their-google-account)) |
+| `POST /admin/invites`               | `{ label, pledgeClass?, personId?, role?, maxUses?, expiresInDays? }`; an admin invite needs `personId`, one use and at most 2 days | `201 { invite, token, url, code }`; the token and the code (`XXXX-XXXX`, null for an admin invite) appear only here                     |
+| `GET /admin/invites`                |                                                                                                                                     | `{ invites }`, newest first, each with `valid` (usable right now) and `hasCode`                                                         |
+| `POST /admin/invites/:id/revoke`    |                                                                                                                                     | `{ invite }`                                                                                                                            |
+| `GET /admin/audit?limit=&beforeId=` |                                                                                                                                     | `{ entries }`, newest first; `limit` 1 to 500, default 200                                                                              |
+| `GET /admin/deleted`                |                                                                                                                                     | `{ items: [{ collection, item }] }`, most recently deleted first                                                                        |
+| `POST /admin/password`              | `{ kind: "brother" \| "admin", password }` (at least 8 characters)                                                                  | `{ ok: true }`; everyone is signed out and the caller gets a fresh cookie                                                               |
+| `PUT /admin/settings`               | `{ announcement }`                                                                                                                  | `{ announcement }`                                                                                                                      |
+| `GET /admin/export`                 |                                                                                                                                     | `{ exportedAt, collections }`: every record, deleted ones included, no secrets                                                          |
+| `POST /admin/import`                | `{ collections: { people: [...], ... } }` (at most 4 MB)                                                                            | `{ imported: { people: { inserted, updated }, ... }, skipped }`; `skipped` counts records deleted in the file or in the database        |
 
 ### Scheduled
 
@@ -609,7 +644,7 @@ from `schema.js`, so adding an option needs no migration.
 | `settings`          | The announcement, password hashes set from the admin page, the session epoch                                                                                                                                                      |
 | `audit_log`         | Who did what and when: action, record, changed field names, refusals that could point at a hidden member, hashed IP. Sign-in entries are kept 180 days                                                                            |
 | `photos`            | Uploaded photos and logos (bytes, sniffed type, size, the uploading account)                                                                                                                                                      |
-| `rate_limits`       | Counters for logins, sign-ins, invite checks, invite codes, approval notes, email and NetID changes and uploads, per hashed IP or account                                                                                         |
+| `rate_limits`       | Counters for logins, sign-ins, invite checks, invite codes, approval notes, email and NetID changes, Google account moves and uploads, per hashed IP or account                                                                   |
 | `schema_migrations` | Applied migrations and their checksums                                                                                                                                                                                            |
 
 To add a field, add it to `lib/schema.js` and write a new migration in `db/migrations/`
@@ -704,7 +739,8 @@ an applied file changed.
   Workspace domain. Anyone else on the roster waits for an invite or an approval.
 - **Invites**: `POST /admin/invites` (or the admin page) returns a link like
   `https://www.entcornell.com/portal/join#invite=<token>`. The token is after `#`, so browsers never send it to a server; the site keeps it for the tab, takes it out of the address before any API call and checks it with `POST /auth/invite`. Links made before this change, with `?invite=`, still work. Use one invite per pledge class with
-  `maxUses` set to the class size, or one per person with `personId`. Links last 14 days unless
+  `maxUses` set to the class size, or one per person with `personId` (which only works while no
+  other account holds that person). Links last 14 days unless
   `expiresInDays` (1 to 60) says otherwise. The token is shown once; revoke a leaked link with
   `POST /admin/invites/:id/revoke`. An admin invite (`"role": "admin"`) is for one named person:
   it needs `personId`, works once and lasts 2 days at most. An admin account's open invites are
@@ -744,6 +780,32 @@ club's email:
 
 There is no erase yet: no endpoint removes an account, a person row, their uploads or their
 name from the audit log. Until one exists, the privacy page must keep saying so.
+
+### When a member loses their Google account
+
+Members who still have their old Google account move to a new one themselves: Account, Sign-in,
+"Use another Google account" ([Moving to another Google
+account](#moving-to-another-google-account)), and they change their contact email on the same
+page. Tell members leaving Cornell to do both before their school account closes. For someone
+who already lost access:
+
+1. Ask them to sign in at `/portal` with the Google account they will use from now on. They
+   wait as pending, or are let in with no profile if they typed a chapter code. Check who they
+   are as you would for any approval.
+2. On the admin page, Accounts, find that new account and press **Move a profile here**, pick
+   their profile (listed with the account that holds it now), then **Yes, move it**
+   (`POST /admin/accounts/:id/move` with `{ "fromAccountId": "a_…", "personId": "p_…" }`). In
+   one step the new account is linked and made active, and the old one is unlinked and disabled,
+   so the lost Google account can't sign in to the profile again. It is audited as
+   `account.move`. It is refused when the old account no longer holds that profile (someone
+   moved it meanwhile), when the new account already has a live profile or is disabled, and for
+   the profile you sign in with yourself.
+3. The role stays with the old account: if they were an admin, **Make admin** on the new one
+   (the old account's open invites are revoked, as when an admin is demoted). Ask them to update
+   their contact email on the Account page if it still names the lost address.
+
+Don't send them a person-named invite instead: it only works while no other account holds that
+profile, and a disabled account still holds its profile until it is unlinked or moved.
 
 ### Rotate passwords
 

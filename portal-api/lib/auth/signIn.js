@@ -3,13 +3,16 @@
 //   2. the roster knows the email, or the NetID of a @cornell.edu address, and Google hosts
 //      that address: an active member linked to that person (pending, when another account
 //      already holds the profile);
-//   3. a valid invite: an active account with the invite's role, consumed atomically;
+//   3. a valid invite: an active account with the invite's role, linked to the invite's
+//      person; an invite whose person another account holds lets nobody in;
 //   4. otherwise a pending account that an admin approves.
 // A pending account goes through steps 2 and 3 again at every sign-in, so adding someone to the
-// roster or sending them an invite is enough to let them in. Roster emails and NetIDs are set
+// roster or sending them an invite is enough to let them in. Each activation is one store call
+// that goes ahead only while the account is still pending, so an admin disabling it meanwhile
+// wins and an invite link racing a typed code takes one use. Roster emails and NetIDs are set
 // by admins (or by the member on their own profile) and never come from enrichment.
-// Returns { account, decision, inviteId? }; decision is existing, roster, roster_taken,
-// roster_unconfirmed, invite, pending or disabled.
+// Returns { account, decision, inviteId?, inviteRefused? }; decision is existing, roster,
+// roster_taken, roster_unconfirmed, invite, pending or disabled.
 import { INVITE_TOKEN, sha256Hex } from "../ids.js";
 
 const CORNELL_SUFFIX = "@cornell.edu";
@@ -46,30 +49,8 @@ function googleHostsEmail(identity) {
   return GMAIL.some((suffix) => identity.email.endsWith(suffix)) || Boolean(identity.hd);
 }
 
-function consumeInvite(store, token) {
-  if (typeof token !== "string" || !INVITE_TOKEN.test(token)) return null;
-  return store.invites.consume(sha256Hex(token));
-}
-
-// The person id when that person exists and no account holds it yet, else null.
-async function freePerson(store, personId) {
-  if (!personId) return null;
-  const [person, holder] = await Promise.all([
-    store.get("people", personId),
-    store.accounts.getByPersonId(personId),
-  ]);
-  return person && !holder ? personId : null;
-}
-
-async function linkIfFree(store, account, personId) {
-  if (account.personId || !(await freePerson(store, personId))) return account;
-  try {
-    return await store.accounts.linkPerson(account.id, personId);
-  } catch (error) {
-    if (error?.code === "conflict") return account;
-    throw error;
-  }
-}
+const inviteHash = (token) =>
+  typeof token === "string" && INVITE_TOKEN.test(token) ? sha256Hex(token) : null;
 
 // Creates the account. Two tabs signing in at once can race: when the Google sub already exists
 // the other tab won and its account is used; when the person was linked meanwhile, `fallback`
@@ -95,87 +76,116 @@ async function createAccount(store, identity, fields, fallback = null) {
   }
 }
 
+// What a pending account became when another request or an admin changed it first: still in
+// (another tab let it in: "existing"), or shut out ("disabled").
+async function changedMeanwhile(store, accountId) {
+  const account = await store.accounts.get(accountId);
+  return { account, decision: account?.status === "disabled" ? "disabled" : "existing" };
+}
+
+// The roster lets a pending account in when Google hosts its address and the person it names
+// is free: linked and made active in one store call, only while the account is still pending.
 async function activateFromRoster(store, account, identity) {
   if (!googleHostsEmail(identity)) return null;
   const match = await findRosterMatch(store, identity);
   if (!match) return null;
-  const holder = await store.accounts.getByPersonId(match.person.id);
-  if (holder && holder.id !== account.id) return null;
+  let result;
   try {
-    await store.accounts.linkPerson(account.id, match.person.id);
+    result = await store.accounts.activateFromRoster(account.id, {
+      personId: match.person.id,
+      verifiedVia: rosterVia(match),
+    });
   } catch (error) {
+    // Another account linked the person at the same moment.
     if (error?.code === "conflict") return null;
     throw error;
   }
-  const updated = await store.accounts.update(account.id, {
-    status: "active",
-    verifiedVia: rosterVia(match),
-  });
-  return { account: updated, decision: "roster" };
+  if (result.status !== "pending") return changedMeanwhile(store, account.id);
+  return result.account ? { account: result.account, decision: "roster" } : null;
 }
 
-// Links an account that an invite has just let in to the invite's person, when it names a free
-// one. A code typed after sign-in (handlers/auth.js) gets here once store.invites.redeemCode has
-// made the account active.
-export async function linkInvitePerson(store, account, invite) {
-  const linked = await linkIfFree(store, account, invite.personId);
-  return { account: linked, decision: "invite", inviteId: invite.id };
-}
-
-// Lets a pending account in with an invite link it has just used up: active with the invite's
-// role, and linked to the invite's person when it names a free one.
-async function activateWithInvite(store, account, invite) {
-  const active = await store.accounts.update(account.id, {
-    status: "active",
-    role: invite.role,
-    verifiedVia: "invite",
-  });
-  return linkInvitePerson(store, active, invite);
-}
-
+// An invite link lets a pending account in: a use is taken, the account made active with the
+// invite's role and linked to the invite's person, all in one store call, only while the
+// account is still pending (store.invites.redeemLink, the same as a typed code's redeemCode).
+// An invite whose person another account holds lets nobody in; the reason goes to the audit
+// log as inviteRefused.
 async function activateFromInvite(store, account, inviteToken) {
-  const invite = await consumeInvite(store, inviteToken);
-  return invite ? activateWithInvite(store, account, invite) : null;
+  const hash = inviteHash(inviteToken);
+  if (!hash) return null;
+  let result;
+  try {
+    result = await store.invites.redeemLink(hash, account.id);
+  } catch (error) {
+    // Another account linked the invite's person at the same moment: as if it held them.
+    if (error?.code === "conflict") return { refused: "person_taken" };
+    throw error;
+  }
+  if (result.status !== "pending") return changedMeanwhile(store, account.id);
+  if (!result.invite) return result.refused ? { refused: result.refused } : null;
+  const active = await store.accounts.get(account.id);
+  return { account: active, decision: "invite", inviteId: result.invite.id };
 }
 
+// The pending answer, with why an invite that came along didn't let the account in.
+function pendingResult(account, decision, fromInvite) {
+  return fromInvite?.refused
+    ? { account, decision, inviteRefused: fromInvite.refused }
+    : { account, decision };
+}
+
+// The refresh lands only while the account still has this Google ID: when its member moved it
+// to another Google account meanwhile (POST /me/google), this Google account has none now and
+// signs in as a first-timer, so it never gets a session for the moved account or writes its
+// old email back over the new one.
 async function signInExisting(store, existing, identity, inviteToken) {
   if (existing.status === "disabled") return { account: existing, decision: "disabled" };
-  const account = await store.accounts.update(existing.id, profileFields(identity));
+  let account;
+  try {
+    account = await store.accounts.update(existing.id, profileFields(identity), {
+      expectedGoogleSub: identity.sub,
+    });
+  } catch (error) {
+    if (error?.details?.reason === "google_changed") return signInNew(store, identity, inviteToken);
+    throw error;
+  }
   if (account.status !== "pending") return { account, decision: "existing" };
   const fromRoster = await activateFromRoster(store, account, identity);
   if (fromRoster) return fromRoster;
   const fromInvite = await activateFromInvite(store, account, inviteToken);
-  return fromInvite ?? { account, decision: "pending" };
+  if (fromInvite?.decision) return fromInvite;
+  return pendingResult(account, "pending", fromInvite);
 }
 
+// A first sign-in. The roster's match is made active at once; anyone else (someone whose roster
+// profile another account holds included) starts as a pending account, which an invite link
+// then lets in exactly as it would an existing one.
 async function signInNew(store, identity, inviteToken) {
   const match = await findRosterMatch(store, identity);
   if (match && googleHostsEmail(identity)) {
     const holder = await store.accounts.getByPersonId(match.person.id);
-    if (holder) {
-      return {
-        account: await createAccount(store, identity, PROFILE_TAKEN),
-        decision: "roster_taken",
-      };
-    }
-    const fields = { personId: match.person.id, status: "active", verifiedVia: rosterVia(match) };
+    const fields = holder
+      ? PROFILE_TAKEN
+      : { personId: match.person.id, status: "active", verifiedVia: rosterVia(match) };
     const account = await createAccount(store, identity, fields, PROFILE_TAKEN);
-    return { account, decision: account.status === "active" ? "roster" : "roster_taken" };
+    if (!holder && account.status === "active") return { account, decision: "roster" };
+    if (account.status !== "pending") return { account, decision: "roster_taken" };
+    // Someone else holds the roster's profile: an invite link that came along still lets the
+    // account in, as it would at the next sign-in.
+    const fromInvite = await activateFromInvite(store, account, inviteToken);
+    if (fromInvite?.decision) return fromInvite;
+    return pendingResult(account, "roster_taken", fromInvite);
   }
-  const invite = await consumeInvite(store, inviteToken);
-  if (invite) {
-    const personId = await freePerson(store, invite.personId);
-    const fields = { personId, role: invite.role, status: "active", verifiedVia: "invite" };
-    const account = await createAccount(store, identity, fields, { ...fields, personId: null });
-    return { account, decision: "invite", inviteId: invite.id };
+  const account = await createAccount(store, identity, {});
+  // Another tab of the same person created the account first and may have let it in already.
+  if (account.status !== "pending") {
+    return { account, decision: account.status === "disabled" ? "disabled" : "existing" };
   }
-  if (match) {
-    return {
-      account: await createAccount(store, identity, NOT_HOSTED),
-      decision: "roster_unconfirmed",
-    };
-  }
-  return { account: await createAccount(store, identity, {}), decision: "pending" };
+  const fromInvite = await activateFromInvite(store, account, inviteToken);
+  if (fromInvite?.decision) return fromInvite;
+  if (!match) return pendingResult(account, "pending", fromInvite);
+  // On the roster with an address Google doesn't host: pending, with a note for the admins.
+  const noted = await store.accounts.update(account.id, { requestNote: NOT_HOSTED.requestNote });
+  return pendingResult(noted, "roster_unconfirmed", fromInvite);
 }
 
 export async function decideSignIn(store, identity, { inviteToken = null } = {}) {

@@ -126,6 +126,13 @@ function InviteForm({ people, classes, onCreated }) {
             </option>
           ))}
         </select>
+        {form.personId && (
+          <small className="portal-admin-field-hint">
+            It only works while no other account has this profile, so nobody else gets in with it. A
+            disabled account still has its profile: use Move a profile here on the new account
+            instead.
+          </small>
+        )}
         <FieldNote error={error} name="personId" />
       </label>
       <div className="portal-admin-row">

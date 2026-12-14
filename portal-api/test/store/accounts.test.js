@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { inviteCodeHash } from "../../lib/auth/inviteCode.js";
+import { decideSignIn } from "../../lib/auth/signIn.js";
 import { minimal, newId, testDatabase } from "./helpers.js";
 
 const db = testDatabase();
@@ -367,5 +368,259 @@ describe("invites", () => {
     ]);
     const newer = await store.invites.create(inviteFields({ label: "Newer" }));
     expect((await store.invites.list()).map((invite) => invite.id)).toEqual([newer.id, older.id]);
+  });
+});
+
+// Requests that overlap on Postgres: a second connection holds a row the way an admin's change
+// or another request would, and the store call under test has to wait for it and then respect
+// what it finds.
+describe("sign-in, Google and profile moves under concurrency", () => {
+  // Runs `statement` in an open transaction on another connection, starts `work` (which must
+  // wait for the row lock), commits, and returns what `work` gave.
+  async function whileHeld(statement, params, work) {
+    const client = await db.sql.connect();
+    try {
+      await client.query("begin");
+      await client.query(statement, params);
+      const pending = work();
+      await waitForLockWait();
+      await client.query("commit");
+      return await pending;
+    } finally {
+      client.release();
+    }
+  }
+
+  // Until a backend of the test database is waiting on a lock.
+  async function waitForLockWait() {
+    for (let tries = 0; tries < 200; tries += 1) {
+      const { rows } = await db.sql.query(
+        "select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'",
+      );
+      if (rows[0].n > 0) return;
+      await new Promise((resolve) => {
+        setTimeout(resolve, 10);
+      });
+    }
+    throw new Error("Nothing waited for the held row.");
+  }
+
+  const inviteFor = (fields = {}) =>
+    db.store.invites.create({
+      tokenHash: tokenHash(),
+      codeHash: tokenHash(),
+      label: "Race",
+      maxUses: 5,
+      expiresAt: inDays(7),
+      ...fields,
+    });
+
+  it("leaves an account disabled when an admin disables it during a roster sign-in", async () => {
+    const { store } = db;
+    const person = await store.create("people", minimal("people"));
+    const account = await store.accounts.create(googleAccount());
+    const result = await whileHeld(
+      "update accounts set status = 'disabled' where id = $1",
+      [account.id],
+      () =>
+        store.accounts.activateFromRoster(account.id, {
+          personId: person.id,
+          verifiedVia: "roster_email",
+        }),
+    );
+    expect(result).toEqual({ status: "disabled", account: null });
+    expect(await store.accounts.get(account.id)).toMatchObject({
+      status: "disabled",
+      personId: null,
+    });
+  });
+
+  it("leaves an account disabled when an admin disables it during an invite link sign-in", async () => {
+    const { store } = db;
+    const fields = { tokenHash: tokenHash() };
+    await inviteFor(fields);
+    const account = await store.accounts.create(googleAccount());
+    const result = await whileHeld(
+      "update accounts set status = 'disabled' where id = $1",
+      [account.id],
+      () => store.invites.redeemLink(fields.tokenHash, account.id),
+    );
+    expect(result).toEqual({ status: "disabled", invite: null, refused: null });
+    expect(await store.accounts.get(account.id)).toMatchObject({ status: "disabled" });
+    expect(await store.invites.findByTokenHash(fields.tokenHash)).toMatchObject({ uses: 0 });
+  });
+
+  it("takes one use when one account's link and code arrive together", async () => {
+    const { store } = db;
+    const link = { tokenHash: tokenHash() };
+    const code = { codeHash: tokenHash() };
+    await inviteFor(link);
+    await inviteFor(code);
+    for (let round = 0; round < 5; round += 1) {
+      const account = await store.accounts.create(googleAccount());
+      const results = await Promise.all([
+        store.invites.redeemLink(link.tokenHash, account.id),
+        store.invites.redeemCode(code.codeHash, account.id),
+      ]);
+      expect(results.filter((result) => result.invite)).toHaveLength(1);
+      expect(results.map((result) => result.status).sort()).toEqual(["active", "pending"]);
+    }
+    const uses = (await store.invites.list()).reduce((sum, invite) => sum + invite.uses, 0);
+    expect(uses).toBe(5);
+  });
+
+  it("lets one of two accounts in when their invites name the same person at once", async () => {
+    const { store } = db;
+    const person = await store.create("people", minimal("people"));
+    const first = { codeHash: tokenHash(), personId: person.id };
+    const second = { tokenHash: tokenHash(), personId: person.id };
+    await inviteFor(first);
+    await inviteFor(second);
+    const [one, two] = await Promise.all([
+      store.accounts.create(googleAccount()),
+      store.accounts.create(googleAccount()),
+    ]);
+    const settle = (promise) =>
+      promise.then(
+        (value) => ({ value }),
+        (error) => ({ error: error.code }),
+      );
+    const results = await Promise.all([
+      settle(store.invites.redeemCode(first.codeHash, one.id)),
+      settle(store.invites.redeemLink(second.tokenHash, two.id)),
+    ]);
+    const inside = results.filter((result) => result.value?.invite);
+    expect(inside).toHaveLength(1);
+    const other = results.find((result) => !result.value?.invite);
+    expect(other.error === "conflict" || other.value?.refused === "person_taken").toBe(true);
+    const accounts = await store.accounts.list();
+    expect(accounts.filter((account) => account.personId === person.id)).toHaveLength(1);
+    expect(accounts.filter((account) => account.status === "active")).toHaveLength(1);
+    const uses = (await store.invites.list()).reduce((sum, invite) => sum + invite.uses, 0);
+    expect(uses).toBe(1);
+  });
+
+  it("gives a Google account to one of two accounts moving to it at once", async () => {
+    const { store } = db;
+    const [one, two] = await Promise.all([
+      store.accounts.create(googleAccount({ status: "active" })),
+      store.accounts.create(googleAccount({ status: "active" })),
+    ]);
+    const fresh = { googleSub: "g-contested", email: "contested@example.com" };
+    const results = await Promise.allSettled([
+      store.accounts.switchGoogle(one.id, fresh),
+      store.accounts.switchGoogle(two.id, fresh),
+    ]);
+    expect(results.map((result) => result.status).sort()).toEqual(["fulfilled", "rejected"]);
+    const refused = results.find((result) => result.status === "rejected").reason;
+    expect(refused).toMatchObject({ code: "conflict", details: { field: "googleSub" } });
+    const winner = results.find((result) => result.status === "fulfilled").value;
+    expect(await store.accounts.findByGoogleSub("g-contested")).toMatchObject({ id: winner.id });
+  });
+
+  it("waits for a disable, then refuses to move that account's Google sign-in", async () => {
+    const { store } = db;
+    const account = await store.accounts.create(googleAccount({ status: "active" }));
+    const result = await whileHeld(
+      "update accounts set status = 'disabled' where id = $1",
+      [account.id],
+      () =>
+        store.accounts
+          .switchGoogle(account.id, { googleSub: "g-late", email: "late@example.com" })
+          .catch((error) => error),
+    );
+    expect(result).toMatchObject({ code: "conflict", details: { reason: "not_active" } });
+    expect(await store.accounts.findByGoogleSub("g-late")).toBeNull();
+  });
+
+  it("keeps a sign-in's refresh off an account that moved to another Google account meanwhile", async () => {
+    const { store } = db;
+    const account = await store.accounts.create(googleAccount({ status: "active" }));
+    const result = await whileHeld(
+      "update accounts set google_sub = 'g-moved', email = 'moved@example.com' where id = $1",
+      [account.id],
+      () =>
+        store.accounts
+          .update(
+            account.id,
+            { email: account.email, name: "Old Name" },
+            { expectedGoogleSub: account.googleSub },
+          )
+          .catch((error) => error),
+    );
+    expect(result).toMatchObject({ code: "conflict", details: { reason: "google_changed" } });
+    expect(await store.accounts.get(account.id)).toMatchObject({
+      googleSub: "g-moved",
+      email: "moved@example.com",
+    });
+  });
+
+  it("gives no session to the old Google account when a switch lands during its sign-in", async () => {
+    const person = await db.store.create("people", minimal("people"));
+    const account = await db.store.accounts.create(
+      googleAccount({
+        googleSub: "g-old-pg",
+        email: "old@school.example",
+        personId: person.id,
+        status: "active",
+      }),
+    );
+    const accounts = {
+      ...db.store.accounts,
+      async findByGoogleSub(sub) {
+        const found = await db.store.accounts.findByGoogleSub(sub);
+        if (sub === "g-old-pg") {
+          await db.store.accounts.switchGoogle(account.id, {
+            googleSub: "g-new-pg",
+            email: "new@gmail.com",
+          });
+        }
+        return found;
+      },
+    };
+    const result = await decideSignIn(
+      { ...db.store, accounts },
+      { sub: "g-old-pg", email: "old@school.example", name: "Old", picture: null },
+    );
+    expect(result.account.id).not.toBe(account.id);
+    expect(result.account).toMatchObject({ googleSub: "g-old-pg", status: "pending" });
+    expect(await db.store.accounts.get(account.id)).toMatchObject({
+      googleSub: "g-new-pg",
+      email: "new@gmail.com",
+      status: "active",
+    });
+  });
+
+  it("moves a profile once when two admins move it to different accounts at once", async () => {
+    const { store } = db;
+    const person = await store.create("people", minimal("people"));
+    const holder = await store.accounts.create(
+      googleAccount({ personId: person.id, status: "active" }),
+    );
+    const [one, two] = await Promise.all([
+      store.accounts.create(googleAccount()),
+      store.accounts.create(googleAccount()),
+    ]);
+    const results = await Promise.allSettled(
+      [one, two].map((to) =>
+        store.accounts.moveProfile({
+          fromAccountId: holder.id,
+          toAccountId: to.id,
+          personId: person.id,
+        }),
+      ),
+    );
+    expect(results.map((result) => result.status).sort()).toEqual(["fulfilled", "rejected"]);
+    expect(results.find((result) => result.status === "rejected").reason).toMatchObject({
+      code: "conflict",
+      details: { reason: "moved" },
+    });
+    expect(await store.accounts.get(holder.id)).toMatchObject({
+      status: "disabled",
+      personId: null,
+    });
+    const linked = (await store.accounts.list()).filter((a) => a.personId === person.id);
+    expect(linked).toHaveLength(1);
+    expect(linked[0]).toMatchObject({ status: "active", verifiedVia: "admin" });
   });
 });

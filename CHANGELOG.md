@@ -31,6 +31,21 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
   alumni back to a listed status, and a delete, take the approval away, and the card's status
   says when an approved card is held back because the person is hidden or alumni. The
   privacy page says which fields a card shows.
+- Members keep their portal account when they leave Cornell. The Account page has a "Sign-in"
+  section that names the Google account they sign in with and moves the portal account to
+  another one ("Use another Google account"), such as a personal Gmail, before they lose the
+  school one. `POST /me/google` verifies the new ID token exactly as sign-in does and moves the
+  account's Google subject and email in one transaction, audited as `account.google` without the
+  token; only an active member's own Google session may do it (5 tries an hour), never the
+  brother or admin password, and a Google account that already has a portal account, or the one
+  they already use, is refused. The old Google account no longer signs in to it, and the
+  session stays. A "Contact email" section shows the email on their profile, says it is where the
+  chapter reaches them and that a school address should change before they lose it, and saves a
+  new one with the profile's version. For a member who already lost access, an admin moves the
+  profile to the new Google account they signed in with: "Move a profile here" on the Admin
+  page's Accounts, or `POST /admin/accounts/:id/move`, asks first, then links the new account and
+  unlinks and disables the old one in one transaction, audited as `account.move`. The portal
+  API README has a new "When a member loses their Google account" section.
 
 - Invite codes, so members get in without waiting for an admin. Every member invite now also
   has an 8-character code from Crockford's base32 (no I, L, O or U), shown once as `XXXX-XXXX`
@@ -399,6 +414,27 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
   portal stops showing the deck link and the "Looking for" row to readers.
 
 ### Fixed
+
+- Sign-in races in the invite link and roster paths. A pending account's invite link now takes
+  its use and activates the account in one transaction that holds the account and goes ahead
+  only while it is still pending, as a typed code does, so a link and a code sent at once take
+  one use, not one of each. Roster and link sign-ins no longer turn back on an account an admin
+  disabled while they ran: the roster path links the person and activates in one transaction
+  too. An invite that names a person another account already holds no longer lets anyone in
+  unlinked: its code gets the usual "That code doesn't work" answer and its link leaves the
+  account pending, without taking a use, and the Admin page says a person-named invite only works
+  while that person is free. `POST /auth/code` answers `401` instead of the disabled `403` when
+  the account is gone by the time the code is checked.
+
+- A sign-in with the old Google account that overlaps a move to a new one (`POST /me/google`)
+  no longer gets a session for the moved account or writes the old email back over the new
+  one: a sign-in refreshes the account only while it still has the Google ID it was found by,
+  and otherwise signs in as a newcomer. A move's `account.google` audit entry now records the
+  old and new email. In linking mode the Sign-in section says how to pick another account on
+  Google's button, which usually offers the one already in use. A first sign-in whose roster
+  profile another account holds now uses an invite link that came with it, as a second sign-in
+  already did. The invite form and the portal API README say that a disabled account still
+  holds its profile, so a person-named invite won't free it; use Move a profile here instead.
 
 - Admin, Accounts no longer offers Remove admin or Disable on the admin's own row, which the
   API always refused; a hint says another admin has to make that change.

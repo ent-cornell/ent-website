@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { SCHEMA } from "../../../portal-api/lib/schema.js";
+import { ContactEmail, SignInAccount } from "./AccountSettings";
 import { api, waitMessage } from "./api";
 import GoogleSignIn from "./GoogleSignIn";
 import { useGoogleSignIn, useInvite } from "./invite";
@@ -408,6 +409,9 @@ function MemberProfile() {
   };
 
   const { account, person } = me;
+  // Moving to another Google account changes the account, not the profile.
+  const switched = (result) => setMe((current) => ({ ...current, account: result.account }));
+  const signIn = account && <SignInAccount account={account} onSwitched={switched} />;
   if (!person) {
     return (
       <>
@@ -419,6 +423,7 @@ function MemberProfile() {
           onSaved={(result) => saved(result, "Your profile is in the directory.")}
           onCancel={() => {}}
         />
+        {signIn}
       </>
     );
   }
@@ -482,6 +487,12 @@ function MemberProfile() {
           >
             Edit profile
           </button>
+          <ContactEmail
+            person={person}
+            onSaved={(result) => saved(result, "Your contact email is saved.")}
+            onRefresh={refresh}
+          />
+          {signIn}
         </div>
       )}
     </>

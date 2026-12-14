@@ -35,7 +35,7 @@ export async function createPortal(env = {}, { blob } = {}) {
     });
   }
 
-  return { ...caller, handle, signIn, admin: () => caller.login(ADMIN_PASSWORD) };
+  return { ...caller, handle, google, signIn, admin: () => caller.login(ADMIN_PASSWORD) };
 }
 
 // Creates a record through the API as `cookie` and returns it.

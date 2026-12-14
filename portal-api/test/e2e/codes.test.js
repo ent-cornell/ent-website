@@ -98,6 +98,60 @@ describe("invite codes", () => {
     expect(redeemed).toHaveLength(1);
   });
 
+  it("take one use in all when one account's link and code arrive at once", async () => {
+    const portal = await createPortal();
+    const admin = await portal.admin();
+    const make = (label) =>
+      portal.call("POST", "admin/invites", { cookie: admin, body: { label, maxUses: 5 } });
+    const [link, code] = [await make("Link"), await make("Code")];
+    for (let round = 0; round < 4; round += 1) {
+      const who = { sub: `g-both-${round}`, email: `both${round}@example.com` };
+      const pending = await portal.signIn(who);
+      expect(pending.json.status).toBe("pending");
+      const [byLink, byCode] = await Promise.all([
+        portal.signIn(who, link.json.token),
+        portal.call("POST", "auth/code", {
+          cookie: pending.cookie,
+          body: { code: code.json.code },
+        }),
+      ]);
+      expect(byLink.json.status).toBe("active");
+      expect([200, 409]).toContain(byCode.status);
+    }
+    const { rows } = await db.sql.query("select coalesce(sum(uses), 0)::int as uses from invites");
+    expect(rows[0].uses).toBe(4);
+  });
+
+  it("turn away a person-named invite's code while another account holds that person", async () => {
+    const portal = await createPortal();
+    const admin = await portal.admin();
+    const person = await created(portal, admin, "people", {
+      name: "Held Brother",
+      status: "active",
+      email: "held@gmail.com",
+    });
+    const holder = await portal.signIn({ sub: "g-held", email: "held@gmail.com" });
+    expect(holder.json).toMatchObject({ decision: "roster", account: { personId: person.id } });
+    const made = await portal.call("POST", "admin/invites", {
+      cookie: admin,
+      body: { label: "For Held Brother", personId: person.id },
+    });
+    const stranger = await portal.signIn({ sub: "g-stranger", email: "stranger@example.com" });
+    const result = await portal.call("POST", "auth/code", {
+      cookie: stranger.cookie,
+      body: { code: made.json.code },
+    });
+    expect(result.status).toBe(400);
+    expect(result.json.error.message).toBe(WRONG);
+    const linked = await portal.signIn(
+      { sub: "g-stranger", email: "stranger@example.com" },
+      made.json.token,
+    );
+    expect(linked.json).toMatchObject({ status: "pending", decision: "pending" });
+    const { rows } = await db.sql.query("select uses from invites");
+    expect(rows).toEqual([{ uses: 0 }]);
+  });
+
   it("stops an account after 5 tries in 15 minutes", async () => {
     const portal = await createPortal();
     const pending = await portal.signIn({ sub: "g-code-3", email: "guess@example.com" });

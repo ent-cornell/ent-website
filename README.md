@@ -122,7 +122,7 @@ flowchart LR
 | `/portal/resources`     | `src/components/portal/Resources.jsx`      | Useful links and documents; members add and edit them                                |
 | `/portal/connections`   | `src/components/portal/Connections.jsx`    | Graph of who shares interests, ventures, majors, classes and e-boards                |
 | `/portal/history`       | `src/components/portal/History.jsx`        | Past e-boards, pitch comps and pledge classes                                        |
-| `/portal/account`       | `src/components/portal/Account.jsx`        | Your profile: edit it, set your photo, confirm what was filled in for you, sign out  |
+| `/portal/account`       | `src/components/portal/Account.jsx`        | Your profile, photo, contact email and the Google account you sign in with; sign out |
 | `/portal/admin`         | `src/components/portal/Admin.jsx`          | Accounts, ventures to approve for entcornell.com, invites, settings; admins only     |
 | `/portal/join`          | `src/App.jsx`                              | Invite links land here; the portal keeps the invite and redirects to `/portal`       |
 | `/newsletter/:id`       | `src/components/NewsletterPage.jsx`        | One issue, with a full-screen reader                                                 |
@@ -154,7 +154,21 @@ session and the portal's data once for every page.
 
 Members edit professionals, interactions and resources from the pages that list them, and set
 their own photo on the Account page from a picture they upload there (the API links only a
-member's own uploads). An edit sends only the fields that changed, with the
+member's own uploads).
+
+Members keep their portal account when they leave Cornell. Under the profile, the Account page
+(`AccountSettings.jsx`) has two sections. "Contact email" is the email on their profile, where
+the chapter reaches them, with a reminder to change it before they lose a school address.
+"Sign-in" names the Google account they sign in with, and "Use another Google account" moves
+the portal account to another one, such as a personal Gmail: they sign in to it with Google's
+button, the API checks its token as it does at sign-in and moves the account (`POST /me/google`),
+and from then on only the new Google account signs them in; the profile and the session stay.
+A Google account that already has a portal account of its own is refused with a note to ask an
+admin. For someone who already lost access, an admin moves the profile instead: they sign in
+with a new Google account, and on the Admin page's Accounts, "Move a profile here" on that
+account picks the profile, asks first, and moves it (`POST /admin/accounts/:id/move`), which
+also unlinks and disables the account that held it. A person-named invite says, when it is
+made, that it only works while no other account has that profile. An edit sends only the fields that changed, with the
 record's version in `If-Match`: when someone else saved first, the page loads the newest
 version, keeps what was typed and saves only those changes again. Admins also see a Delete
 button under each edit form, the venture form included, and on each person's profile
