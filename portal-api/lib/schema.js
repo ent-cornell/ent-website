@@ -53,6 +53,19 @@ export const PERSON_STATUS = [
 // Alumni leave it.
 export const SITE_PERSON_STATUSES = ["active", "new_member", "away"];
 
+// Whether a person's card is on the Brothers page today (GET /public/people lists them): a
+// live current member, not hidden, who shows the card and whom an admin approved.
+export function isSiteCardShown(person) {
+  return Boolean(
+    person &&
+    !person.deletedAt &&
+    !person.hidden &&
+    person.showOnSite &&
+    person.siteApprovedAt &&
+    SITE_PERSON_STATUSES.includes(person.status),
+  );
+}
+
 export const OPEN_TO = [
   { value: "coffee_chats", label: "Coffee chats" },
   { value: "mentoring", label: "Mentoring" },
@@ -181,6 +194,8 @@ export const RESOURCE_CATEGORIES = [
 // someone else's profile; a member may set them on their own. Fields marked `ownOnly` follow
 // the same rule: a member's own choices about their public card.
 // Fields marked `membersOnly` are left out for sessions that only know the shared password.
+// Fields marked `cardOnly` (a card's note and class order, which admins write) reach anyone but
+// an admin only while the card is on the Brothers page (isSiteCardShown), and the member's own.
 const SOURCES = { type: "sources", label: "Sources" };
 
 export const SCHEMA = {
@@ -262,8 +277,21 @@ export const SCHEMA = {
       siteRoleOrder: { type: "int", label: "E-board order", min: 0, max: 999, adminOnly: true },
       // A short line the card shows above the name ("Currently Away"), and where the card comes
       // in its pledge class, lowest first. Only admins set them.
-      siteNote: { type: "string", label: "Card note on entcornell.com", max: 60, adminOnly: true },
-      siteOrder: { type: "int", label: "Order in pledge class", min: 0, max: 999, adminOnly: true },
+      siteNote: {
+        type: "string",
+        label: "Card note on entcornell.com",
+        max: 60,
+        adminOnly: true,
+        cardOnly: true,
+      },
+      siteOrder: {
+        type: "int",
+        label: "Order in pledge class",
+        min: 0,
+        max: 999,
+        adminOnly: true,
+        cardOnly: true,
+      },
       // As for ventures: not a column. A member's change to their name or photo, or turning their
       // email on, takes the approval away (siteApprovalChange); see the README.
       siteApproved: {

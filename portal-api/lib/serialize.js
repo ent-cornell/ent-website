@@ -5,8 +5,10 @@
 //     profile, and deleted ones) don't exist: no record of theirs, no link to them (a big
 //     becomes null, a list loses the id), and no name of theirs as a record's author;
 //   - the brother password never sees a membersOnly field, anywhere;
+//   - a cardOnly field (a card's note and class order) reaches non-admins only while the card
+//     is on the Brothers page, and the member on their own profile;
 //   - an account's google sub only reaches admins, its email only itself and admins.
-import { SCHEMA, SITE_APPROVAL } from "./schema.js";
+import { SCHEMA, SITE_APPROVAL, isSiteCardShown } from "./schema.js";
 import { canChangeVenture, canSeeRecord, isAdmin } from "./access.js";
 
 // What createdBy and updatedBy say when the viewer can't see the person who wrote.
@@ -44,6 +46,7 @@ function viewFields(fields, record, rules) {
   for (const [key, value] of Object.entries(record)) {
     const spec = Object.hasOwn(fields, key) ? fields[key] : null;
     if (spec?.membersOnly && rules.stripMembersOnly) continue;
+    if (spec?.cardOnly && rules.stripCardOnly) continue;
     out[key] = spec ? viewValue(spec, value, rules) : value;
   }
   return out;
@@ -94,8 +97,12 @@ export function serializeRecord(collection, record, view) {
       ? { ...approval, canEdit: canChangeVenture(view.principal, record, view.seesPerson) }
       : approval;
   if (view.admin) return { ...record, ...access };
+  const own = view.principal.account?.personId ?? null;
   const out = viewFields(SCHEMA[collection]?.fields ?? {}, record, {
     stripMembersOnly: view.principal.kind === "password",
+    // A card's note and class order: only while the card is public, or on the member's own.
+    stripCardOnly:
+      collection === "people" && !isSiteCardShown(record) && (own === null || record.id !== own),
     seesPerson: view.seesPerson,
   });
   delete out.siteApprovedBy;

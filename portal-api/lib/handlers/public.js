@@ -18,7 +18,7 @@ import { SIGNED_OUT } from "../auth/principal.js";
 import { notFound } from "../http/errors.js";
 import { API_PREFIX } from "../http/request.js";
 import { PHOTO_ID, recordIdPattern } from "../ids.js";
-import { SITE_PERSON_STATUSES, isSitePhoto } from "../schema.js";
+import { isSiteCardShown, isSitePhoto } from "../schema.js";
 import { viewFor } from "../serialize.js";
 
 // Browsers keep an answer a minute and the CDN five, so a venture taken off the site leaves the
@@ -122,9 +122,6 @@ export async function getPublicLogo(ctx) {
 
 // People ------------------------------------------------------------------------------------
 
-// Current members: alumni leave the Brothers page.
-const PUBLIC_STATUSES = new Set(SITE_PERSON_STATUSES);
-
 // The person fields the public page gets as they are stored.
 const PUBLIC_PERSON_FIELDS = [
   "id",
@@ -142,15 +139,7 @@ const PUBLIC_PERSON_FIELDS = [
   "photoFocus",
 ];
 
-const isShownPerson = (person) =>
-  Boolean(
-    person &&
-    !person.deletedAt &&
-    !person.hidden &&
-    person.showOnSite &&
-    person.siteApprovedAt &&
-    PUBLIC_STATUSES.has(person.status),
-  );
+const isShownPerson = isSiteCardShown;
 
 // A file in the site's image folders as stored, an uploaded photo as the public route that
 // serves it, or null.

@@ -17,7 +17,11 @@
 //   for an admin in Admin, entcornell.com.
 // It is a one-time import: anyone an earlier run brought in, or with any card choice already
 // (shown, email, photo position, role, note, class order, approval), is left as they are, so a second run never
-// undoes a member's or an admin's later choice. --dry-run writes nothing.
+// undoes a member's or an admin's later choice. The one thing a later run does to someone an
+// earlier run brought in: when their card is still approved by "brothers page" but its name,
+// text or photo no longer matches the page, it takes that approval off, since the API that
+// served before migration 0011 let members edit a card without losing it. --dry-run writes
+// nothing.
 // It prints counts and the names of the entries it could not match, left unapproved, left
 // without their email or skipped as not current members: those names come from the public file,
 // never from the database. --data reads another file of the same shape (the tests use one with
@@ -163,15 +167,28 @@ function plan(person, entries) {
   const emails = entries.map((entry) => lower(entry.email)).filter(Boolean);
   const emailMatches = emails.length > 0 && emails.every((email) => email === lower(person.email));
   if (emailMatches) patch.showEmailOnSite = true;
-  // An e-board member's two entries can show different photos or text (an e-board and a class
-  // card). The portal's one card is fine when its text is one entry's and its photo one entry's,
-  // not necessarily the same one: the page already shows both.
-  const photo = clean(patch.photo ?? person.photo);
-  const photoShown = entries.some((entry) => clean(entry.image) === photo);
-  const same = photoShown && entries.some((entry) => !differs(entry, person));
+  const same = matchesPage(person, entries, patch.photo);
   if (same) patch.siteApproved = true;
   return { patch, emailDiffers: emails.length > 0 && !emailMatches, same };
 }
+
+// Whether the card the portal would show is the page's. An e-board member's two entries can
+// show different photos or text (an e-board and a class card). The portal's one card is fine
+// when its text is one entry's and its photo one entry's, not necessarily the same one: the
+// page already shows both.
+function matchesPage(person, entries, photoToSet) {
+  const photo = clean(photoToSet ?? person.photo);
+  const photoShown = entries.some((entry) => clean(entry.image) === photo);
+  return photoShown && entries.some((entry) => !differs(entry, person));
+}
+
+// A card an earlier run approved whose name, text or photo has changed since without the
+// approval going away. The API from before migration 0011 serves until the new code is
+// deployed and knows nothing of approvals, so a member's edit through it keeps one.
+const approvalStale = (person, entries) =>
+  person.siteApprovedBy === ACTOR &&
+  Boolean(person.siteApprovedAt) &&
+  !matchesPage(person, entries);
 
 // The people earlier runs brought in, from the audit log's brothers-page entries.
 async function broughtIn(store) {
@@ -219,7 +236,21 @@ async function run({ dryRun, data }) {
     const waiting = [];
     const emailOff = [];
     let approved = 0;
+    const unapproved = [];
+    const unapprovedNames = [];
     for (const { person, entries: own } of found.values()) {
+      if (earlier.has(person.id) && approvalStale(person, own)) {
+        unapproved.push(person.id);
+        unapprovedNames.push(nameOf(own));
+        if (!dryRun) {
+          const off = validateRecord(
+            "people",
+            { siteApproved: false },
+            { mode: "patch", isAdmin: true },
+          );
+          await store.update("people", person.id, off, { actor: ACTOR });
+        }
+      }
       if (earlier.has(person.id) || hasCardChoice(person)) {
         left.push(person.id);
         continue;
@@ -245,13 +276,14 @@ async function run({ dryRun, data }) {
       emailOff: emailOff.length,
       notCurrent: notCurrent.length,
       left: left.length,
+      unapproved: unapproved.length,
       unmatched: unmatched.length,
     };
     if (!dryRun) {
       await store.audit.append({
         actor: ACTOR,
         action: "brothers-page",
-        details: { ...counts, people: changed },
+        details: { ...counts, people: changed, unapprovedPeople: unapproved },
       });
     }
     const list = (label, names) => {
@@ -266,6 +298,10 @@ async function run({ dryRun, data }) {
     list("email left off (the portal's email is not the page's)", emailOff);
     list("not current members, left off", notCurrent);
     out(`  left as they are (brought in before, or chose already): ${counts.left}`);
+    list(
+      `approval ${dryRun ? "to take off" : "taken off"} (changed since the import)`,
+      unapprovedNames,
+    );
     list("not matched", unmatched);
     if (dryRun) out("Dry run: nothing was written.");
     return counts;
