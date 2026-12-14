@@ -95,7 +95,7 @@ export default function App() {
             <Route path="/portal/history" element={<PortalHistory />} />
             <Route path="/portal/account" element={<PortalAccount />} />
             <Route path="/portal/admin" element={<PortalAdmin />} />
-            {/* Invite links from the API land here; the gate reads ?invite= first. */}
+            {/* Invite links from the API land here; the portal takes the invite out first. */}
             <Route path="/portal/join" element={<Navigate to="/portal" replace />} />
           </Route>
         </Route>

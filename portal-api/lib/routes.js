@@ -97,7 +97,14 @@ export const ROUTES = compileRoutes([
     ...json,
   },
   { method: "POST", path: "auth/logout", handler: logout, access: "public", session: false },
-  { method: "GET", path: "auth/invite", handler: checkInvite, access: "public", session: false },
+  {
+    method: "POST",
+    path: "auth/invite",
+    handler: checkInvite,
+    access: "public",
+    session: false,
+    ...json,
+  },
 
   { method: "GET", path: "me", handler: getMe, access: "session" },
   { method: "POST", path: "me/profile", handler: createProfile, access: "write", ...json },

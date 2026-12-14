@@ -214,27 +214,93 @@ describe("Portal gate", () => {
 
   it("carries an invite link into the Google sign-in", async () => {
     mockGoogle();
-    const { user, fetch } = open("/portal/join?invite=made-up-token", {
+    const { user, fetch } = open("/portal/join#invite=made-up-token", {
       "GET auth/session": SIGNED_OUT,
-      "GET auth/invite": { valid: true, reason: null, label: "Xi class", pledgeClass: "Xi" },
+      "POST auth/invite": { valid: true, reason: null, label: "Xi class", pledgeClass: "Xi" },
       "POST auth/google": { ...MEMBER, decision: "invite" },
     });
     expect(await screen.findByText(/you're invited: xi class/i)).toBeInTheDocument();
+    expect(sent(fetch, "POST auth/invite").body).toEqual({ token: "made-up-token" });
     await user.click(screen.getByRole("button", { name: "Sign in with Google" }));
     expect(await screen.findByText("Member Directory")).toBeInTheDocument();
     expect(sent(fetch, "POST auth/google").body).toEqual({
       credential: "google-id-token",
       invite: "made-up-token",
     });
-    expect(window.location.search).toBe("");
+    expect(sessionStorage).toHaveLength(0);
   });
 
-  it("says when an invite link no longer works", async () => {
+  it("takes an invite's token out of the address before any API call", async () => {
+    const seen = [];
+    const { fetch } = open("/portal/join?invite=made-up-token", {
+      "GET auth/session": SIGNED_OUT,
+      "POST auth/invite": () => {
+        seen.push(window.location.href);
+        return { valid: true, reason: null, label: "Xi class", pledgeClass: "Xi" };
+      },
+    });
+    expect(await screen.findByText(/you're invited/i)).toBeInTheDocument();
+    for (const [url, init] of fetch.mock.calls) {
+      expect(url).not.toContain("made-up-token");
+      expect(init.referrerPolicy).toBe("strict-origin");
+    }
+    expect(seen.length).toBeGreaterThan(0);
+    for (const href of seen) expect(href).not.toContain("made-up-token");
+    expect(window.location.href).not.toContain("made-up-token");
+  });
+
+  it("says when an invite link no longer works, and forgets it", async () => {
     open("/portal?invite=old-token", {
       "GET auth/session": SIGNED_OUT,
-      "GET auth/invite": { valid: false, reason: "expired", label: null, pledgeClass: null },
+      "POST auth/invite": { valid: false, reason: "expired", label: null, pledgeClass: null },
     });
     expect(await screen.findByText(/invite link has expired/i)).toBeInTheDocument();
+    expect(window.location.search).toBe("");
+    expect(sessionStorage).toHaveLength(0);
+  });
+
+  it("keeps an invite for a brother reading with the password", async () => {
+    mockGoogle();
+    const { user, fetch } = open("/portal/join#invite=made-up-token", {
+      "GET auth/session": READER,
+      "POST auth/invite": { valid: true, reason: null, label: "Xi class", pledgeClass: "Xi" },
+      "POST auth/google": { ...MEMBER, decision: "invite" },
+    });
+    expect(await screen.findByText("Member Directory")).toBeInTheDocument();
+    expect(window.location.pathname).toBe("/portal");
+    expect(await screen.findByText(/you're invited: xi class/i)).toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: "Sign in with Google" }));
+    await waitFor(() =>
+      expect(sent(fetch, "POST auth/google").body).toEqual({
+        credential: "google-id-token",
+        invite: "made-up-token",
+      }),
+    );
+    await waitFor(() => expect(screen.queryByText(/you're invited/i)).not.toBeInTheDocument());
+    expect(sessionStorage).toHaveLength(0);
+  });
+
+  it("sends a kept invite with the Google sign-in on the reader's Account page", async () => {
+    mockGoogle();
+    const { user, fetch } = open("/portal/join#invite=made-up-token", {
+      "GET auth/session": READER,
+      "POST auth/invite": { valid: true, reason: null, label: "Xi class", pledgeClass: "Xi" },
+      "POST auth/google": { ...MEMBER, decision: "invite" },
+    });
+    expect(await screen.findByText("Member Directory")).toBeInTheDocument();
+    const nav = screen.getByRole("navigation", { name: "Portal" });
+    await user.click(within(nav).getByRole("link", { name: "Account" }));
+    expect(await screen.findByText(/reading with the brother password/i)).toBeInTheDocument();
+    expect(await screen.findAllByText(/you're invited: xi class/i)).toHaveLength(1);
+    const buttons = await screen.findAllByRole("button", { name: "Sign in with Google" });
+    expect(buttons).toHaveLength(1);
+    await user.click(buttons[0]);
+    await waitFor(() =>
+      expect(sent(fetch, "POST auth/google").body).toEqual({
+        credential: "google-id-token",
+        invite: "made-up-token",
+      }),
+    );
   });
 
   it("lets a pending account say who it is, then sign out", async () => {

@@ -203,10 +203,23 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 
 ### Security
 
+- Invite tokens no longer travel in URLs. Invite links are now `/portal/join#invite=…`, so the
+  token after `#` never reaches a server; links with `?invite=` still work. The portal takes the
+  token out of the address before its first API call, keeps it in the tab's `sessionStorage`
+  until a Google sign-in uses it or the API calls it invalid, and checks it with the new
+  `POST /api/portal/auth/invite { token }`, which replaces `GET /auth/invite?token=`. Every
+  portal API call is sent with `referrerPolicy: "strict-origin"`.
 - The brother password no longer receives a venture's pitch deck, funding or what it is looking
   for, or what a member is looking for: `portal-api/lib/schema.js` marks them members-only, so
   the API leaves them out of every response to a password session, matches included, and the
   portal stops showing the deck link and the "Looking for" row to readers.
+
+### Fixed
+
+- An invite link opened by a brother already reading with the password is no longer lost on
+  the way to `/portal`: the invite note and a Google button show at the top of the portal, and
+  the Account page's Google sign-in sends the invite too, so the account joins instead of
+  waiting for an admin.
 
 ## 2026-11-10 (images)
 

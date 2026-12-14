@@ -4,6 +4,7 @@ import { afterEach } from "vitest";
 
 afterEach(() => {
   cleanup();
+  sessionStorage.clear();
 });
 
 // jsdom has no layout engine: pages call these on mount and when a dialog opens.

@@ -23,8 +23,8 @@ describe("an invite", () => {
     });
     expect(invite.status).toBe(201);
     const { token, url } = invite.json;
-    expect(url).toBe(`https://www.entcornell.com/portal/join?invite=${token}`);
-    const check = await portal.call("GET", `auth/invite?token=${token}`);
+    expect(url).toBe(`https://www.entcornell.com/portal/join#invite=${token}`);
+    const check = await portal.call("POST", "auth/invite", { body: { token } });
     expect(check.json).toMatchObject({ valid: true, label: "Xi class", pledgeClass: "Xi" });
 
     const who = { sub: "google-new-1", email: "new.member@example.com", name: "New Member" };
@@ -39,7 +39,7 @@ describe("an invite", () => {
     });
     expect(signIn.json.account).not.toHaveProperty("googleSub");
     const cookie = signIn.cookie;
-    const usedUp = await portal.call("GET", `auth/invite?token=${token}`);
+    const usedUp = await portal.call("POST", "auth/invite", { body: { token } });
     expect(usedUp.json).toMatchObject({ valid: false, reason: "used_up" });
     const late = await portal.signIn({ sub: "google-late", email: "late@example.com" }, token);
     expect(late.json).toMatchObject({ decision: "pending", status: "pending" });

@@ -1,7 +1,9 @@
 import { Suspense, useCallback, useEffect, useState } from "react";
-import { NavLink, Outlet, useLocation, useSearchParams } from "react-router-dom";
+import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { api, waitMessage } from "./api";
 import GoogleSignIn from "./GoogleSignIn";
+import { forgetInvite, takeInviteFromAddress, useGoogleSignIn, useInvite } from "./invite";
+import InviteNote from "./InviteNote";
 import { PortalProvider, usePortal } from "./PortalContext";
 import "./Portal.css";
 
@@ -16,13 +18,6 @@ const PAGES = [
   ["/portal/history", "History"],
   ["/portal/account", "Account"],
 ];
-
-const INVITE_PROBLEMS = {
-  expired: "This invite link has expired.",
-  revoked: "This invite link was turned off.",
-  used_up: "This invite link has been used up.",
-  unknown: "This invite link doesn't work.",
-};
 
 const PENDING_NOTES = {
   roster_taken: "Your email matches a profile that another account already uses.",
@@ -50,63 +45,6 @@ function useWait() {
     if (error.code === "rate_limited") setUntil(Date.now() + (error.retryAfter ?? 60) * 1000);
   }, []);
   return [Boolean(until), block];
-}
-
-// Invite links (/portal?invite=…) carry their token into the Google sign-in.
-function useInvite() {
-  const [params] = useSearchParams();
-  const token = params.get("invite");
-  const [invite, setInvite] = useState(null);
-  useEffect(() => {
-    if (!token) return undefined;
-    let live = true;
-    api.get(`auth/invite?token=${encodeURIComponent(token)}`).then(
-      (result) => live && setInvite(result),
-      (error) => live && setInvite({ valid: false, error }),
-    );
-    return () => {
-      live = false;
-    };
-  }, [token]);
-  return { token: invite?.valid ? token : null, invite: token ? invite : null };
-}
-
-function InviteNote({ invite }) {
-  if (!invite) return null;
-  if (invite.valid) {
-    return (
-      <p className="portal-invite">
-        You're invited{invite.label ? `: ${invite.label}` : ""}. Sign in with Google to join.
-      </p>
-    );
-  }
-  const problem = invite.error
-    ? messageFor(invite.error)
-    : (INVITE_PROBLEMS[invite.reason] ?? INVITE_PROBLEMS.unknown);
-  return (
-    <p className="portal-invite">{problem} You can still sign in and an admin will let you in.</p>
-  );
-}
-
-// Sends Google's ID token to the API, with the invite when there is one.
-function useGoogleSignIn(token, onError) {
-  const { startSession } = usePortal();
-  const [, setParams] = useSearchParams();
-  return useCallback(
-    async (credential) => {
-      try {
-        const session = await api.post(
-          "auth/google",
-          token ? { credential, invite: token } : { credential },
-        );
-        if (token) setParams({}, { replace: true });
-        await startSession(session);
-      } catch (error) {
-        onError(error);
-      }
-    },
-    [token, startSession, setParams, onError],
-  );
 }
 
 function SignIn() {
@@ -243,10 +181,38 @@ function Waiting() {
   );
 }
 
+// A brother reading with a password who opened an invite link: the invite and a Google button,
+// above every page but Account, which has its own.
+function ReaderInvite() {
+  const { session } = usePortal();
+  const { token, invite } = useInvite();
+  const [error, setError] = useState("");
+  const onCredential = useGoogleSignIn(token, (err) => setError(messageFor(err)));
+  const clientId = session.features?.google && session.features.googleClientId;
+  if (!invite) return null;
+  return (
+    <div className="portal-box portal-reader-invite">
+      <InviteNote invite={invite} />
+      {token && clientId && <GoogleSignIn clientId={clientId} onCredential={onCredential} />}
+      {error && (
+        <p className="portal-error" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function Frame() {
-  const { data, loadError, reload, isAdmin } = usePortal();
+  const { session, data, loadError, reload, isAdmin } = usePortal();
   const { pathname } = useLocation();
   const pages = isAdmin ? [...PAGES, ["/portal/admin", "Admin"]] : PAGES;
+  const member = session.kind === "account";
+
+  // A member who is already in has no use for an invite.
+  useEffect(() => {
+    if (member) forgetInvite();
+  }, [member]);
 
   let page;
   if (pathname.startsWith("/portal/admin") && !isAdmin) {
@@ -279,7 +245,10 @@ function Frame() {
           </NavLink>
         ))}
       </nav>
-      <main className="portal-main">{page}</main>
+      <main className="portal-main">
+        {!member && !pathname.startsWith("/portal/account") && <ReaderInvite />}
+        {page}
+      </main>
     </div>
   );
 }
@@ -297,6 +266,8 @@ function Gate() {
 // separate files that are only downloaded after signing in (see App.jsx); the data itself
 // comes from the portal API once the session can read it.
 export default function Portal() {
+  // Before the first API call, so no request's Referer carries an invite's token.
+  useState(takeInviteFromAddress);
   return (
     <div className="portal">
       {/* React moves this to <head>: search engines should not list the portal. */}

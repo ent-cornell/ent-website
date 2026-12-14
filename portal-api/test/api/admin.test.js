@@ -122,7 +122,7 @@ describe("invites", () => {
     expect(result.status).toBe(201);
     const { invite, token, url } = result.json;
     expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
-    expect(url).toBe(`https://www.entcornell.com/portal/join?invite=${token}`);
+    expect(url).toBe(`https://www.entcornell.com/portal/join#invite=${token}`);
     expect(invite).toMatchObject({
       label: "Xi class",
       pledgeClass: "Xi",
@@ -145,7 +145,7 @@ describe("invites", () => {
     const { cookie } = await app.adminAccount();
     const result = await app.call("POST", "admin/invites", { cookie, body: { label: "One" } });
     expect(result.json.invite).toMatchObject({ maxUses: 1, role: "member" });
-    expect(result.json.url.startsWith("https://preview.example/portal/join?invite=")).toBe(true);
+    expect(result.json.url.startsWith("https://preview.example/portal/join#invite=")).toBe(true);
     const bad = await app.call("POST", "admin/invites", {
       cookie,
       body: { label: "", maxUses: 501, expiresInDays: 61, role: "owner", personId: "p_zzzzzzzzzz" },
@@ -212,7 +212,7 @@ describe("invites", () => {
       body: { role: "member" },
     });
     expect(demoted.status).toBe(200);
-    const check = (token) => app.call("GET", `auth/invite?token=${token}`);
+    const check = (token) => app.call("POST", "auth/invite", { body: { token } });
     expect((await check(open.json.token)).json).toMatchObject({ valid: false, reason: "revoked" });
     expect((await check(kept.json.token)).json.valid).toBe(true);
     const [entry] = await app.store.audit.list({ limit: 1 });
@@ -239,7 +239,7 @@ describe("invites", () => {
       body: { label: "Xi class", pledgeClass: "Xi" },
     });
     for (let check = 0; check < 3; check += 1) {
-      const result = await app.call("GET", `auth/invite?token=${json.token}`);
+      const result = await app.call("POST", "auth/invite", { body: { token: json.token } });
       expect(result.json).toEqual({
         valid: true,
         reason: null,
@@ -249,8 +249,14 @@ describe("invites", () => {
       });
     }
     expect((await app.store.invites.list())[0].uses).toBe(0);
-    const unknown = await app.call("GET", "auth/invite?token=AAAAAAAAAAAAAAAAAAAAAAAA");
+    const unknown = await app.call("POST", "auth/invite", {
+      body: { token: "AAAAAAAAAAAAAAAAAAAAAAAA" },
+    });
     expect(unknown.json).toMatchObject({ valid: false, reason: "unknown", label: null });
+    // The token never travels in a URL: the old query form is gone.
+    const inQuery = await app.call("GET", `auth/invite?token=${json.token}`);
+    expect(inQuery.status).not.toBe(200);
+    expect(inQuery.json).not.toHaveProperty("valid");
   });
 
   it("are listed and revoked", async () => {
@@ -264,7 +270,7 @@ describe("invites", () => {
     expect(list.json.invites).toEqual([
       expect.objectContaining({ id: json.invite.id, valid: false }),
     ]);
-    const check = await app.call("GET", `auth/invite?token=${json.token}`);
+    const check = await app.call("POST", "auth/invite", { body: { token: json.token } });
     expect(check.json).toMatchObject({ valid: false, reason: "revoked" });
     const missing = await app.call("POST", "admin/invites/inv_zzzzzzzzzz/revoke", { cookie });
     expect(missing.status).toBe(404);
@@ -278,7 +284,7 @@ describe("invites", () => {
       body: { label: "Soon", expiresInDays: 1 },
     });
     app.advance(86401);
-    const check = await app.call("GET", `auth/invite?token=${json.token}`);
+    const check = await app.call("POST", "auth/invite", { body: { token: json.token } });
     expect(check.json).toMatchObject({ valid: false, reason: "expired" });
   });
 });

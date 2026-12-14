@@ -65,7 +65,7 @@ export async function createInvite(ctx) {
     body: {
       invite: serializeInvite(invite, ctx.now()),
       token,
-      url: `${ctx.config.publicUrl}/portal/join?invite=${token}`,
+      url: `${ctx.config.publicUrl}/portal/join#invite=${token}`,
     },
   };
 }

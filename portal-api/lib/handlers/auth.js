@@ -45,6 +45,8 @@ const GOOGLE_FIELDS = {
   invite: { type: "secret", max: 200 },
 };
 
+const INVITE_FIELDS = { token: { type: "secret", required: true, max: 200 } };
+
 async function sessionFor(ctx, { kind, accountId, inviteId, pw }) {
   const settings = await ctx.settings();
   return issueSession({
@@ -192,10 +194,12 @@ export async function googleSignIn(ctx) {
   return { body: { ...(await sessionBody(ctx, principal)), decision }, cookies: [cookie] };
 }
 
-// GET /auth/invite?token=… tells the join page what an invite is for, without using it up.
+// POST /auth/invite { token } tells the join page what an invite is for, without using it up.
+// The token travels in the body, never in a URL, so request logs and Referer headers never
+// carry it.
 export async function checkInvite(ctx) {
   await takeAttempt(ctx.store, inviteCheckKey(ctx.ipHash), RATE_LIMITS.inviteCheckPerIp);
-  const token = ctx.query.get("token") ?? "";
+  const { token } = validateBody(INVITE_FIELDS, ctx.body);
   const invite = INVITE_TOKEN.test(token)
     ? await ctx.store.invites.findByTokenHash(sha256Hex(token))
     : null;

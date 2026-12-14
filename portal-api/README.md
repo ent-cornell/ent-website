@@ -247,14 +247,14 @@ after the member.
 
 ### Session
 
-| Method and path           | Who    | Body                      | Response                                                                                                       |
-| ------------------------- | ------ | ------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `GET /health`             | anyone |                           | `{ ok, db }`; `503` with `db: false` until Postgres answers with the newest migration                          |
-| `GET /auth/session`       | anyone |                           | `{ authenticated, kind, role, status, account, person, expiresAt, features }`, never a 401                     |
-| `POST /auth/login`        | anyone | `{ password }`            | The session, as above, and the cookie                                                                          |
-| `POST /auth/google`       | anyone | `{ credential, invite? }` | The session plus `decision`: `existing`, `roster`, `roster_taken`, `roster_unconfirmed`, `invite` or `pending` |
-| `POST /auth/logout`       | anyone |                           | `{ authenticated: false, … }` and the cookie cleared                                                           |
-| `GET /auth/invite?token=` | anyone |                           | `{ valid, reason, label, pledgeClass, expiresAt }`, without using the invite up                                |
+| Method and path     | Who    | Body                      | Response                                                                                                                    |
+| ------------------- | ------ | ------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `GET /health`       | anyone |                           | `{ ok, db }`; `503` with `db: false` until Postgres answers with the newest migration                                       |
+| `GET /auth/session` | anyone |                           | `{ authenticated, kind, role, status, account, person, expiresAt, features }`, never a 401                                  |
+| `POST /auth/login`  | anyone | `{ password }`            | The session, as above, and the cookie                                                                                       |
+| `POST /auth/google` | anyone | `{ credential, invite? }` | The session plus `decision`: `existing`, `roster`, `roster_taken`, `roster_unconfirmed`, `invite` or `pending`              |
+| `POST /auth/logout` | anyone |                           | `{ authenticated: false, … }` and the cookie cleared                                                                        |
+| `POST /auth/invite` | anyone | `{ token }`               | `{ valid, reason, label, pledgeClass, expiresAt }`, without using the invite up. The token goes in the body, never in a URL |
 
 `kind` is `password`, `account` or `admin`; `role` is `reader` (brother password), `member` or
 `admin`; `status` is `pending` or `active`. `features` says whether Google sign-in is configured
@@ -471,7 +471,7 @@ an applied file changed.
   profile right away when Google hosts the address: Gmail, cornell.edu or another Google
   Workspace domain. Anyone else on the roster waits for an invite or an approval.
 - **Invites**: `POST /admin/invites` (or the admin page) returns a link like
-  `https://www.entcornell.com/portal/join?invite=<token>`. Use one invite per pledge class with
+  `https://www.entcornell.com/portal/join#invite=<token>`. The token is after `#`, so browsers never send it to a server; the site keeps it for the tab, takes it out of the address before any API call and checks it with `POST /auth/invite`. Links made before this change, with `?invite=`, still work. Use one invite per pledge class with
   `maxUses` set to the class size, or one per person with `personId`. Links last 14 days unless
   `expiresInDays` (1 to 60) says otherwise. The token is shown once; revoke a leaked link with
   `POST /admin/invites/:id/revoke`. An admin invite (`"role": "admin"`) is for one named person:

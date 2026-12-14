@@ -2,6 +2,8 @@ import { useCallback, useEffect, useId, useState } from "react";
 import { SCHEMA } from "../../../portal-api/lib/schema.js";
 import { api, waitMessage } from "./api";
 import GoogleSignIn from "./GoogleSignIn";
+import { useGoogleSignIn, useInvite } from "./invite";
+import InviteNote from "./InviteNote";
 import PageTitle from "./PageTitle";
 import { toPerson } from "./people";
 import PersonDetails, { Avatar } from "./PersonDetails";
@@ -467,20 +469,14 @@ function MemberProfile() {
 }
 
 // The brother or admin password: no profile, but Google sign-in is one click away.
+// An invite link opened while reading with the password goes along with the Google sign-in.
 function SharedPassword({ admin }) {
-  const { session, startSession } = usePortal();
+  const { session } = usePortal();
   const [error, setError] = useState("");
   const clientId = session.features?.google && session.features.googleClientId;
-  const onCredential = useCallback(
-    async (credential) => {
-      try {
-        await startSession(await api.post("auth/google", { credential }));
-      } catch (err) {
-        setError(messageFor(err));
-      }
-    },
-    [startSession],
-  );
+  const { token, invite } = useInvite();
+  const fail = useCallback((err) => setError(messageFor(err)), []);
+  const onCredential = useGoogleSignIn(token, fail);
 
   return (
     <>
@@ -489,6 +485,7 @@ function SharedPassword({ admin }) {
           ? "You're signed in with the admin password, which has no profile. Sign in with Google to have one."
           : "You're reading with the brother password. Sign in with Google to edit your profile and add ventures."}
       </p>
+      <InviteNote invite={invite} />
       {clientId && (
         <div className="portal-account-google">
           <GoogleSignIn clientId={clientId} onCredential={onCredential} />

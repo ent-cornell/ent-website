@@ -123,7 +123,7 @@ flowchart LR
 | `/portal/history`       | `src/components/portal/History.jsx`        | Past e-boards, pitch comps and pledge classes                                        |
 | `/portal/account`       | `src/components/portal/Account.jsx`        | Your profile: edit it, set your photo, confirm what was filled in for you, sign out  |
 | `/portal/admin`         | `src/components/portal/Admin.jsx`          | Accounts, invites and settings; admins only                                          |
-| `/portal/join`          | `src/App.jsx`                              | Invite links land here; redirects to `/portal` after sign-in                         |
+| `/portal/join`          | `src/App.jsx`                              | Invite links land here; the portal keeps the invite and redirects to `/portal`       |
 | `/newsletter/:id`       | `src/components/NewsletterPage.jsx`        | One issue, with a full-screen reader                                                 |
 
 `/members` redirects to `/brothers`. Every page shares the navbar, the footer and the
@@ -132,8 +132,13 @@ upcoming-event popup, wired in `src/App.jsx`.
 The portal signs in through the portal API (`portal-api/`), on the site's own origin under
 `/api/portal`. Brothers read it with the shared brother password. Members sign in with Google
 to make changes: the API lets them in when their email is on the roster or they came from an
-invite link (`/portal?invite=…`), and anyone else waits for an admin, with a note saying who
-they are. The session is an HttpOnly cookie, so the site never keeps a password or token.
+invite link (`/portal/join#invite=…`), and anyone else waits for an admin, with a note saying who
+they are. The portal keeps an invite's token in the tab's `sessionStorage` until the Google
+sign-in uses it, and takes it out of the address before its first API call, so no URL, Referer
+or history entry carries it; a brother already reading with the password gets the invite and a
+Google button at the top of the portal. Every API call is sent with `referrerPolicy:
+"strict-origin"`. The session is an HttpOnly cookie, so the site never keeps a password or
+session token.
 Every call goes through `src/components/portal/api.js`, and `PortalContext.jsx` loads the
 session and the portal's data once for every page.
 

@@ -149,7 +149,7 @@ describe("Admin invites", () => {
   };
 
   it("makes a link, shows it once with a copy button, and lists it", async () => {
-    const url = "https://www.example.com/portal/join?invite=made-up-token";
+    const url = "https://www.example.com/portal/join#invite=made-up-token";
     const { fetch, user } = openAdmin("invites", {
       "GET admin/invites": { invites: [] },
       "POST admin/invites": (init) =>

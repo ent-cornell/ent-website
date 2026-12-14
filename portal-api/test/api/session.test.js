@@ -540,12 +540,13 @@ describe("rate limits", () => {
     const app = await createTestApp();
     const headers = { "X-Real-IP": "192.0.2.60" };
     for (let attempt = 0; attempt < 30; attempt += 1) {
-      const result = await app.call("GET", "auth/invite?token=nothing-like-a-real-token", {
+      const result = await app.call("POST", "auth/invite", {
+        body: { token: "nothing-like-a-real-token" },
         headers,
       });
       expect(result.json.valid).toBe(false);
     }
-    const blocked = await app.call("GET", "auth/invite?token=x", { headers });
+    const blocked = await app.call("POST", "auth/invite", { body: { token: "x" }, headers });
     expect(blocked.status).toBe(429);
     expect(blocked.headers.get("retry-after")).not.toBeNull();
   });

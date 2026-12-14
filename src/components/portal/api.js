@@ -38,6 +38,8 @@ async function request(method, path, { body, file, version } = {}) {
       method,
       headers,
       credentials: "same-origin",
+      // Only the origin, never the page's address: it may hold search terms.
+      referrerPolicy: "strict-origin",
       body: file ?? (body === undefined ? undefined : JSON.stringify(body)),
     });
   } catch {
