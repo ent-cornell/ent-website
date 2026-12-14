@@ -38,6 +38,10 @@ function mapErrors(methods) {
   );
 }
 
+// The newest migration in db/migrations: the schema this code expects. GET /health reports the
+// database as down until it has run, and test/store/schema.test.js keeps the two in step.
+export const SCHEMA_VERSION = "0002_hardening";
+
 // Create one store per process (at module level in the API): its pool opens on the first
 // query, so importing the API never touches the database.
 export function createStore({ connectionString } = {}) {
@@ -64,9 +68,14 @@ export function createStore({ connectionString } = {}) {
     photos: mapErrors(photoMethods(ctx)),
     rateLimit: mapErrors(rateLimitMethods(ctx)),
 
+    // ok once the newest migration has run; until then other queries would fail.
     async ping() {
-      const { rows } = await ctx.query("select now() as now");
-      return { ok: true, serverTime: iso(rows[0].now) };
+      const { rows } = await ctx.query(
+        `select now() as now,
+           exists (select 1 from schema_migrations where version = $1) as current`,
+        [SCHEMA_VERSION],
+      );
+      return { ok: rows[0].current === true, serverTime: iso(rows[0].now) };
     },
 
     // Ends the pool; a later call opens a new one.

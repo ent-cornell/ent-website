@@ -1,4 +1,4 @@
-import { mkdtemp, rm, unlink, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, rm, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -6,6 +6,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { testDatabase } from "./helpers.js";
 import { migrate } from "../../db/migrate.js";
 import { COLLECTIONS } from "../../lib/schema.js";
+import { SCHEMA_VERSION } from "../../lib/store/index.js";
 import { DEFS, SQL_TYPES } from "../../lib/store/tables.js";
 import { assertTestDatabase } from "../test-database.js";
 
@@ -55,6 +56,16 @@ describe("schema.js and the database", () => {
         position: "integer",
       });
     }
+  });
+
+  it("SCHEMA_VERSION names the newest migration, which the test database has", async () => {
+    const files = await readdir(new URL("../../db/migrations/", import.meta.url));
+    const newest = files
+      .filter((name) => name.endsWith(".sql"))
+      .sort()
+      .at(-1);
+    expect(`${SCHEMA_VERSION}.sql`).toBe(newest);
+    expect((await db.store.ping()).ok).toBe(true);
   });
 
   it("never points the tests at the dev database", () => {

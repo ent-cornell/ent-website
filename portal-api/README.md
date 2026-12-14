@@ -57,6 +57,7 @@ volume `ent-portal-pgdata-18`), the same major version as the hosted production 
 | `lib/validate.js`, `lib/access.js`, `lib/serialize.js` | Input checks, who may do what, what each viewer sees             |
 | `lib/match.js`, `lib/lineage.js`                       | Matchmaking scores and the lineage tree, pure functions          |
 | `db/migrations/`                                       | SQL migrations, applied in filename order                        |
+| `public/robots.txt`                                    | The only static file, so Vercel serves no source as files        |
 | `scripts/`                                             | The `db:*` scripts and `hash-password`                           |
 | `test/`                                                | `api/` (in memory), `store/` and `e2e/` (Postgres), script tests |
 
@@ -133,11 +134,11 @@ lints, formats and dead-code-checks this folder but leaves its tests to that job
 folder when they exist (git ignores both); on Vercel, set them in the project's settings.
 
 On Vercel (where `VERCEL` is set), a missing or malformed `DATABASE_URL`, `PORTAL_SESSION_SECRET`
-or `PORTAL_PASSWORD_HASH` makes every request but `GET /health` answer `500 server_error`, and the
-function logs the variable's name, never its value. So does a `DATABASE_URL` that would reach
-another machine without TLS: no `sslmode`, or `disable`, `allow` or `no-verify` (pg checks the
-certificate for `prefer` and `require`). A password changed from the admin page is
-stored in the database and wins over the environment variable from then on.
+or `PORTAL_PASSWORD_HASH` makes every request but `GET /health` answer `500 server_error` (health
+answers `503` with `ok: false`), and the function logs the variable's name, never its value. So
+does a `DATABASE_URL` that would reach another machine without TLS: no `sslmode`, or `disable`,
+`allow` or `no-verify` (pg checks the certificate for `prefer` and `require`). A password changed
+from the admin page is stored in the database and wins over the environment variable from then on.
 
 ## Security model
 
@@ -216,7 +217,7 @@ sessions are named after the member.
 
 | Method and path           | Who    | Body                      | Response                                                                                                       |
 | ------------------------- | ------ | ------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `GET /health`             | anyone |                           | `{ ok, db }`; `db` is false while Postgres is unreachable                                                      |
+| `GET /health`             | anyone |                           | `{ ok, db }`; `503` with `db: false` until Postgres answers with the newest migration                          |
 | `GET /auth/session`       | anyone |                           | `{ authenticated, kind, role, status, account, person, expiresAt, features }`, never a 401                     |
 | `POST /auth/login`        | anyone | `{ password }`            | The session, as above, and the cookie                                                                          |
 | `POST /auth/google`       | anyone | `{ credential, invite? }` | The session plus `decision`: `existing`, `roster`, `roster_taken`, `roster_unconfirmed`, `invite` or `pending` |
@@ -369,8 +370,10 @@ an applied file changed.
    `PORTAL_ADMIN_PASSWORD_HASH` and `GOOGLE_CLIENT_ID`.
 4. Deploy the project with `portal-api` as its root directory (`npx vercel deploy --prod` from
    this folder), then check `https://<deployment>/api/portal/health` answers
-   `{"ok":true,"db":true}`. [`.vercelignore`](.vercelignore) uploads only `api/`, `lib/` and
-   the package and Vercel files, so `.env.local`, tests and dev scripts never leave the machine.
+   `{"ok":true,"db":true}` (`503` until the migrations have run). [`.vercelignore`](.vercelignore)
+   uploads only `api/`, `lib/`, `public/` and the package and Vercel files, so `.env.local`,
+   tests and dev scripts never leave the machine, and `public/` makes Vercel serve that folder
+   alone as static files.
 5. At launch, add the external rewrite of `/api/portal/:path*` to this project in the site's
    root `vercel.json`.
 

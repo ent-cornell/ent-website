@@ -1,5 +1,7 @@
-// GET /health → { ok, db }. Needs no header or session, and never fails: a database that is
-// down or slow is just db: false.
+// GET /health → { ok, db }. Needs no header or session, and never throws. 200 only when the
+// configuration is complete and Postgres answers with the newest migration applied; otherwise
+// 503, with db: false for a database that is down, slow or behind the code, so a monitor can go
+// by the status alone.
 const PING_TIMEOUT_MS = 3000;
 
 function withTimeout(promise, ms) {
@@ -11,7 +13,7 @@ function withTimeout(promise, ms) {
 }
 
 export async function getHealth(ctx) {
-  if (ctx.config.errors.length > 0) return { body: { ok: false, db: false } };
+  if (ctx.config.errors.length > 0) return { status: 503, body: { ok: false, db: false } };
   let db = false;
   try {
     const store = await ctx.getStore();
@@ -20,5 +22,5 @@ export async function getHealth(ctx) {
   } catch {
     db = false;
   }
-  return { body: { ok: true, db } };
+  return { status: db ? 200 : 503, body: { ok: true, db } };
 }

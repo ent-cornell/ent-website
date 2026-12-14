@@ -287,27 +287,44 @@ describe("configuration", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const app = await createTestApp({ env: { VERCEL: "1", PORTAL_PASSWORD_HASH: undefined } });
     const result = await app.call("GET", "health");
-    expect(result.status).toBe(200);
+    expect(result.status).toBe(503);
     expect(result.json).toEqual({ ok: false, db: false });
   });
 });
 
 describe("GET /health", () => {
-  it("never fails when the database is down", async () => {
+  it("answers 200 when the database answers with the newest migration", async () => {
+    const app = await createTestApp();
+    const result = await app.call("GET", "health");
+    expect(result.status).toBe(200);
+    expect(result.json).toEqual({ ok: true, db: true });
+  });
+
+  it("answers 503 without throwing when the database is down", async () => {
     const app = await createTestApp({
       getStore: async () => {
         throw new Error("ECONNREFUSED");
       },
     });
     const result = await app.call("GET", "health");
-    expect(result.status).toBe(200);
+    expect(result.status).toBe(503);
     expect(result.json).toEqual({ ok: true, db: false });
   });
 
   it("reports db false when ping fails", async () => {
     const app = await createTestApp();
     vi.spyOn(app.store, "ping").mockRejectedValue(new Error("timeout"));
-    expect((await app.call("GET", "health")).json).toEqual({ ok: true, db: false });
+    const result = await app.call("GET", "health");
+    expect(result.status).toBe(503);
+    expect(result.json).toEqual({ ok: true, db: false });
+  });
+
+  it("reports db false while the newest migration has not run", async () => {
+    const app = await createTestApp();
+    vi.spyOn(app.store, "ping").mockResolvedValue({ ok: false, serverTime: null });
+    const result = await app.call("GET", "health");
+    expect(result.status).toBe(503);
+    expect(result.json).toEqual({ ok: true, db: false });
   });
 });
 
