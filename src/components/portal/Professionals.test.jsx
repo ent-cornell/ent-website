@@ -1,0 +1,317 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import App from "../../App";
+
+// A fake portal API. Every name, id and company here is made up: the repository is public.
+const SIGNED_OUT = {
+  authenticated: false,
+  kind: null,
+  role: null,
+  status: null,
+  account: null,
+  person: null,
+  expiresAt: null,
+  features: { google: false, googleClientId: null },
+};
+const READER = { ...SIGNED_OUT, authenticated: true, kind: "password", role: "reader" };
+const MEMBER = {
+  ...READER,
+  kind: "account",
+  role: "member",
+  status: "active",
+  account: { id: "a_testaccount", personId: "p_patexample", role: "member", status: "active" },
+};
+
+const person = (id, name) => ({ id, name, status: "active", version: 1 });
+const PEOPLE = [
+  person("p_patexample", "Pat Example"),
+  person("p_samexample", "Sam Sample"),
+  person("p_lee0000000", "Lee Placeholder"),
+];
+const CONTACTS = [
+  {
+    id: "c_alexvc0000",
+    name: "Alex Investor",
+    title: "Partner",
+    organization: "Fake Fund",
+    category: "investor",
+    tags: ["Fintech", "AI"],
+    ownerIds: ["p_samexample"],
+    warmth: "warm",
+    notes: "Likes seed rounds.",
+    version: 1,
+  },
+  {
+    id: "c_jordanop00",
+    name: "Jordan Builder",
+    title: "VP Product",
+    organization: "Sample Labs",
+    category: "operator",
+    tags: ["Biotech"],
+    ownerIds: [],
+    version: 1,
+  },
+  {
+    id: "c_rileyprof",
+    name: "Riley Teacher",
+    title: "Professor",
+    organization: "Example University",
+    category: "faculty",
+    tags: [],
+    version: 1,
+  },
+];
+const INTERACTIONS = [
+  {
+    id: "i_old0000000",
+    date: "2025-03-10",
+    type: "speaker",
+    title: "Spring speaker night",
+    contactIds: ["c_alexvc0000"],
+    personIds: ["p_patexample"],
+    summary: "Talked about first checks.",
+  },
+  {
+    id: "i_new0000000",
+    date: "2026-11-02",
+    type: "coffee_chat",
+    title: "Coffee in Collegetown",
+    contactIds: ["c_alexvc0000", "c_jordanop00"],
+    personIds: ["p_lee0000000"],
+    outcome: "Intro to a portfolio founder.",
+  },
+  {
+    id: "i_noone00000",
+    date: "2026-10-01",
+    type: "trek",
+    title: "Trek to Placeholder Inc",
+    organization: "Placeholder Inc",
+    contactIds: [],
+    personIds: ["p_samexample"],
+  },
+];
+const bootstrap = (extra = {}) => ({
+  people: PEOPLE,
+  ventures: [],
+  contacts: CONTACTS,
+  interactions: INTERACTIONS,
+  competitions: [],
+  resources: [],
+  classes: [],
+  ...extra,
+});
+
+const json = (body, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+
+function mockApi(routes) {
+  const fetch = vi.fn(async (url, init = {}) => {
+    const path = url.replace("/api/portal/", "").split("?")[0];
+    const answer = routes[`${init.method ?? "GET"} ${path}`];
+    if (answer === undefined) return json({ error: { code: "not_found", message: "No." } }, 404);
+    const result = typeof answer === "function" ? answer(init) : answer;
+    return result instanceof Response ? result : json(result);
+  });
+  vi.stubGlobal("fetch", fetch);
+  return fetch;
+}
+const sentBody = (fetch, key) => {
+  const call = fetch.mock.calls.find(([url, init]) => `${init.method} ${url}` === key);
+  return call && JSON.parse(call[1].body);
+};
+
+function open(session, routes = {}, path = "/portal/professionals") {
+  const fetch = mockApi({ "GET auth/session": session, "GET bootstrap": bootstrap(), ...routes });
+  window.history.pushState({}, "", path);
+  render(<App />);
+  return { fetch, user: userEvent.setup() };
+}
+
+const rows = () =>
+  within(screen.getByRole("list", { name: "Professionals" }))
+    .getAllByRole("listitem")
+    .filter((item) => item.querySelector("summary"));
+const names = () => rows().map((row) => row.querySelector(".portal-contact-name").textContent);
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe("Professionals", () => {
+  it("lists professionals by their latest interaction, newest first", async () => {
+    open(READER);
+    await screen.findByRole("heading", { name: "Professionals", level: 1 });
+    expect(names()).toEqual(["Alex Investor", "Jordan Builder", "Riley Teacher"]);
+    expect(screen.getByText("3 professionals")).toBeInTheDocument();
+
+    const alex = rows()[0];
+    const dates = within(alex)
+      .getAllByRole("listitem")
+      .map((item) => item.querySelector("time")?.textContent)
+      .filter(Boolean);
+    expect(dates).toEqual(["Nov 2, 2026", "Mar 10, 2025"]);
+  });
+
+  it("shows who knows them and opens a brother's profile", async () => {
+    const { user } = open(READER);
+    await screen.findByRole("heading", { name: "Professionals", level: 1 });
+    await user.click(screen.getByText("Alex Investor"));
+    const alex = rows()[0];
+    const known = within(alex).getByText("Brothers who know them").nextElementSibling;
+    expect(
+      within(known)
+        .getAllByRole("button")
+        .map((b) => b.textContent),
+    ).toEqual(["Sam Sample", "Lee Placeholder", "Pat Example"]);
+    await user.click(within(known).getByRole("button", { name: "Sam Sample" }));
+    expect(await screen.findByRole("dialog", { name: "Sam Sample" })).toBeInTheDocument();
+  });
+
+  it("searches by name, company and role, and filters by industry and brother", async () => {
+    const { user } = open(READER);
+    const search = await screen.findByRole("searchbox", { name: "Search professionals" });
+    await user.type(search, "sample labs");
+    expect(names()).toEqual(["Jordan Builder"]);
+    await user.clear(search);
+    await user.type(search, "professor");
+    expect(names()).toEqual(["Riley Teacher"]);
+    await user.click(screen.getByRole("button", { name: "Clear" }));
+
+    await user.click(screen.getByRole("button", { name: "Filter" }));
+    await user.selectOptions(screen.getByRole("combobox", { name: "Industry" }), "Biotech");
+    expect(names()).toEqual(["Jordan Builder"]);
+    await user.selectOptions(screen.getByRole("combobox", { name: "Industry" }), "");
+    await user.selectOptions(screen.getByRole("combobox", { name: "Known by" }), "Pat Example");
+    expect(names()).toEqual(["Alex Investor"]);
+    await user.selectOptions(screen.getByRole("combobox", { name: "Known by" }), "");
+    await user.selectOptions(screen.getByRole("combobox", { name: "Kind" }), "Faculty / staff");
+    expect(names()).toEqual(["Riley Teacher"]);
+  });
+
+  it("opens the professional a link searches for", async () => {
+    open(READER, {}, "/portal/professionals?q=Riley%20Teacher");
+    await screen.findByRole("heading", { name: "Professionals", level: 1 });
+    expect(names()).toEqual(["Riley Teacher"]);
+    expect(rows()[0].querySelector("details").open).toBe(true);
+  });
+
+  it("shows every interaction on the timeline, newest first", async () => {
+    const { user } = open(READER);
+    await screen.findByRole("heading", { name: "Professionals", level: 1 });
+    await user.click(screen.getByRole("button", { name: "Timeline" }));
+    const titles = screen.getAllByRole("heading", { level: 4 }).map((h) => h.textContent);
+    expect(titles).toEqual([
+      "Coffee in Collegetown",
+      "Trek to Placeholder Inc",
+      "Spring speaker night",
+    ]);
+    expect(screen.getByText("Alex Investor, Jordan Builder")).toBeInTheDocument();
+    await user.type(screen.getByRole("searchbox"), "placeholder inc");
+    expect(screen.getAllByRole("heading", { level: 4 }).map((h) => h.textContent)).toEqual([
+      "Trek to Placeholder Inc",
+    ]);
+  });
+
+  it("asks the brother password to sign in before adding", async () => {
+    open(READER);
+    await screen.findByRole("heading", { name: "Professionals", level: 1 });
+    expect(screen.queryByRole("button", { name: "Add a professional" })).not.toBeInTheDocument();
+    expect(screen.getByText(/Sign in with Google to add/)).toBeInTheDocument();
+  });
+
+  it("adds a professional with the member as point of contact", async () => {
+    const added = {
+      id: "c_newone0000",
+      name: "Casey Newperson",
+      organization: "Made Up Corp",
+      tags: ["Healthcare", "Deeptech"],
+      ownerIds: ["p_patexample"],
+      version: 1,
+    };
+    let contacts = CONTACTS;
+    const { fetch, user } = open(MEMBER, {
+      "GET bootstrap": () => bootstrap({ contacts }),
+      "POST contacts": () => {
+        contacts = [...CONTACTS, added];
+        return json({ item: added }, 201);
+      },
+    });
+    await user.click(await screen.findByRole("button", { name: "Add a professional" }));
+    const form = screen.getByRole("dialog", { name: "Add a professional" });
+    expect(within(form).getByText("Pat Example")).toBeInTheDocument();
+    await user.type(within(form).getByLabelText(/Full name/), "Casey Newperson");
+    await user.type(within(form).getByLabelText("Organization"), "Made Up Corp");
+    await user.type(within(form).getByLabelText("Tags"), "Healthcare, Deeptech, healthcare");
+    await user.selectOptions(within(form).getByLabelText("Category"), "Founder");
+    await user.click(within(form).getByRole("button", { name: "Add" }));
+
+    expect(await screen.findByText("Added Casey Newperson.")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Add a professional" })).not.toBeInTheDocument();
+    expect(sentBody(fetch, "POST /api/portal/contacts")).toEqual({
+      name: "Casey Newperson",
+      organization: "Made Up Corp",
+      category: "founder",
+      tags: ["Healthcare", "Deeptech"],
+      ownerIds: ["p_patexample"],
+    });
+    expect(names()).toContain("Casey Newperson");
+  });
+
+  it("logs an interaction for a professional with the member preselected", async () => {
+    const { fetch, user } = open(MEMBER, {
+      "POST interactions": (init) => json({ item: { id: "i_x", ...JSON.parse(init.body) } }, 201),
+    });
+    await user.click(await screen.findByText("Jordan Builder"));
+    const jordan = rows().find((row) => row.textContent.includes("Jordan Builder"));
+    await user.click(within(jordan).getByRole("button", { name: "Log an interaction" }));
+    const form = screen.getByRole("dialog", { name: "Log an interaction" });
+    expect(within(form).getByText("Jordan Builder")).toBeInTheDocument();
+    expect(within(form).getByLabelText("Organization")).toHaveValue("Sample Labs");
+
+    await user.selectOptions(within(form).getByLabelText(/Type/), "Coffee chat");
+    await user.type(within(form).getByLabelText(/Title/), "Product chat");
+    await user.selectOptions(within(form).getByLabelText("Add a brother"), "Sam Sample");
+    await user.click(within(form).getByRole("button", { name: "Remove Pat Example" }));
+    await user.type(within(form).getByLabelText("Links"), "https://example.com/a\n");
+    await user.click(within(form).getByRole("button", { name: "Log it" }));
+
+    expect(await screen.findByText('Logged "Product chat".')).toBeInTheDocument();
+    const body = sentBody(fetch, "POST /api/portal/interactions");
+    expect(body).toMatchObject({
+      type: "coffee_chat",
+      title: "Product chat",
+      organization: "Sample Labs",
+      contactIds: ["c_jordanop00"],
+      personIds: ["p_samexample"],
+      links: ["https://example.com/a"],
+    });
+    expect(body.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+
+  it("shows the API's field errors and keeps the form open", async () => {
+    const { user } = open(MEMBER, {
+      "POST contacts": json(
+        {
+          error: {
+            code: "invalid",
+            message: "Some fields need a fix.",
+            fields: { linkedin: "must be an http(s) URL" },
+          },
+        },
+        400,
+      ),
+    });
+    await user.click(await screen.findByRole("button", { name: "Add a professional" }));
+    const form = screen.getByRole("dialog", { name: "Add a professional" });
+    await user.type(within(form).getByLabelText(/Full name/), "Casey Newperson");
+    await user.click(within(form).getByRole("button", { name: "Add" }));
+    expect(await within(form).findByText("must be an http(s) URL")).toBeInTheDocument();
+    expect(within(form).getByLabelText("LinkedIn")).toHaveAttribute("aria-invalid", "true");
+    expect(within(form).getByRole("alert")).toHaveTextContent("Check the fields marked below.");
+  });
+});
