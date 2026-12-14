@@ -131,8 +131,15 @@ flowchart LR
 `/members` redirects to `/brothers`. Every page shares the navbar, the footer and the
 upcoming-event popup, wired in `src/App.jsx`, and opens at its top (`ScrollToTop` there) unless
 its link names a spot with `#`. The ENT logo in the navbar links to the home page (to its top when
-already there) and closes the phone menu. Four quick taps or clicks on the portrait in the home page's recruitment
-section (`src/components/founders/Portrait.jsx`) open `/portal`; `/recruitment` has no portrait.
+already there) and closes the phone menu. No public page links to `/portal`: the way in is the
+portrait in the home page's recruitment section (`src/components/founders/Portrait.jsx`), with
+no hint on the page. Four quick taps or clicks on it, then, within six seconds, one circle traced
+around his face, with the mouse (just moving) or a finger (a drag), open `/portal`. The circle
+counts the angle the pointer turns around the face's center while it stays in a ring around the
+face, in either direction and with some slack; straying off the ring for more than half a second,
+or running out of time, starts over quietly. While it waits for the circle, a drag on the
+portrait doesn't scroll the page. The privacy page names the portal without a link, and
+`/recruitment` has no portrait.
 
 The portal signs in through the portal API (`portal-api/`), on the site's own origin under
 `/api/portal`. Brothers read it with the shared brother password. Members sign in with Google

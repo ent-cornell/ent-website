@@ -23,6 +23,19 @@ describe("App routes", () => {
     expect((await screen.findAllByRole("heading", { level: 1, name: heading })).length).toBe(1);
   });
 
+  // The way in is a secret (founders/Portrait.jsx): no public page links to the portal.
+  it.each([...ROUTES.filter(([path]) => path !== "/portal"), ["/privacy", /privacy/i]])(
+    "has no link to the portal on %s",
+    async (path, heading) => {
+      window.history.pushState({}, "", path);
+      render(<App />);
+      await screen.findAllByRole("heading", { level: 1, name: heading });
+      const links = [...document.querySelectorAll("a[href]")].map((a) => a.getAttribute("href"));
+      expect(links.length).toBeGreaterThan(0);
+      expect(links.filter((href) => /^(https?:\/\/[^/]*)?\/portal/i.test(href))).toEqual([]);
+    },
+  );
+
   it("redirects the old /new preview to the home", async () => {
     window.history.pushState({}, "", "/new");
     render(<App />);
