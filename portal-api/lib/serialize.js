@@ -7,7 +7,7 @@
 //   - the brother password never sees a membersOnly field, anywhere;
 //   - an account's google sub only reaches admins, its email only itself and admins.
 import { SCHEMA } from "./schema.js";
-import { canSeeRecord, isAdmin } from "./access.js";
+import { canChangeVenture, canSeeRecord, isAdmin } from "./access.js";
 
 // What createdBy and updatedBy say when the viewer can't see the person who wrote.
 const UNSEEN_AUTHOR = "A member";
@@ -74,12 +74,18 @@ export function stripMembersOnly(collection, record, schema = SCHEMA) {
 // A record as `view` (from viewFor) may see it. Admins get it whole. Everyone else gets it
 // without links to people they can't see, with "A member" for an author they can't see, and
 // without the authors' person ids. A view is required, so a response can't skip the filter.
+// A venture also carries canEdit: whether this viewer may change it (canChangeVenture), so the
+// site shows its Edit button by the API's own rule, hidden founders included.
 export function serializeRecord(collection, record, view) {
   if (!record) return null;
   if (typeof view?.seesPerson !== "function") {
     throw new Error("serializeRecord needs a view from viewFor().");
   }
-  if (view.admin) return { ...record };
+  const access =
+    collection === "ventures"
+      ? { canEdit: canChangeVenture(view.principal, record, view.seesPerson) }
+      : {};
+  if (view.admin) return { ...record, ...access };
   const out = viewFields(SCHEMA[collection]?.fields ?? {}, record, {
     stripMembersOnly: view.principal.kind === "password",
     seesPerson: view.seesPerson,
@@ -89,7 +95,7 @@ export function serializeRecord(collection, record, view) {
     delete out[idKey];
     if (personId && out[name] != null && !view.seesPerson(personId)) out[name] = UNSEEN_AUTHOR;
   }
-  return out;
+  return { ...out, ...access };
 }
 
 // The live records of a collection the view's principal may see, ready to send.

@@ -38,7 +38,8 @@ export const INSERT_ONLY = new Set(["createdAt", "createdBy", "createdByPersonId
 export function importError(error, collection, id) {
   const mapped = toStoreError(error);
   if (!(mapped instanceof StoreError)) return mapped;
-  const reason = mapped.code === "invalid" ? (mapped.details.reason ?? "invalid") : mapped.code;
+  // A reason the error carries wins (a venture name already listed), else its code.
+  const reason = mapped.details.reason ?? (mapped.code === "invalid" ? "invalid" : mapped.code);
   return new StoreError(
     "invalid",
     `Import stopped at ${collection} ${id ?? "?"}: ${mapped.message}`,

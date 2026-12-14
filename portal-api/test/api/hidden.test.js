@@ -10,7 +10,7 @@ import { ADMIN_PASSWORD, BROTHER_PASSWORD, createTestApp } from "../helpers/app.
 const UNKNOWN = "p_zzzzzzzzzz";
 
 // Sam writes a venture and is linked from everything, then an admin hides Sam; Gil is linked
-// too, then deleted. Vera (Sam's little) and Pia (Sam's little, Lu's big) stay listed.
+// too, then deleted. Vera founded the venture with them, so she may change it. Vera (Sam's little) and Pia (Sam's little, Lu's big) stay listed.
 async function world() {
   const app = await createTestApp();
   const viewer = await app.member({ person: { name: "Vera Viewer", industries: ["AI"] } });
@@ -28,7 +28,7 @@ async function world() {
   const little = await app.addPerson({ name: "Lu Little", bigId: peer.id });
   const written = await app.call("POST", "ventures", {
     cookie: secret.cookie,
-    body: { name: "Example Labs", founderIds: [peer.id, sam, gone.id] },
+    body: { name: "Example Labs", founderIds: [peer.id, viewer.person.id, sam, gone.id] },
   });
   const admin = await app.adminAccount({ person: { name: "Ada Admin" } });
   const add = async (collection, body) =>
@@ -55,6 +55,7 @@ async function world() {
     app,
     admin,
     viewer,
+    vera: viewer.person.id,
     secret,
     sam,
     gone: gone.id,
@@ -107,7 +108,7 @@ describe("links to people a viewer can't see", () => {
     expect((await read("me")).person.bigId).toBeNull();
     expect((await read("auth/session")).person.bigId).toBeNull();
     expect((await read("match")).person.bigId).toBeNull();
-    expect((await read(`ventures/${w.venture}`)).item.founderIds).toEqual([w.peer]);
+    expect((await read(`ventures/${w.venture}`)).item.founderIds).toEqual([w.peer, w.vera]);
     expect((await read(`contacts/${w.contact}`)).item.ownerIds).toEqual([w.peer]);
     expect((await read(`interactions/${w.interaction}`)).item.personIds).toEqual([w.peer]);
     const { placements } = (await read(`competitions/${w.competition}`)).item;
@@ -116,7 +117,12 @@ describe("links to people a viewer can't see", () => {
     // Admins see every link as stored.
     const admin = async (route) => (await app.call("GET", route, { cookie: w.admin.cookie })).json;
     expect((await admin(`people/${w.peer}`)).item.bigId).toBe(w.sam);
-    expect((await admin(`ventures/${w.venture}`)).item.founderIds).toEqual([w.peer, w.sam, w.gone]);
+    expect((await admin(`ventures/${w.venture}`)).item.founderIds).toEqual([
+      w.peer,
+      w.vera,
+      w.sam,
+      w.gone,
+    ]);
     const stored = (await admin(`competitions/${w.competition}`)).item.placements;
     expect(stored.map((row) => row.personIds)).toEqual([[w.sam, w.peer], [w.sam], [w.gone]]);
   });
@@ -129,7 +135,7 @@ describe("links to people a viewer can't see", () => {
       cookie,
       body: { tagline: "Tools for founders" },
     });
-    expect(edit.json.item.founderIds).toEqual([w.peer]);
+    expect(edit.json.item.founderIds).toEqual([w.peer, w.vera]);
     for (const [method, route, body] of [
       ["PATCH", "me/profile", { headline: "Builds things" }],
       ["PATCH", `people/${w.viewer.person.id}`, { hometown: "Ithaca, NY" }],
@@ -163,7 +169,7 @@ describe("links to people a viewer can't see", () => {
     const w = await world();
     const { app } = w;
     const own = await app.call("GET", `ventures/${w.venture}`, { cookie: w.secret.cookie });
-    expect(own.json.item.founderIds).toEqual([w.peer, w.sam]);
+    expect(own.json.item.founderIds).toEqual([w.peer, w.vera, w.sam]);
     const peer = await app.call("GET", `people/${w.peer}`, { cookie: w.secret.cookie });
     expect(peer.json.item.bigId).toBe(w.sam);
     const linked = await app.call("PATCH", `contacts/${w.contact}`, {
@@ -524,15 +530,15 @@ describe("writing links", () => {
     }
     const venture = await app.addRecord("ventures", {
       name: "Crowded Labs",
-      founderIds: [w.sam, ...others.slice(0, 9)],
+      founderIds: [w.sam, w.vera, ...others.slice(0, 8)],
     });
     const member = await app.call("PATCH", `ventures/${venture.id}`, {
       cookie: w.viewer.cookie,
-      body: { founderIds: others },
+      body: { founderIds: [w.vera, ...others.slice(0, 9)] },
     });
     expect(member.status).toBe(200);
     const stored = (await app.store.get("ventures", venture.id)).founderIds;
-    expect(stored).toEqual([...others, w.sam]);
+    expect(stored).toEqual([w.vera, ...others.slice(0, 9), w.sam]);
     const admin = await app.call("PATCH", `ventures/${venture.id}`, {
       cookie: w.admin.cookie,
       body: { founderIds: stored, tagline: "Eleven founders" },
@@ -547,7 +553,7 @@ describe("writing links", () => {
     // A member still sends ten at most.
     const tooMany = await app.call("PATCH", `ventures/${venture.id}`, {
       cookie: w.viewer.cookie,
-      body: { founderIds: [...others, w.peer] },
+      body: { founderIds: [w.vera, ...others] },
     });
     expect(tooMany.json.error.fields).toEqual({ founderIds: "too many (max 10)" });
   });

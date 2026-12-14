@@ -22,17 +22,22 @@ const UNUSED = PHOTO_COLUMNS.map(
 ).join(" and ");
 
 // A photo someone who isn't an admin may load ($2 their person, $3 their account): one they
-// uploaded, or one a live record they may see uses (a person only when listed, or their own).
-const SHOWN = [
-  "p.created_by_account_id = $3",
-  ...PHOTO_COLUMNS.map(({ table, column }) => {
-    const seen = table === "people" ? " and (not r.hidden or r.id = $2)" : "";
-    return (
-      `exists (select 1 from ${ident(table)} r where r.${ident(column)} = 'upload:' || p.id ` +
-      `and r.deleted_at is null${seen})`
-    );
-  }),
-].join(" or ");
+// uploaded, or one a live record they may see uses (a person only when listed, or their own),
+// unless it is also the photo of a person they can't see (hidden and not their own, or
+// deleted). So a hidden or deleted member's photo stays withheld even when another record
+// links the same upload.
+const PERSON_PHOTO = PHOTO_COLUMNS.find(({ table }) => table === "people").column;
+const RECORD_USES = PHOTO_COLUMNS.map(({ table, column }) => {
+  const seen = table === "people" ? " and (not r.hidden or r.id = $2)" : "";
+  return (
+    `exists (select 1 from ${ident(table)} r where r.${ident(column)} = 'upload:' || p.id ` +
+    `and r.deleted_at is null${seen})`
+  );
+}).join(" or ");
+const WITHHELD =
+  `exists (select 1 from people w where w.${ident(PERSON_PHOTO)} = 'upload:' || p.id ` +
+  `and (w.deleted_at is not null or (w.hidden and w.id is distinct from $2)))`;
+const SHOWN = `p.created_by_account_id = $3 or ((${RECORD_USES}) and not ${WITHHELD})`;
 
 function toBuffer(bytes) {
   if (bytes instanceof ArrayBuffer) return Buffer.from(bytes);
@@ -79,7 +84,8 @@ export function photoMethods(ctx) {
   }
 
   // The photo, or null. viewer: { personId, accountId } of someone who isn't an admin, who
-  // only gets a photo SHOWN lets them load.
+  // only gets a photo SHOWN lets them load ({ personId: null, accountId: null } for a visitor
+  // with no session).
   async function get(id, viewer = null) {
     const shown = viewer ? ` and (${SHOWN})` : "";
     const params = viewer ? [id, viewer.personId ?? null, viewer.accountId ?? null] : [id];

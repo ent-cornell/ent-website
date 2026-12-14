@@ -25,53 +25,82 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
   password reads the portal without members-only fields; admins approve accounts, send invites,
   import and export data and rotate passwords. Includes matchmaking, the lineage tree, photo
   uploads, an audit log and rate-limited logins.
-- Hardening of the portal backend before launch. The roster lets in only emails Google hosts
-  (Gmail or a Workspace domain such as cornell.edu), only admins set the email or NetID of a
-  profile that isn't theirs, and an email or NetID filled in by enrichment never signs anyone
-  in. Password sessions end when their password changes, in the environment too. A browser that
-  signed in with the current password skips the overall login limit for it, so a flood of
-  guesses can't lock brothers out. Google sign-ins, every password login, approval notes and
-  photo uploads (20 and 10 MB a day per member) are rate limited, an IPv6 /64 counting as one
-  address. Admin invites are for one named person, once, within 2 days, and are revoked when
-  their maker stops being an admin. Imports keep who created a record and when, and leave
-  records deleted since the export alone. Old sign-in audit entries, rate-limit rows and unused
-  uploads are cleaned up, and migrations refuse a pooled connection. The lineage map leaves
-  hidden people out for everyone but admins, so their littles start trees of their own. A
-  successful login gives its attempt back only to the window it was counted in. Everyone but
-  admins now reads the portal as if hidden and deleted people did not exist (a member still sees
-  their own profile): no link, author name, family name or photo leads to them, a member's link
-  to one is refused like an unknown id, even when an admin hides them during the write, and an
-  edit keeps the links its writer can't see. Records keep the Google account of who wrote them,
-  so a member who wrote before having a profile, after it was deleted or through an import stays
-  unnamed once hidden, and migration 0004 fills in the authors of older rows from the audit log.
-  A competition's placements keep their hidden team members on the same team when places tie,
-  and admins can save a list a member's edit took past its limit. A big that would close a loop
-  through someone hidden gets a neutral refusal, a member changes their own email or NetID at
-  most 5 times a day, and both refusals are audited. Migrations 0003 and 0004 must run before
-  the code that needs them is deployed.
+- Hardening of the portal backend before launch. The roster lets in only emails Google hosts (Gmail
+  or a Workspace domain such as cornell.edu), only admins set the email or NetID of a profile that
+  isn't theirs, and an email or NetID filled in by enrichment never signs anyone in. Password
+  sessions end when their password changes, in the environment too. A browser that signed in with
+  the current password skips the overall login limit for it, so a flood of guesses can't lock
+  brothers out. Google sign-ins, every password login, approval notes and photo uploads (20 and 10
+  MB a day per member) are rate limited, an IPv6 /64 counting as one address. Admin invites are for
+  one named person, once, within 2 days, and are revoked when their maker stops being an admin.
+  Imports keep who created a record and when, and leave records deleted since the export alone. Old
+  sign-in audit entries, rate-limit rows and unused uploads are cleaned up, and migrations refuse a
+  pooled connection. The lineage map leaves hidden people out for everyone but admins, so their
+  littles start trees of their own. A successful login gives its attempt back only to the window it
+  was counted in. Everyone but admins now reads the portal as if hidden and deleted people did not
+  exist (a member still sees their own profile): no link, author name, family name or photo leads to
+  them, a member's link to one is refused like an unknown id, even when an admin hides them during
+  the write, and an edit keeps the links its writer can't see. Records keep the Google account of
+  who wrote them, so a member who wrote before having a profile, after it was deleted or through an
+  import stays unnamed once hidden, and migration 0004 fills in the authors of older rows from the
+  audit log. A competition's placements keep their hidden team members on the same team when places
+  tie, and when a member changes the place or prize of a row whose whole team they can't see, and
+  admins can save a list a member's edit took past its limit. A member can link an uploaded photo
+  only when they may load it (their own upload, or one a record they see shows), so a hidden or
+  deleted member's old photo id is refused like an unknown one, and a photo that is also a hidden or
+  deleted member's is withheld from `GET /photos/:id` and the public logo route whatever else links
+  it. A big that would close a loop through someone hidden gets a neutral refusal, a member changes
+  their own email or NetID at most 5 times in a 24-hour window, and both refusals are audited.
+  Migrations 0003 and 0004 must run before the code that needs them is deployed.
 - Deployment checks for the portal API: `GET /api/portal/health` answers `503` unless the
   configuration is complete and Postgres answers with the newest migration applied, and the
   deployment serves no static file but `robots.txt`, so the function's source is never served.
 - A public ventures feed in the portal API for the Student Ventures page:
-  `GET /api/portal/public/ventures` lists the ventures members mark "Show on entcornell.com",
-  with only their public fields and the names of founders the brother password can see, and
-  `GET /api/portal/public/ventures/:id/logo` serves their uploaded logos. Both need no session
-  and are cached by the CDN for five minutes. Ventures now have up to three sectors from a fixed
-  list instead of one category, a status (active, acquired or closed) and the "Show on
-  entcornell.com" switch, which any member who may edit the venture can set. Migration 0005 maps
-  each old category to its closest sector, older export files import the same way, and
-  matchmaking compares sectors. `lib/schema.js` exports `VENTURE_SECTORS`, `VENTURE_STATUSES`
-  and `PROGRAM_SUGGESTIONS` for the site's forms. Migrations 0003, 0004 and 0005 must run before
-  the code that needs them is deployed.
+  `GET /api/portal/public/ventures` lists the ventures members mark "Show on entcornell.com", with
+  only their public fields and the names of founders the brother password can see, and
+  `GET /api/portal/public/ventures/:id/logo` serves their uploaded logos. Both need no session and
+  are cached by the CDN for five minutes. Ventures now have up to three sectors from a fixed list
+  instead of one category, a status (active, acquired or closed) and the "Show on entcornell.com"
+  switch, which a venture's founders and admins can turn on. Migration 0005 maps each old category
+  to its closest sector, older export files import the same way, and matchmaking compares sectors.
+  Migration 0006 gives a venture whose stage is acquired or closed that status, and older export
+  files import the same way. `lib/schema.js` exports `VENTURE_SECTORS`, `VENTURE_STATUSES` and
+  `PROGRAM_SUGGESTIONS` for the site's forms. Migrations 0003 to 0006 must run before the code that
+  needs them is deployed.
+- Founders own their ventures in the portal API. Admins aside, a venture with founders a member
+  can see changes only by one of those founders (`403` "Only this venture's founders or an admin
+  can change it."), and one with none they can see by any member, who may claim it by adding
+  founders. A write may leave a venture shown on entcornell.com only when the writer's own
+  profile is among its founders (`403` with `{ "showOnSite": "founders only" }`), so an account
+  with no profile can't show one; anyone who may change a venture can take it off. Hidden and
+  deleted founders count as absent, so no answer gives them away. Every venture the API sends
+  carries `canEdit`, the same rule for the viewer, for the site's Edit button. A member's change
+  is judged on the venture as read and goes through only if it is still at that version, so a
+  claim in between answers `409 version_conflict`, also when the member's `If-Match` names a
+  later version (a guessed next version no longer slips a change past a claim).
+- Unique venture names. Two live ventures can't share a name key (`ventureNameKey` in
+  `lib/schema.js`: the name decomposed with compatibility folding (NFKD), with everything but the
+  letters a to z and digits removed, in lowercase), and a name needs a letter or a digit. So
+  full-width, mathematical, circled and ligature letters and Roman numerals count as the letters
+  they stand for; look-alike letters of other scripts are a documented gap. Migration 0007 adds
+  the key as a generated column with a unique index on live ventures, so of two saves at the same
+  moment one wins, and migration 0008 rebuilds it with NFKD. 0008 stops, leaving the database at
+  0007, if a live venture's name has no key or two live names share the new one; the README has
+  the query to run before the deploy. A clash on create, rename, restore or import answers
+  `409 conflict` with `{ "name": "already listed" }` (in an import, `400` naming the record).
+  Migrations 0007 and 0008 must run before the code that needs them is deployed.
 - Durability for the portal API. A daily Vercel Cron calls `GET /api/portal/cron/backup`, which
   needs `Authorization: Bearer <CRON_SECRET>` (refused while the new `CRON_SECRET` is unset) and
-  writes the same JSON as the admin export to the private Blob store under `backups/`, keeping
-  the newest 35. A git deploy of the API skips when nothing under `portal-api/` changed. A daily
-  GitHub workflow checks `/api/portal/health` and opens, updates and closes a `portal-down`
-  issue. Dependabot opens one pull request a month with the API's minor and patch updates. The
-  API's README has a "Keeping it running" section: who owns each piece, how to deploy, how to
-  move hosting, the database and the Google client to the club, what to do when the health check
-  fails, and a yearly checklist.
+  writes the same JSON as the admin export to the private Blob store under `backups/`, keeping the
+  newest 35; a missing secret is logged once per cold start. A git deploy of the API skips when
+  nothing under `portal-api/` changed since the last deployed commit; a branch's first deploy and a
+  redeploy of the same commit always build, so new environment variables take effect. A daily GitHub
+  workflow checks `/api/portal/health` and opens, updates and closes a `portal-down` issue; its
+  scheduled runs wait until the repository variable `PORTAL_LIVE` is `true`, set at launch, and its
+  token can only write issues. Dependabot opens one pull request a month with the API's minor and
+  patch updates. The API's README has a "Keeping it running" section: who owns each piece, how to
+  deploy, how to move hosting, the database and the Google client to the club, what to do when the
+  health check fails, and a yearly checklist.
 - The site's dev server proxies `/api/portal` to the portal API on port 3001.
 - A `portal-api` CI job that runs its tests against a Postgres 18 service container, the same
   major version as the hosted production database.

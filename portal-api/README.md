@@ -5,12 +5,12 @@ directory of members and alumni, their ventures, the professional network, pitch
 resources and the lineage map, plus matchmaking between brothers and contacts. Brothers browse
 it with the shared chapter password; each member signs in with Google to keep their own profile
 current. It also feeds the public [Student Ventures](https://www.entcornell.com/studentVentures)
-page with the ventures members choose to show there.
+page with the ventures their founders choose to show there.
 
 > [!IMPORTANT]
 > No member data lives in this repository, which is public. Records exist only in the database
 > and reach a browser after the server checks who is asking, except the public fields of the
-> ventures members mark "Show on entcornell.com" (see [Public feed](#public-feed)). Exports and
+> ventures their founders mark "Show on entcornell.com" (see [Public feed](#public-feed)). Exports and
 > seed files stay outside the repo (`npm run db:export` refuses to write inside any git working
 > tree).
 
@@ -132,8 +132,8 @@ lints, formats and dead-code-checks this folder but leaves its tests to that job
 | `GOOGLE_CLIENT_ID`           | for Google sign-in | The OAuth web client id ([setup](#set-up-google-sign-in)). Without it, `POST /auth/google` answers `503 google_not_configured`.                                                                                            |
 | `PORTAL_ALLOWED_ORIGINS`     | optional           | Comma-separated origins allowed to write. Default `https://www.entcornell.com` and `https://entcornell.com`, plus `http://localhost:3000` and `http://127.0.0.1:3000` outside Vercel.                                      |
 | `PORTAL_PUBLIC_URL`          | optional           | The site's address, used in invite links. Default `https://www.entcornell.com`.                                                                                                                                            |
-| `CRON_SECRET`                | for backups        | At least 16 random letters and digits (`openssl rand -hex 32`). Vercel Cron sends it to `GET /cron/backup`, which refuses every request while it is unset or shorter.                                                      |
-| `BLOB_READ_WRITE_TOKEN`      | for backups        | Set by Vercel when the private Blob store `ent-portal` is connected to the project. On Vercel the SDK signs in with the project's OIDC token first and falls back to this token.                                           |
+| `CRON_SECRET`                | for backups        | At least 16 random letters and digits (`openssl rand -hex 32`). Vercel Cron sends it to `GET /cron/backup`, which refuses every request while it is unset or shorter (and logs that once per cold start).                  |
+| `BLOB_READ_WRITE_TOKEN`      | for backups        | Set by Vercel when the private Blob store `ent-portal` is connected to the project. The SDK signs in with it, or with the project's OIDC token when `BLOB_STORE_ID` is also set.                                           |
 | `PORT`, `HOST`               | local only         | Where `npm run dev` listens. Default `3001` on `127.0.0.1`.                                                                                                                                                                |
 | `TEST_DATABASE_URL`          | tests only         | Where the tests run. The database name must end in `_test`.                                                                                                                                                                |
 
@@ -149,39 +149,25 @@ from the admin page is stored in the database and wins over the environment vari
 
 ## Security model
 
-| Concern              | How it is handled                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Reading              | The shared **brother password** reads the portal and nothing more: no writes, no hidden people, and no members-only fields (people's emails, NetIDs and what they are looking for; ventures' pitch decks, funding and what they are looking for; contacts' emails and notes), anywhere in a response. Matches it asks for are scored without them, so they never show through a reason either. For everyone but admins (the brother password, pending accounts and members) the API answers as if the people they can't see did not exist: hidden people other than a member's own profile, and deleted people. No response links to them (a big, founders, owners, people at an interaction, a placement's team), names them as a record's author or passes a family name down through them, `GET /photos/:id` doesn't serve their photo, and a write that links to one is refused exactly as an unknown id would be. Two refusals can still give one away (see [Who can do what](#who-can-do-what)). Admins see and write the data as it is. |
-| Writing              | Each member signs in with **Google**. The account is let in when its email (or the NetID of a `@cornell.edu` address) is on the roster and Google hosts that address, or with an invite link; anyone else waits as pending until an admin approves them. Only admins set the email or NetID of a profile that isn't their own, and enrichment can't fill them in.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| Admins               | Accounts with the `admin` role. The **admin password** is a break-glass path for setting up the first admin accounts (12-hour sessions).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| Sessions             | An HMAC-signed cookie, `ent_portal`: `HttpOnly`, `Secure` (except plain-http localhost), `SameSite=Strict`, `Path=/api/portal`, 30 days. Account sessions reload the account on every request, so disabling or demoting takes effect at once. A password login also sets `ent_portal_known` (signed the same way under its own label, `Path=/api/portal/auth/login`, one year): it marks a browser that signed in with the current brother or admin password and grants nothing but skipping the overall login limit for that password.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| Signing everyone out | Changing a password from the admin page stores the new hash and bumps a session epoch that every cookie carries, in one transaction. A brother or admin password session also carries a keyed digest of the hash it signed in with, so a new hash set in the environment ends the old password's sessions too. Rotating `PORTAL_SESSION_SECRET` signs everyone out.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| Passwords            | Stored only as scrypt hashes (`scrypt:N:r:p:salt:hash`) and compared in constant time.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| Guessing             | Password logins: 10 failures per 15 minutes per address and 300 overall, and 30 attempts per address right or wrong, then `429` with `Retry-After`. A browser that signed in before with the current password skips the overall limit for that password (an admin browser for both), so a flood of guesses from many addresses can't lock out the people who know it. Google sign-ins that don't end in an active session: 30 per 15 minutes per address. Invite checks: 30 per 15 minutes per address. New approval notes: 5 a day per account. A member's changes to their own email or NetID: 5 a day. Photo uploads: 20 and 10 MB a day per member. An IPv6 address counts by its /64. Addresses are stored only as an HMAC.                                                                                                                                                                                                                                                                                                               |
-| Google tokens        | Verified against Google's keys: issuer, audience (`GOOGLE_CLIENT_ID`), RS256, expiry and `email_verified`. The roster trusts an email only when Google hosts it: Gmail, or a Google Workspace domain (the `hd` claim) such as cornell.edu. Only the first rejected token of each 15 minutes is audited; the rest are counted.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| Invite links         | 32 random bytes, shown once; only their SHA-256 is stored. They expire (1 to 60 days), have a use limit (1 to 500), can be revoked, and are used up atomically. An admin invite names its person, works once and lasts at most 2 days, and an admin account's open invites are revoked when it stops being an admin.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| Public feed          | `GET /public/ventures` and the logos it links to answer anyone, with no session. They carry only live ventures whose `showOnSite` a member ticked, and of those only the fields the public page shows: name, one-liner, description, sectors, status, founding year, city, links, programs, awards, hiring, the logo and the founders' names. Never the deck, funding, what the venture is looking for, stage, sources, authors, versions or any id but the venture's. Founders are named as the brother password sees them: hidden and deleted members are left out, and no person id appears. A logo is served only while its venture is listed.                                                                                                                                                                                                                                                                                                                                                                                             |
-| Forged requests      | Every request except `GET /health`, `GET /photos/:id`, the public feed and `GET /cron/backup` (which needs the cron secret instead) must send `X-ENT-Portal: 1`, which a cross-site page cannot. Writes also check `Origin` against the allowed list. No CORS headers: same origin only.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| Bad input            | Every write is checked against [`lib/schema.js`](lib/schema.js): unknown fields are refused, lengths capped (a value far over its limit is refused before it is cleaned), links `http(s)` only. Photos are identified by their bytes, never by the declared type.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| Mistakes             | Deletes are soft and admins can restore them. `If-Match` versions stop two editors from overwriting each other. The audit log records who changed which fields, never the values, and a member whose name starts with "Admin" is marked "(member)". Records keep who created and last changed them: the name and, for a Google account, the account and the person it is linked to. To everyone but admins, an author they can't see (hidden or deleted) shows as "A member", however long ago they wrote, and by name again once shown. A name with no account or person behind it shows as written: the admin password's, `db:seed`'s, and an import file's `createdBy` when the file carries no `createdByPersonId` (migration 0004 gave older rows the account the audit log names for them, or the one person with their name).                                                                                                                                                                                                           |
-| Logs                 | Only method, route, status, duration and an error code. Never headers, bodies or values.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| Caching              | `Cache-Control: no-store` on everything but photos (`private`, one day) and the public feed (`public, max-age=60, s-maxage=300`, so the CDN answers most visits and a venture taken off the site leaves the feed within about five minutes; the Student Ventures page still shows it when the site's own `StudentVenturesData.js` lists it), `nosniff`, and a `default-src 'none'` CSP on JSON.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| Database             | Parameterized SQL only; table and column names come from fixed lists. Constraints and triggers enforce id formats, unique emails and NetIDs, and lineage without loops.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| Storage              | Uploads no record links to are deleted a day after they were made. Sign-in audit entries are kept 180 days, record changes for good. Rate-limit counters go two days after their window.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-
-## Who can do what
-
-| Action                                                                                          | Brother password                                        | Pending account | Member                                     | Admin                 |
-| ----------------------------------------------------------------------------------------------- | ------------------------------------------------------- | --------------- | ------------------------------------------ | --------------------- |
-| Read the directory, ventures, network, competitions, resources, lineage                         | ✓ (no hidden people, no members-only fields)            |                 | ✓ (no hidden people but their own profile) | ✓ (hidden people too) |
-| Matchmaking (`GET /match`)                                                                      | ✓ for a named person, without what they are looking for |                 | ✓ (own by default)                         | ✓                     |
-| Create records in any collection, upload photos                                                 |                                                         |                 | ✓                                          | ✓                     |
-| Edit ventures (`showOnSite` included), contacts, interactions, competitions, resources, classes |                                                         |                 | ✓                                          | ✓                     |
-| Edit a person                                                                                   |                                                         |                 | their own profile                          | ✓                     |
-| Add, edit and confirm their own profile (`/me/profile`, `/me/review`)                           |                                                         |                 | ✓                                          | ✓ (admin accounts)    |
-| Tell the admins who they are (`PATCH /me/request`)                                              |                                                         | ✓               |                                            |                       |
-| Set admin-only fields (`hidden`), another profile's email or NetID, delete and restore records  |                                                         |                 |                                            | ✓                     |
-| Accounts, invites, audit log, deleted records, export, import, passwords                        |                                                         |                 |                                            | ✓                     |
+| Concern              | How it is handled                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Reading              | The shared **brother password** reads the portal and nothing more: no writes, no hidden people, and no members-only fields (people's emails, NetIDs and what they are looking for; ventures' pitch decks, funding and what they are looking for; contacts' emails and notes), anywhere in a response. Matches it asks for are scored without them, so they never show through a reason either. For everyone but admins (the brother password, pending accounts and members) the API answers as if the people they can't see did not exist: hidden people other than a member's own profile, and deleted people. No response links to them (a big, founders, owners, people at an interaction, a placement's team), names them as a record's author or passes a family name down through them, `GET /photos/:id` doesn't serve their photo (even when another record links the same upload), and a write that links to one, or to their photo, is refused exactly as an unknown id would be. Two refusals can still give one away (see [Who can do what](#who-can-do-what)). Admins see and write the data as it is. |
+| Writing              | Each member signs in with **Google**. The account is let in when its email (or the NetID of a `@cornell.edu` address) is on the roster and Google hosts that address, or with an invite link; anyone else waits as pending until an admin approves them. Only admins set the email or NetID of a profile that isn't their own, and enrichment can't fill them in.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Admins               | Accounts with the `admin` role. The **admin password** is a break-glass path for setting up the first admin accounts (12-hour sessions).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Sessions             | An HMAC-signed cookie, `ent_portal`: `HttpOnly`, `Secure` (except plain-http localhost), `SameSite=Strict`, `Path=/api/portal`, 30 days. Account sessions reload the account on every request, so disabling or demoting takes effect at once. A password login also sets `ent_portal_known` (signed the same way under its own label, `Path=/api/portal/auth/login`, one year): it marks a browser that signed in with the current brother or admin password and grants nothing but skipping the overall login limit for that password.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Signing everyone out | Changing a password from the admin page stores the new hash and bumps a session epoch that every cookie carries, in one transaction. A brother or admin password session also carries a keyed digest of the hash it signed in with, so a new hash set in the environment ends the old password's sessions too. Rotating `PORTAL_SESSION_SECRET` signs everyone out.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Passwords            | Stored only as scrypt hashes (`scrypt:N:r:p:salt:hash`) and compared in constant time.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Guessing             | Password logins: 10 failures per 15 minutes per address and 300 overall, and 30 attempts per address right or wrong, then `429` with `Retry-After`. A browser that signed in before with the current password skips the overall limit for that password (an admin browser for both), so a flood of guesses from many addresses can't lock out the people who know it. Google sign-ins that don't end in an active session: 30 per 15 minutes per address. Invite checks: 30 per 15 minutes per address. New approval notes: 5 a day per account. A member's changes to their own email or NetID: 5 per 24-hour window, which starts at the first change. Photo uploads: 20 and 10 MB a day per member. An IPv6 address counts by its /64. Addresses are stored only as an HMAC.                                                                                                                                                                                                                                                                                                                                     |
+| Google tokens        | Verified against Google's keys: issuer, audience (`GOOGLE_CLIENT_ID`), RS256, expiry and `email_verified`. The roster trusts an email only when Google hosts it: Gmail, or a Google Workspace domain (the `hd` claim) such as cornell.edu. Only the first rejected token of each 15 minutes is audited; the rest are counted.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| Invite links         | 32 random bytes, shown once; only their SHA-256 is stored. They expire (1 to 60 days), have a use limit (1 to 500), can be revoked, and are used up atomically. An admin invite names its person, works once and lasts at most 2 days, and an admin account's open invites are revoked when it stops being an admin.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Public feed          | `GET /public/ventures` and the logos it links to answer anyone, with no session. They carry only live ventures whose `showOnSite` a founder or an admin ticked, and of those only the fields the public page shows: name, one-liner, description, sectors, status, founding year, city, links, programs, awards, hiring, the logo and the founders' names. Never the deck, funding, what the venture is looking for, stage, sources, authors, versions or any id but the venture's. Founders are named as the brother password sees them: hidden and deleted members are left out, and no person id appears. A logo is served only while its venture is listed and isn't also the photo of a hidden or deleted member.                                                                                                                                                                                                                                                                                                                                                                                              |
+| Forged requests      | Every request except `GET /health`, `GET /photos/:id`, the public feed and `GET /cron/backup` (which needs the cron secret instead) must send `X-ENT-Portal: 1`, which a cross-site page cannot. Writes also check `Origin` against the allowed list. No CORS headers: same origin only.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Bad input            | Every write is checked against [`lib/schema.js`](lib/schema.js): unknown fields are refused, lengths capped (a value far over its limit is refused before it is cleaned), links `http(s)` only. Photos are identified by their bytes, never by the declared type.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Mistakes             | Deletes are soft and admins can restore them. `If-Match` versions stop two editors from overwriting each other. The audit log records who changed which fields, never the values, and a member whose name starts with "Admin" is marked "(member)". Records keep who created and last changed them: the name and, for a Google account, the account and the person it is linked to. To everyone but admins, an author they can't see (hidden or deleted) shows as "A member", however long ago they wrote, and by name again once shown. A name with no account or person behind it shows as written: the admin password's, `db:seed`'s, and an import file's `createdBy` when the file carries no `createdByPersonId` (migration 0004 gave older rows the account the audit log names for them, or the one person with their name).                                                                                                                                                                                                                                                                                |
+| Logs                 | Only method, route, status, duration and an error code. Never headers, bodies or values.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Caching              | `Cache-Control: no-store` on everything but photos (`private`, one day) and the public feed (`public, max-age=60, s-maxage=300`, so the CDN answers most visits and a venture taken off the site leaves the feed within about five minutes; the Student Ventures page still shows it when the site's own `StudentVenturesData.js` lists it), `nosniff`, and a `default-src 'none'` CSP on JSON.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Database             | Parameterized SQL only; table and column names come from fixed lists. Constraints and triggers enforce id formats, unique emails, NetIDs and venture names, and lineage without loops.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Storage              | Uploads no record links to are deleted a day after they were made. Sign-in audit entries are kept 180 days, record changes for good. Rate-limit counters go two days after their window.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 
 Signed-out visitors reach only `GET /health`, the public feed (`GET /public/ventures` and its
 logos) and the `/auth/*` endpoints (session, login, Google sign-in, logout and invite checks);
@@ -195,13 +181,19 @@ member always sees their own profile. No big, founder, owner, team member, autho
 to them (an author shows as "A member", a photo is a 404), and family names pass down only
 through people the reader can see. A member can't link a record to them either: the answer is
 the same as for an id that doesn't exist, even when an admin hides them while the write is
-under way. Editing a list, a big or a competition's placements keeps the links the member can't
+under way. Nor to an uploaded photo they can't load: a new value in a photo field must be their
+own upload or a photo a record they see shows, else it is refused as an unknown photo
+(`{ "logo": "unknown photo" }`), so the photo id of someone hidden or deleted since can't be put
+back on show. A photo field sent back unchanged is kept. Editing a list, a big or a competition's placements keeps the links the member can't
 see. A list keeps them next to what was sent, so it can end up longer than a member may send;
 admins can still save and import it. A big stays unless the member names another person. Each
 placement sent is paired with a stored one: the row the member saw, sent back unchanged; else
 the row of the same team (the same venture, venture name or team names, or a team member the
-member can see); else a row with the same place that names no other team. It keeps that row's
-hidden team members, and a stored placement left unpaired goes, with its links.
+member can see); else a row with the same place that names no other team; else, when one row sent names no
+team and one stored row shows no team to the member (all its team is people they can't see),
+those two, so changing that row's place or prize keeps its team. It keeps that row's hidden team
+members, and a stored placement left unpaired goes, with its links: renaming a team's venture or
+team names counts as a new team.
 
 Any refusal differs from a success, so two can still tell a member that someone they can't see
 exists. A big that would close a loop in the lineage through someone the member can't see is
@@ -209,8 +201,53 @@ refused with
 "Ask an admin to set that big." (`{ "bigId": "ask an admin" }`) rather than the loop message,
 which would point at that person. An email or NetID another person already uses is refused
 whether or not that person is hidden, so a member changes their own email or NetID at most 5
-times a day. Both refusals go to the audit log as `record.refused`, with the field and the
+times in a 24-hour window (it starts at their first change). Both refusals go to the audit log as `record.refused`, with the field and the
 reason, for the admins to follow up.
+
+### Ventures
+
+Ventures belong to their founders, because the ones shown on entcornell.com are the club's public
+list. Admins (an admin account or the admin password) may change and show any venture. For
+everyone else ([`lib/access.js`](lib/access.js), `canChangeVenture` and `canShowVenture`):
+
+- **Changing.** A venture with founders the member can see changes (`PATCH`, any field) only by
+  one of those founders. Anyone else gets `403 forbidden`, "Only this venture's founders or an
+  admin can change it." A venture with no founder the member can see changes by any member, who
+  may claim it by adding founders (themselves, or the brothers who did found it). Founders the
+  member can't see (hidden or deleted people) count as absent, as everywhere else: a venture
+  whose only founder is hidden reads and changes as one with no founders, the refusal on a
+  venture with a hidden founder and a listed one reads the same as on one with the listed
+  founder alone, and an edit keeps the hidden founders, as for any list.
+- **Showing.** After a member's `POST` or `PATCH`, `showOnSite` may be true only when the
+  member's own profile is among the venture's founders. Otherwise the write is refused with
+  `403 forbidden`, "Only a founder can show a venture on entcornell.com. Add yourself as a
+  founder first.", and `{ "showOnSite": "founders only" }`. This holds for every write that
+  leaves a venture on show, not only the one that ticks the box: a founder who removes themself
+  from a shown venture, or a member who edits a shown venture that nobody founded, must take it
+  off in the same change. An account with no profile can't show a venture. Taking a venture off needs
+  nothing more than being allowed to change it.
+- **Order.** A `PATCH` answers `404` for an unknown venture, then `403` when the member may not
+  change it (before the body or `If-Match` is looked at: reloading would not help), then `400`
+  for the body, then `403` for showing, then `409 version_conflict`, then the links and the name
+  (`400`, `409 conflict`).
+- **Concurrency.** The founders are judged on the venture as the API read it, and a member's
+  change goes through only if the venture is still at that version. If someone changed it in
+  between (say, claimed it), the answer is `409 version_conflict`, `If-Match` or not. A member's
+  `If-Match` must name that same version: any other answers `409 version_conflict`, even a
+  version the venture reaches in between, so a guessed next version can't slip a change past a
+  claim.
+- **Claiming for someone else.** A member may claim a venture nobody they can see founded for
+  another member, by sending founders without themself. From then on only those founders and
+  admins can change it, so the site should ask before saving founders that leave the writer out.
+- **`canEdit`.** Every venture the API sends (`GET /bootstrap`, `GET /ventures`,
+  `GET /ventures/:id`, `GET /match` and the answers to writes) carries `canEdit`: whether this
+  viewer may change it by the rule above, hidden founders included. It is false for the brother
+  password and true for admins. The site shows its Edit button from it. Whether the "Show on
+  entcornell.com" box may be ticked depends on the founders the form will send: always for an
+  admin (`role` is `admin`), otherwise when the viewer's own `person.id` (from `GET /bootstrap`
+  or `GET /auth/session`; null for an account with no profile) is among them. Unticking needs
+  only `canEdit`. `canEdit` is the server's: a write that sends it gets
+  `{ "canEdit": "set by the server" }`.
 
 ## Signing in
 
@@ -272,12 +309,12 @@ and gives the client id the button needs.
 
 ### Reading
 
-| Method and path               | Who    | Response                                                                                                                                                                               |
-| ----------------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /bootstrap`              | reader | `{ kind, role, status, account, person, people, ventures, contacts, interactions, competitions, resources, classes, lineage, announcement, suggestedNextClass, serverTime, features }` |
-| `GET /lineage`                | reader | `{ nodes: [{ id, name, pledgeClass, status, bigId, family, depth, rootId, photo }], families: [{ name, rootIds, size }] }`                                                             |
-| `GET /match?personId=&limit=` | reader | `{ person, people: [{ personId, score, reasons }], contacts: [{ contactId, score, reasons }] }`; `limit` 1 to 50, default 12                                                           |
-| `GET /photos/:id`             | reader | The image, cached privately for a day. Everyone but admins gets only their own uploads and the photos of records they may see: a hidden member's photo is a 404                        |
+| Method and path               | Who    | Response                                                                                                                                                                                           |
+| ----------------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /bootstrap`              | reader | `{ kind, role, status, account, person, people, ventures, contacts, interactions, competitions, resources, classes, lineage, announcement, suggestedNextClass, serverTime, features }`             |
+| `GET /lineage`                | reader | `{ nodes: [{ id, name, pledgeClass, status, bigId, family, depth, rootId, photo }], families: [{ name, rootIds, size }] }`                                                                         |
+| `GET /match?personId=&limit=` | reader | `{ person, people: [{ personId, score, reasons }], contacts: [{ contactId, score, reasons }] }`; `limit` 1 to 50, default 12                                                                       |
+| `GET /photos/:id`             | reader | The image, cached privately for a day. Everyone but admins gets only their own uploads and the photos of records they may see: a hidden or deleted member's photo is a 404, whatever else links it |
 
 Matchmaking ([`lib/match.js`](lib/match.js)) is deterministic. Between people, each shared
 industry or interest weighs 3, each sector of ventures both founded 2, being open to what the
@@ -298,7 +335,7 @@ cleared, so everyone gets the same answer and the CDN can cache it.
 | Method and path                 | Response                                                                                                                                                                                        |
 | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GET /public/ventures`          | `{ ventures: [{ id, name, tagline, description, sectors, status, foundedYear, location, website, instagram, linkedin, programs, awards, hiring, logoUrl, founders, otherFounders }] }`, by name |
-| `GET /public/ventures/:id/logo` | The venture's uploaded logo; `404` unless the venture is live, shown on the site and has an uploaded logo                                                                                       |
+| `GET /public/ventures/:id/logo` | The venture's uploaded logo; `404` unless the venture is live, shown on the site and has an uploaded logo that isn't also a hidden or deleted member's photo                                    |
 
 The feed lists the live ventures whose `showOnSite` is true. `founders` holds the names of the
 founders in ENT that the brother password can see (no hidden or deleted members, no ids), in
@@ -311,15 +348,15 @@ answer with `Cache-Control: public, max-age=60, s-maxage=300`.
 `:collection` is one of `people`, `ventures`, `contacts`, `interactions`, `competitions`,
 `resources`, `classes`.
 
-| Method and path                 | Who    | Body                                                                                    | Response                                                                                     |
-| ------------------------------- | ------ | --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `GET /:collection`              | reader |                                                                                         | `{ items }`                                                                                  |
-| `GET /:collection/:id`          | reader |                                                                                         | `{ item }`                                                                                   |
-| `POST /:collection`             | member | the record's fields; a person's `email` and `netid` are admin only                      | `201 { item }`                                                                               |
-| `PATCH /:collection/:id`        | member | the fields to change; optional `If-Match: <version>`                                    | `{ item }`, or `409 version_conflict` if it changed meanwhile                                |
-| `DELETE /:collection/:id`       | admin  |                                                                                         | `{ ok: true }` (soft delete)                                                                 |
-| `POST /:collection/:id/restore` | admin  |                                                                                         | `{ item }`                                                                                   |
-| `POST /photos`                  | member | the image bytes: WebP, JPEG or PNG, at most 1.5 MB; a member uploads 20 and 10 MB a day | `201 { photo: "upload:<id>" }`, the value for a `photo` field; unused uploads go after a day |
+| Method and path                 | Who    | Body                                                                                    | Response                                                                                               |
+| ------------------------------- | ------ | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `GET /:collection`              | reader |                                                                                         | `{ items }`; each venture also carries `canEdit` ([Ventures](#ventures))                               |
+| `GET /:collection/:id`          | reader |                                                                                         | `{ item }`, a venture with `canEdit`                                                                   |
+| `POST /:collection`             | member | the record's fields; a person's `email` and `netid` are admin only                      | `201 { item }`                                                                                         |
+| `PATCH /:collection/:id`        | member | the fields to change; optional `If-Match: <version>`                                    | `{ item }`, or `409 version_conflict` if it changed meanwhile                                          |
+| `DELETE /:collection/:id`       | admin  |                                                                                         | `{ ok: true }` (soft delete)                                                                           |
+| `POST /:collection/:id/restore` | admin  |                                                                                         | `{ item }`                                                                                             |
+| `POST /photos`                  | member | the image bytes: WebP, JPEG or PNG, at most 1.5 MB; a member uploads 20 and 10 MB a day | `201 { photo: "upload:<id>" }`, the value for a `photo` or `logo` field; unused uploads go after a day |
 
 ### Admin
 
@@ -349,19 +386,26 @@ Errors are `{ error: { code, message, fields? } }`. `fields` maps a field to wha
 it, such as `{ "bigId": "would make a loop" }` or `{ "email": "already used" }`; import errors
 name the record too (`people.3.email`, or `people.p_k3x9m2q7wd.bigId` for database checks).
 
-| Status | Codes                                                                              |
-| ------ | ---------------------------------------------------------------------------------- |
-| 400    | `invalid`                                                                          |
-| 401    | `unauthenticated`, `bad_password`                                                  |
-| 403    | `forbidden`, `sign_in_required`, `pending_approval`, `account_disabled`            |
-| 404    | `not_found` (unknown route, record or id)                                          |
-| 405    | `method_not_allowed`, with an `Allow` header                                       |
-| 409    | `conflict` (an email, NetID, class name or link already taken), `version_conflict` |
-| 413    | `too_large` (JSON over 256 KB, import over 4 MB, photo over 1.5 MB)                |
-| 415    | `unsupported_media_type` (not JSON, or a photo that isn't WebP, JPEG or PNG)       |
-| 429    | `rate_limited`, with `Retry-After`                                                 |
-| 500    | `server_error` (also a configuration error), `backup_failed`                       |
-| 503    | `google_not_configured`                                                            |
+| Status | Codes                                                                                                    |
+| ------ | -------------------------------------------------------------------------------------------------------- |
+| 400    | `invalid`                                                                                                |
+| 401    | `unauthenticated`, `bad_password`                                                                        |
+| 403    | `forbidden` (also a venture's founders only), `sign_in_required`, `pending_approval`, `account_disabled` |
+| 404    | `not_found` (unknown route, record or id)                                                                |
+| 405    | `method_not_allowed`, with an `Allow` header                                                             |
+| 409    | `conflict` (an email, NetID, class name, venture name or link already taken), `version_conflict`         |
+| 413    | `too_large` (JSON over 256 KB, import over 4 MB, photo over 1.5 MB)                                      |
+| 415    | `unsupported_media_type` (not JSON, or a photo that isn't WebP, JPEG or PNG)                             |
+| 429    | `rate_limited`, with `Retry-After`                                                                       |
+| 500    | `server_error` (also a configuration error), `backup_failed`                                             |
+| 503    | `google_not_configured`                                                                                  |
+
+A venture name another live venture already has (by `ventureNameKey`) answers `409` with
+`{ "code": "conflict", "message": "A venture with that name is already listed.", "fields": { "name": "already listed" } }`;
+in an import it is a `400 invalid` naming the record (`{ "ventures.v_k3x9m2q7wd.name": "already listed" }`).
+A `409 version_conflict` never has `fields`, so a form tells the two apart by `code`. The two
+venture refusals of [Ventures](#ventures) are `403 forbidden`; only the one about showing has
+`fields` (`{ "showOnSite": "founders only" }`).
 
 `OPTIONS` on a known route answers `204` with an `Allow` header.
 
@@ -388,15 +432,42 @@ refuses them.
 
 A venture's `sectors` are up to three of `VENTURE_SECTORS` (AI, B2B, Consumer apps, Consumer
 goods, Fintech, Healthcare, Biotech, Deeptech, Climate, Education, Hospitality, Marketplaces,
-Media, Social impact), most important first; the API takes any capitalization and stores the list's spelling.
-`status` is `active`, `acquired` or `closed` (`VENTURE_STATUSES`), and `showOnSite` (false
-unless set) puts the venture in the [public feed](#public-feed). `programs` takes any name;
+Media, Social impact), most important first; the API takes any capitalization and stores the
+list's spelling. `status` is `active`, `acquired` or `closed` (`VENTURE_STATUSES`; migration 0006
+set it from `stage` for ventures whose stage was acquired or closed), and `showOnSite` (false
+unless set) puts the venture in the [public feed](#public-feed); only its founders and admins
+can turn it on ([Ventures](#ventures)). `programs` takes any name;
 `PROGRAM_SUGGESTIONS` lists the ones the forms offer (eLab, Pre-eLab, Life Changing Labs, Cornell
 Tech Startup Studio, Kessler Fellows, Big Red Ventures). Migration 0005 replaced the old single
 `category` with `sectors`, mapping each category to its closest sector: Health to Healthcare,
 Hardware to Deeptech, Marketplace to Marketplaces, Climate & Energy to Climate, Media & Creative
 to Media, Fashion, Food & Beverage and Retail to Consumer goods, Consumer and Travel to Consumer
 apps, Services to B2B, the rest to the sector of the same name, and Tech and Other to none.
+
+Two live ventures can't share a name. Names are compared by their key, `ventureNameKey(name)`
+from `lib/schema.js`: `name.normalize("NFKD").replace(/[^a-z0-9]/gi, "").toLowerCase()`, so
+"Café Labs", "cafe-labs" and "CAFE LABS!" are one name. NFKD also folds compatibility forms to
+the letters they stand for: full-width "Ｆｒａｎ Labs", mathematical "𝐅𝐫𝐚𝐧 Labs" and circled
+letters are "Fran Labs", the ligature in "Proﬁt Co" is "fi", and "Ⅸ Co" is "IX Co". A name whose
+key is empty (no letter a to z and no digit, such as "!!!" or a name in another script alone) is
+refused with `{ "name": "needs a letter or a digit" }`. Known gaps: letters of other scripts
+that look Latin (Cyrillic "а", Greek "ο") are different letters, dropped from the key like any
+other, so "Frаn Labs" with a Cyrillic "а" keys as "frnlabs" and is allowed; letters NFKD doesn't
+split ("ß", "Æ", "Ł", "ø") are dropped too, so "Straße" and "Strasse" are two names. Catching
+those would need a confusables table.
+
+Migration 0007 added the key as the generated column `ventures.name_key` (null for a name
+without one) with the partial unique index `ventures_name_key` on live ventures, so of two
+simultaneous saves of one name only one wins. Migration 0008 rebuilds the column with NFKD,
+matching `ventureNameKey`. A deleted venture's name is free; restoring it while a live venture
+has that name is refused. The site imports `ventureNameKey` to warn about a clash before saving.
+Each migration stops without changing anything if two live ventures share its key, and 0008
+also stops if a live venture's name has no key, since the API would refuse that name on every
+save and in every import of a backup (rename the venture and run it again). Run the check in
+[Set up production](#set-up-production) before deploying them. Both need a UTF8 database, which
+hosted Postgres is by default. Postgres keeps the key computed with its own Unicode tables
+(Unicode 16 in Postgres 18), and Node 24's are Unicode 17: of all code points, only U+A7F1, new in
+Unicode 17, keys differently, so it doesn't fold in the database until Postgres catches up.
 
 Every record also has `id` (the collection's prefix and 10 characters, like `p_k3x9m2q7wd`),
 `createdAt`, `updatedAt`, `createdBy`, `updatedBy`, `deletedAt` and `version`, which the
@@ -411,7 +482,8 @@ active account links to them), `reviewedAt` (when the member last confirmed thei
 `sources` records where facts came from: `[{ kind, ref, asOf }]`.
 
 The database enforces what must never break: id formats, references to live records, unique
-emails and NetIDs among live people and unique class names (both case-insensitive), and a
+emails and NetIDs among live people and unique class names (both case-insensitive), unique
+venture names among live ventures (by name key), and a
 trigger that refuses a big who would make a loop (yourself, or anyone below you, deleted people
 included). Enum values (statuses, categories, stages) and venture sectors are checked by the API
 from `schema.js`, so adding an option needs no migration.
@@ -445,6 +517,28 @@ an applied file changed.
    `DATABASE_URL_UNPOOLED`). Each migration holds a lock in its own transaction, which a
    transaction pooler can't keep, so `db:migrate` refuses a pooler host. On Vercel the
    connection string must ask for TLS (`sslmode=require`).
+
+   Before running migrations 0007 and 0008 (production runs 0003 to the newest in one go),
+   list the live ventures they would stop on and rename them in the portal first. Each row is a
+   name key that two live ventures share (`form` `nfd` stops 0007, `nfkd` stops 0008), or, with
+   an empty `key`, the live ventures whose name has no key (they stop 0008). No rows means both
+   will run:
+
+   ```sql
+   select form, key, array_agg(id order by id) as ids
+   from (
+     select id, 'nfd' as form,
+       lower(regexp_replace(normalize(name, NFD), '[^A-Za-z0-9]', '', 'g')) as key
+     from ventures where deleted_at is null and name is not null
+     union all
+     select id, 'nfkd',
+       lower(regexp_replace(normalize(name, NFKD), '[^A-Za-z0-9]', '', 'g'))
+     from ventures where deleted_at is null and name is not null
+   ) as keys
+   group by form, key
+   having (key <> '' and count(*) > 1) or (form = 'nfkd' and key = '');
+   ```
+
 3. Set `PORTAL_SESSION_SECRET` and `PORTAL_PASSWORD_HASH`, and optionally
    `PORTAL_ADMIN_PASSWORD_HASH` and `GOOGLE_CLIENT_ID`.
 4. Deploy the project with `portal-api` as its root directory (`npx vercel deploy --prod` from
@@ -454,7 +548,10 @@ an applied file changed.
    tests and dev scripts never leave the machine, and `public/` makes Vercel serve that folder
    alone as static files.
 5. At launch, add the external rewrite of `/api/portal/:path*` to this project in the site's
-   root `vercel.json`.
+   root `vercel.json`. Once it is live, set the repository variable `PORTAL_LIVE` to `true`
+   (GitHub, Settings, Secrets and variables, Actions, Variables) so the daily health check
+   starts. Until then the site answers its own page for `/api/portal/health`, and the check
+   would report the portal down every day.
 
 ### Set up Google sign-in
 
@@ -514,7 +611,7 @@ name from the audit log. Until one exists, the privacy page must keep saying so.
 Change either password from the admin page (`POST /admin/password`), for example every
 semester. The new hash is stored in the database and wins over the environment variable from
 then on, and everyone is signed out. To set a password through Vercel instead, run
-`npm run hash-password`, update the variable and redeploy; it applies while no password has been
+`npm run hash-password`, update the variable and redeploy (see [Deploy](#deploy)); it applies while no password has been
 set from the admin page, and the sessions of the old password end with the deploy. Rotating `PORTAL_SESSION_SECRET` signs everyone out at once, which is
 the emergency switch if a cookie leaks.
 
@@ -533,8 +630,12 @@ the emergency switch if a cookie leaks.
   keeps its own. Whoever imports is the author of the rest, as for any edit. Files from before
   `createdByPersonId` existed still import, with author names alone, and so do files from before
   migration 0005: a venture's `category` becomes its `sectors` the way the migration maps it
-  (unless the record carries `sectors` too). Lists of people may run longer than a member may
-  send (see [Who can do what](#who-can-do-what)). A record deleted in the database is left
+  (unless the record carries `sectors` too), and an acquired or closed `stage` becomes its
+  `status` as migration 0006 sets it (unless the record carries `status`). A venture whose name
+  clashes with another in the file or with a live venture of another id stops the import
+  (`ventures.<id>.name: already listed`); records are written in file order, so a file that
+  swaps two ventures' names stops too. Writing a venture onto its own id is fine. Lists of
+  people may run longer than a member may send (see [Who can do what](#who-can-do-what)). A record deleted in the database is left
   alone, whatever the file says, and counted in `skipped`: restore it first if it should come
   back. The API skips records marked deleted in the file, while `db:seed` keeps
   them deleted, so `db:seed` is the way to restore a full backup into an empty database.
@@ -639,7 +740,7 @@ to do once a year, so the chapter can keep it alive without them.
 | Google sign-in client      | An OAuth web client in a Google Cloud project ([setup](#set-up-google-sign-in))                                                                                                                                      | The builder's Google account  | A Google Cloud project owned by a club Google account, with a club address as its contacts |
 | Environment variables      | The project's settings on Vercel: `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `PORTAL_SESSION_SECRET`, `PORTAL_PASSWORD_HASH`, `PORTAL_ADMIN_PASSWORD_HASH`, `GOOGLE_CLIENT_ID`, `BLOB_READ_WRITE_TOKEN`, `CRON_SECRET` | The builder's personal Vercel | Move with the project                                                                      |
 | Admin break-glass password | Its hash in `PORTAL_ADMIN_PASSWORD_HASH`, or in the database once changed from the admin page; the password itself with whoever set it                                                                               | The builder                   | The exec board's shared password manager, never a chat or a doc                            |
-| Backups                    | The private Blob store `ent-portal`, `backups/`, the newest 35 days ([Backups](#backups))                                                                                                                            | The builder's personal Vercel | A private Blob store in ENT's Vercel team                                                  |
+| Backups                    | The private Blob store `ent-portal`, `backups/`, the newest 35 backups ([Backups](#backups))                                                                                                                         | The builder's personal Vercel | A private Blob store in ENT's Vercel team                                                  |
 | Health alerts              | [`.github/workflows/portal-health.yml`](../.github/workflows/portal-health.yml): issues labeled `portal-down`                                                                                                        | ENT's GitHub organization     | Stays; the exec board watches the repo's issues                                            |
 | Dependency updates         | [`.github/dependabot.yml`](../.github/dependabot.yml): one pull request a month with the minor and patch updates of `portal-api/`                                                                                    | ENT's GitHub organization     | Stays; whoever owns the repo merges them once CI is green                                  |
 
@@ -658,10 +759,14 @@ migration ([Set up production](#set-up-production)), then check
 **After the move** to ENT's Vercel team, connect the project to the GitHub repo
 `entcornell/ent-website` with `portal-api` as its root directory and `main` as its production
 branch. Every merge to `main` then deploys, and pull requests get preview deployments. The
-`ignoreCommand` in [`vercel.json`](vercel.json) skips a git deploy when nothing under
-`portal-api/` changed since the last deployed commit (`VERCEL_GIT_PREVIOUS_SHA`, or the commit
-before when there is none); a CLI deploy uploads no `.git` folder, so the command fails and the
-deploy builds as before. Migrations still run by hand, before merging the code that needs them.
+`ignoreCommand` in [`vercel.json`](vercel.json) skips a git deploy only when there is a last
+deployed commit (`VERCEL_GIT_PREVIOUS_SHA`), it is another commit than this one
+(`VERCEL_GIT_COMMIT_SHA`), and nothing under `portal-api/` changed since it. Anything else
+builds: a branch's first deploy (every pull request's first preview too), a redeploy of the
+deployed commit, a previous commit the clone doesn't have, and a CLI deploy, which uploads no
+`.git` folder. A redeploy is how new environment variables take effect, so when you redeploy
+from the dashboard, uncheck "Use project's Ignore Build Step" in the Redeploy dialog all the
+same. Migrations still run by hand, before merging the code that needs them.
 
 ### Move hosting and the database to the club
 
@@ -680,11 +785,12 @@ deploy builds as before. Migrations still run by hand, before merging the code t
 3. **The Blob store**: transfer `ent-portal` to ENT's team (Vercel's storage transfer), or create a
    new private Blob store there and connect it to the project. Old backups stay in the old store
    until it is deleted; download the newest one first.
-4. Set `CRON_SECRET` if it did not come along, redeploy, and check that the next backup lands
+4. Set `CRON_SECRET` if it did not come along, redeploy with "Use project's Ignore Build Step"
+   unchecked ([Deploy](#deploy)), and check that the next backup lands
    (the Cron Jobs tab, View Logs) and that health answers `{"ok":true,"db":true}`.
 5. Move the Google client: create a Google Cloud project under a club Google account, set the
    consent screen up as in [Set up Google sign-in](#set-up-google-sign-in), create a new web
-   client, set its id as `GOOGLE_CLIENT_ID` and redeploy. Accounts are keyed by the Google
+   client, set its id as `GOOGLE_CLIENT_ID` and redeploy as in step 4. Accounts are keyed by the Google
    account, not the client, so members keep their accounts.
 
 ### Google's rules that matter
@@ -700,14 +806,15 @@ deploy builds as before. Migrations still run by hand, before merging the code t
 
 ### When the health check fails
 
-The daily workflow opens an issue labeled `portal-down` (and comments on it while the check keeps
+The daily workflow (scheduled runs need the repository variable `PORTAL_LIVE` set to `true`;
+a manual run from the Actions tab always checks) opens an issue labeled `portal-down` (and comments on it while the check keeps
 failing; it closes it once healthy). Open `https://www.entcornell.com/api/portal/health` and go by
 what it answers:
 
 | Answer                         | Meaning                                                                                    | What to do                                                                                                                                                                                                     |
 | ------------------------------ | ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `503 {"ok":true,"db":false}`   | The API runs, but Postgres is down, slow, or behind the code (a migration that hasn't run) | Check the Neon dashboard (suspended for its plan's limits, deleted, password changed). Run `npm run db:migrate` with the unpooled string if a deploy brought a migration. Check `DATABASE_URL` on Vercel.      |
-| `503 {"ok":false,"db":false}`  | A required variable is missing or malformed                                                | The function logs on Vercel name the variable (never its value). Fix it in the project's settings and redeploy.                                                                                                |
+| `503 {"ok":false,"db":false}`  | A required variable is missing or malformed                                                | The function logs on Vercel name the variable (never its value). Fix it in the project's settings and redeploy, with "Use project's Ignore Build Step" unchecked.                                              |
 | `500`                          | The function crashes before it answers, or Vercel itself fails                             | Read the function's logs on Vercel. A wrong Node version (`engines` in `package.json` against the project's setting) or a failed build shows here. Roll back to the previous deployment from the dashboard.    |
 | `404`, or the site's HTML page | The request never reaches the API through the site's rewrite of `/api/portal/*`            | Check that the root `vercel.json` still has the external rewrite to the API's production address, that the address is right after a move, and that the `ent-portal-api` project still exists and has a deploy. |
 

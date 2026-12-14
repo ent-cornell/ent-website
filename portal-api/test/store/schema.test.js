@@ -25,7 +25,12 @@ const SYSTEM = {
   deleted_at: "timestamptz",
   version: "integer",
 };
-const PEOPLE_EXTRA = { reviewed_at: "timestamptz", enriched_fields: "text[]" };
+// Columns the store keeps beyond the schema's fields. ventures.name_key is generated from the
+// name (migrations 0007 and 0008) and never read or written by the store.
+const EXTRA = {
+  people: { reviewed_at: "timestamptz", enriched_fields: "text[]" },
+  ventures: { name_key: "text" },
+};
 
 // information_schema spells types its own way.
 function typeOf(column) {
@@ -46,7 +51,7 @@ async function columnsOf(table) {
 describe("schema.js and the database", () => {
   it.each(COLLECTIONS)("%s: every field has its column and every column a field", async (name) => {
     const def = DEFS[name];
-    const expected = { ...SYSTEM, ...(name === "people" ? PEOPLE_EXTRA : {}) };
+    const expected = { ...SYSTEM, ...EXTRA[name] };
     for (const field of def.fields) {
       if (field.kind !== "refs") expected[field.column] = SQL_TYPES[field.kind];
     }

@@ -3,6 +3,10 @@
 # issue labeled portal-down (or comments on the open one) and the run fails; once the API is
 # healthy again it closes that issue. See "Keeping it running" in portal-api/README.md.
 #
+# Until launch, www.entcornell.com has no rewrite of /api/portal/* and answers the site's page,
+# so the scheduled run does nothing until the repository variable PORTAL_LIVE is "true" (set it
+# when the rewrite lands). A manual run always checks.
+#
 # GitHub pauses scheduled workflows in a public repository after 60 days without activity in
 # it. Re-enable this one from the Actions tab when that happens.
 name: Portal health
@@ -12,9 +16,8 @@ on:
     - cron: "23 13 * * *"
   workflow_dispatch:
 
-# Least privilege: read the repository, write issues. Nothing else.
+# Least privilege: no checkout, so the token only writes issues.
 permissions:
-  contents: read
   issues: write
 
 concurrency:
@@ -23,6 +26,7 @@ concurrency:
 
 jobs:
   check:
+    if: github.event_name == 'workflow_dispatch' || vars.PORTAL_LIVE == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:

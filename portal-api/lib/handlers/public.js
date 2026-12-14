@@ -80,13 +80,17 @@ export async function listPublicVentures(ctx) {
   };
 }
 
+// A visitor with no session, for the store's photo rule: the logo of a venture the feed lists
+// loads, unless it is also the photo of a hidden or deleted person.
+const VISITOR = { personId: null, accountId: null };
+
 // GET /public/ventures/:id/logo: the uploaded logo of a venture the feed lists, else a 404.
 export async function getPublicLogo(ctx) {
   const { id } = ctx.params;
   if (!recordIdPattern("ventures").test(id)) throw notFound();
   const venture = await ctx.store.get("ventures", id);
   const photoId = isShown(venture) ? uploadId(venture.logo) : null;
-  const photo = photoId ? await ctx.store.photos.get(photoId) : null;
+  const photo = photoId ? await ctx.store.photos.get(photoId, VISITOR) : null;
   if (!photo) throw notFound();
   return {
     bytes: photo.bytes,

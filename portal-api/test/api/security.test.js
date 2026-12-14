@@ -64,9 +64,10 @@ describe("Origin on writes", () => {
   it("accepts the site's origins and requests without Origin", async () => {
     const app = await createTestApp();
     const { cookie } = await app.member();
-    for (const origin of [SITE_ORIGIN, "https://entcornell.com", undefined]) {
+    for (const [index, origin] of [SITE_ORIGIN, "https://entcornell.com", undefined].entries()) {
       const headers = origin ? { Origin: origin } : {};
-      const result = await app.call("POST", "ventures", { cookie, headers, body: { name: "A" } });
+      const body = { name: `Venture ${index}` };
+      const result = await app.call("POST", "ventures", { cookie, headers, body });
       expect(result.status).toBe(201);
     }
   });

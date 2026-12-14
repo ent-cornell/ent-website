@@ -4,8 +4,14 @@
 // planImport), so it refuses what Postgres refuses with the same StoreError codes and details;
 // test/store/contract.test.js runs the same scenarios on both stores to keep them in step.
 // Records are copied in and out, so a handler can't change stored data by mutating what it got.
-import { COLLECTIONS, SCHEMA } from "../../lib/schema.js";
-import { StoreError, invalid, lineageCycle, versionConflict } from "../../lib/store/errors.js";
+import { COLLECTIONS, SCHEMA, ventureNameKey } from "../../lib/schema.js";
+import {
+  StoreError,
+  invalid,
+  lineageCycle,
+  ventureNameTaken,
+  versionConflict,
+} from "../../lib/store/errors.js";
 import {
   keepUnseenLinks,
   prepareWrite,
@@ -147,9 +153,22 @@ export function createMemoryStore({ now = () => new Date() } = {}) {
     if (personId) checkRefs([{ field: "personId", of: "people", ids: [personId] }]);
   };
 
-  // The partial unique indexes: one live record per email, NetID or class name, any case.
+  // ventures_name_key (migrations 0007 and 0008): one live venture per name key; a name without one
+  // (null, or no letter or digit) never clashes.
+  function checkVentureName(row) {
+    const key = ventureNameKey(row.name);
+    if (key === "") return;
+    const clash = [...tables.ventures.values()].some(
+      (other) => other.id !== row.id && !other.deletedAt && ventureNameKey(other.name) === key,
+    );
+    if (clash) throw ventureNameTaken();
+  }
+
+  // The partial unique indexes: one live record per email, NetID or class name, any case, and
+  // per venture name key.
   function checkUnique(collection, row) {
     if (row.deletedAt) return;
+    if (collection === "ventures") checkVentureName(row);
     for (const field of UNIQUE[collection] ?? []) {
       const value = row[field];
       if (typeof value !== "string") continue;
@@ -541,7 +560,8 @@ export function createMemoryStore({ now = () => new Date() } = {}) {
           PHOTO_FIELDS[collection].some((field) => row[field] === `upload:${id}`),
         ),
       ),
-    // A live record uses the photo, and a viewer whose person is personId may see it.
+    // A live record uses the photo, and a viewer whose person is personId may see it, and no
+    // person they can't see (hidden and not theirs, or deleted) has it as their photo.
     photoShown: (id, personId) =>
       COLLECTIONS.some((collection) =>
         [...tables[collection].values()].some(
@@ -550,6 +570,11 @@ export function createMemoryStore({ now = () => new Date() } = {}) {
             (collection !== "people" || row.hidden !== true || row.id === personId) &&
             PHOTO_FIELDS[collection].some((field) => row[field] === `upload:${id}`),
         ),
+      ) &&
+      ![...tables.people.values()].some(
+        (row) =>
+          row.photo === `upload:${id}` &&
+          (Boolean(row.deletedAt) || (row.hidden === true && row.id !== personId)),
       ),
   };
 

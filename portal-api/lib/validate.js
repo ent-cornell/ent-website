@@ -6,7 +6,7 @@
 // The server owns id, timestamps, versions and the people sign-in fields; sending them is an
 // error, as is any field schema.js doesn't define. `membersOnly` only affects output; `signIn`
 // fields (email, NetID) are admin only except on the member's own profile.
-import { COLLECTIONS, LIMITS, SCHEMA } from "./schema.js";
+import { COLLECTIONS, LIMITS, SCHEMA, ventureNameKey } from "./schema.js";
 import { invalid } from "./http/errors.js";
 import { recordIdPattern } from "./ids.js";
 
@@ -23,6 +23,7 @@ const SERVER_FIELDS = new Set([
   "claimed",
   "reviewedAt",
   "enrichedFields",
+  "canEdit",
 ]);
 
 const INVALID = Symbol("invalid");
@@ -394,6 +395,13 @@ const FIELD_RULES = {
       return NETID.test(netid) ? netid : fail(errors, path, "not a valid NetID");
     },
   },
+  // Ventures are told apart by ventureNameKey, so a name needs a letter or a digit in it.
+  ventures: {
+    name: (value, path, errors) => {
+      if (typeof value !== "string" || ventureNameKey(value) !== "") return value;
+      return fail(errors, path, "needs a letter or a digit");
+    },
+  },
 };
 
 function applyFieldRules(collection, values, prefix, errors) {
@@ -527,7 +535,8 @@ function importHistory(collection, record, prefix, errors, keepDeleted) {
 
 // Ventures had one `category` until migration 0005 put up to three `sectors` in its place. A
 // file from before still imports: its category becomes the sector the migration gives it, or
-// none (Tech and Other). A record that carries sectors too keeps those.
+// none (Tech and Other), and an acquired or closed stage becomes the status, as migration 0006
+// gives it. A record that carries sectors or a status too keeps those.
 const LEGACY_VENTURE_SECTORS = {
   Tech: null,
   AI: "AI",
@@ -548,6 +557,8 @@ const LEGACY_VENTURE_SECTORS = {
   Other: null,
 };
 
+const LEGACY_STATUS_STAGES = new Set(["acquired", "closed"]);
+
 function translateLegacy(collection, fields, prefix, errors) {
   if (collection !== "ventures" || !Object.hasOwn(fields, "category")) return fields;
   const { category, ...rest } = fields;
@@ -557,9 +568,13 @@ function translateLegacy(collection, fields, prefix, errors) {
     fail(errors, `${prefix}.category`, "not one of the options");
     return rest;
   }
-  if (Object.hasOwn(rest, "sectors")) return rest;
+  const out = { ...rest };
+  if (!Object.hasOwn(rest, "status") && LEGACY_STATUS_STAGES.has(rest.stage)) {
+    out.status = rest.stage;
+  }
+  if (Object.hasOwn(rest, "sectors")) return out;
   const sector = known ? LEGACY_VENTURE_SECTORS[category] : null;
-  return { ...rest, sectors: sector ? [sector] : [] };
+  return { ...out, sectors: sector ? [sector] : [] };
 }
 
 // One imported record in the shape the store takes: its id and the fields it carries, checked

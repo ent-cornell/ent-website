@@ -34,18 +34,20 @@ export function newId(collection) {
   return newRecordId(collection);
 }
 
-// The smallest valid record of each collection.
+// The smallest valid record of each collection. Venture names are unique (ventureNameKey), so
+// each minimal venture gets its own.
 export function minimal(collection, overrides = {}) {
+  const id = newId(collection);
   const base = {
     people: { name: "Ada Example", status: "active" },
-    ventures: { name: "Example Ventures" },
+    ventures: { name: `Minimal Venture ${id.slice(2)}` },
     contacts: { name: "Grace Sample" },
     interactions: { date: "2026-11-02", type: "speaker", title: "Founder talk" },
     competitions: { name: "Fall Pitch Night" },
     resources: { title: "Deck template", category: "templates" },
     classes: { name: "Xi" },
   }[collection];
-  return { id: newId(collection), ...base, ...overrides };
+  return { id, ...base, ...overrides };
 }
 
 // Every field of each collection set to a non-default value, for round-trip checks.

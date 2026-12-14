@@ -162,16 +162,21 @@ describe("GET /public/ventures", () => {
     }
   });
 
-  it("lists a venture once a member ticks showOnSite, and drops it when they untick it", async () => {
+  it("lists a venture once a founder ticks showOnSite, and drops it when they untick it", async () => {
     const { app, unlisted } = await portal();
-    const { cookie } = await app.member();
+    const { cookie, person } = await app.member();
     const names = async () =>
       (await visit(app, "public/ventures")).json.ventures.map((venture) => venture.name);
     expect(await names()).toEqual(["another venture", "Shown Labs"]);
 
     const shown = await app.call("PATCH", `ventures/${unlisted.id}`, {
       cookie,
-      body: { showOnSite: true, sectors: ["consumer apps"], status: "acquired" },
+      body: {
+        showOnSite: true,
+        founderIds: [person.id],
+        sectors: ["consumer apps"],
+        status: "acquired",
+      },
     });
     expect(shown.status).toBe(200);
     expect(shown.json.item).toMatchObject({
@@ -223,6 +228,17 @@ describe("GET /public/ventures/:id/logo", () => {
     }
   });
 
+  it("is a 404 while the logo is also the photo of a hidden or deleted member", async () => {
+    const { app, ada, hal, shown } = await portal();
+    await app.store.update("people", hal.id, { photo: `upload:${LOGO}` });
+    expect((await visit(app, `public/ventures/${shown.id}/logo`)).status).toBe(404);
+    await app.store.update("people", hal.id, { photo: null });
+    await app.store.update("people", ada.id, { photo: `upload:${LOGO}` });
+    expect((await visit(app, `public/ventures/${shown.id}/logo`)).status).toBe(200);
+    await app.store.softDelete("people", ada.id, { actor: "Admin" });
+    expect((await visit(app, `public/ventures/${shown.id}/logo`)).status).toBe(404);
+  });
+
   it("stops serving the logo once the venture leaves the site", async () => {
     const { app, shown } = await portal();
     await app.store.update("ventures", shown.id, { showOnSite: false }, { actor: "Admin" });
@@ -231,7 +247,7 @@ describe("GET /public/ventures/:id/logo", () => {
 });
 
 describe("old venture categories", () => {
-  it("are refused on writes and translated on imports", async () => {
+  it("are refused on writes and translated on imports, stage to status too", async () => {
     const app = await createTestApp();
     const { cookie } = await app.adminAccount();
     const write = await app.call("POST", "ventures", {
@@ -248,6 +264,9 @@ describe("old venture categories", () => {
           ventures: [
             { id: "v_oldfile001", name: "Old File", category: "Climate & Energy" },
             { id: "v_oldfile002", name: "Older File", category: "Tech" },
+            { id: "v_oldfile003", name: "Sold File", category: "AI", stage: "acquired" },
+            { id: "v_oldfile004", name: "Shut File", category: null, stage: "closed" },
+            { id: "v_oldfile005", name: "Live File", category: "AI", stage: "revenue" },
           ],
         },
       },
@@ -255,5 +274,11 @@ describe("old venture categories", () => {
     expect(imported.status).toBe(200);
     expect((await app.store.get("ventures", "v_oldfile001")).sectors).toEqual(["Climate"]);
     expect((await app.store.get("ventures", "v_oldfile002")).sectors).toEqual([]);
+    // As migration 0006 does, an acquired or closed venture takes that status.
+    const statuses = [];
+    for (const id of ["v_oldfile003", "v_oldfile004", "v_oldfile005"]) {
+      statuses.push((await app.store.get("ventures", id)).status ?? null);
+    }
+    expect(statuses).toEqual(["acquired", "closed", null]);
   });
 });

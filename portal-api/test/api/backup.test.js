@@ -82,7 +82,8 @@ describe("GET /cron/backup", () => {
 
   it("refuses every request while CRON_SECRET is unset or too short", async () => {
     const errors = vi.spyOn(console, "error").mockImplementation(() => {});
-    for (const secret of [undefined, "", "short-secret"]) {
+    // null leaves CRON_SECRET unset (undefined would take backupApp's default secret).
+    for (const secret of [null, "", "short-secret"]) {
       const { app, blob } = await backupApp({ secret });
       for (const sent of [undefined, "", "short-secret", "undefined", "null"]) {
         const headers = sent === undefined ? { "X-ENT-Portal": null } : bearer(sent);
@@ -92,8 +93,9 @@ describe("GET /cron/backup", () => {
       }
       expect(blob.files.size).toBe(0);
     }
-    expect(errors).toHaveBeenCalledWith(
-      "portal: backup refused: CRON_SECRET is missing or too short",
+    // Logged once per instance (each app here), not on every request anyone sends.
+    expect(errors.mock.calls).toEqual(
+      Array(3).fill(["portal: backup refused: CRON_SECRET is missing or too short"]),
     );
   });
 
