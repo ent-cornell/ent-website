@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "../../App";
@@ -117,7 +117,10 @@ describe("Ventures page filters", () => {
     expect(toggle).toHaveAccessibleName("Filters, 3 on");
     await user.click(within(popup).getByRole("button", { name: "Clear all" }));
     expect(window.location.search).toBe("");
-    expect(within(popup).getByRole("button", { name: "Clear all" })).toBeDisabled();
+    expect(within(popup).getByRole("button", { name: "Clear all" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
     await user.click(within(popup).getByRole("button", { name: "Show 2 ventures" }));
     expect(screen.queryByRole("dialog", { name: "Filters" })).not.toBeInTheDocument();
     expect(toggle).toHaveFocus();
@@ -143,6 +146,28 @@ describe("Ventures page filters", () => {
     await user.click(screen.getByRole("button", { name: "Remove Hiring now" }));
     expect(window.location.search).toBe("");
     expect(screen.queryByRole("list", { name: "Filters on" })).not.toBeInTheDocument();
+  });
+
+  it("closes the phone sheet on its backdrop's click and moves focus between chips", async () => {
+    vi.stubGlobal("matchMedia", (query) => ({ matches: query === "(max-width: 600px)" }));
+    const { user } = open("/portal/ventures?sector=AI&sector=Fintech");
+    await screen.findByRole("heading", { name: "Brightpath" });
+    const toggle = screen.getByRole("button", { name: "Filters, 2 on" });
+    await user.click(toggle);
+    expect(document.documentElement.style.overflow).toBe("hidden");
+    const backdrop = document.querySelector(".filter-popover-backdrop");
+    fireEvent.pointerDown(backdrop);
+    expect(screen.getByRole("dialog", { name: "Filters" })).toBeInTheDocument();
+    fireEvent.click(backdrop);
+    expect(screen.queryByRole("dialog", { name: "Filters" })).not.toBeInTheDocument();
+    expect(document.documentElement.style.overflow).toBe("");
+
+    screen.getByRole("button", { name: "Remove AI" }).focus();
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("button", { name: "Remove Fintech" })).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(window.location.search).toBe("");
+    expect(screen.getByRole("button", { name: "Filters" })).toHaveFocus();
   });
 
   it("closes the popup on a click outside", async () => {

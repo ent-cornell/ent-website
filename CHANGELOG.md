@@ -221,7 +221,12 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
   `?hiring=1`, `?sort=`, `?q=`), and the page reads status, founded year, programs and hiring from
   the portal's feed. The portal's Ventures page moves its Filter panel and sort into the same
   popup, with chips under the search, and keeps its address parameters. Escape, a click outside,
-  × and "Show N ventures" close it, and focus goes back to the Filters button.
+  × and "Show N ventures" close it, and focus goes back to the Filters button. On wide screens
+  the panel fits the room under the button and the page still scrolls under it; on phones the
+  page behind the sheet holds still, and a tap on the dimmed page closes the sheet without
+  following the link or opening the menu under it. Removing a chip moves focus to the next chip
+  or the Filters button, and Clear all keeps focus. A change made right after another builds on
+  it, and an address with a sector or status no venture can have leaves it out.
 - The ENT logo in the navbar links to the home page on every page, the home page's see-through
   header included, with a visible keyboard focus; it closes the phone menu and, on the home page,
   goes back to the top.

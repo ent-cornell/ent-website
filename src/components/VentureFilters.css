@@ -65,7 +65,8 @@
   display: flex;
   flex-direction: column;
   width: min(460px, calc(100vw - 32px));
-  max-height: min(70vh, 620px);
+  /* --filter-fit: the room under the button, set as the panel opens (VentureFilters.jsx). */
+  max-height: min(var(--filter-fit, 70vh), 620px);
   border: 1px solid var(--filter-line);
   border-radius: 14px;
   background: #fff;
@@ -114,7 +115,6 @@
   gap: 18px;
   padding: 6px 22px 18px;
   overflow-y: auto;
-  overscroll-behavior: contain;
 }
 .filter-popover-foot {
   display: flex;
@@ -135,7 +135,7 @@
   text-decoration: underline;
   cursor: pointer;
 }
-.filter-popover-clear:disabled {
+.filter-popover-clear[aria-disabled="true"] {
   color: #a3918d;
   text-decoration: none;
   cursor: default;
@@ -291,6 +291,9 @@
     border-radius: 18px 18px 0 0;
     padding-bottom: env(safe-area-inset-bottom);
     animation: filter-sheet-in 0.22s ease-out;
+  }
+  .filter-popover-body {
+    overscroll-behavior: contain;
   }
   .filter-popover-show {
     flex: 1;

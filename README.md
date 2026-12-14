@@ -224,15 +224,21 @@ filters are on, sit above the list; the filters that are on show under them as s
 with an × that removes it. The button opens a popup: a panel under it on wide screens, a sheet
 from the bottom on phones (600 px and narrower). Focus moves into it and back to the button when
 it closes, with Escape, a click outside, × or "Show N ventures"; the filters apply as they change
-and "Show N ventures" counts what is left. It offers sectors (several at once), status (active,
+and "Show N ventures" counts what is left. On wide screens the panel fits the room under the
+button, and the page scrolls to show it when there is too little. On phones the page behind the
+sheet holds still, and a tap on the dimmed page closes the sheet without reaching the link under
+it. Removing a chip gives focus to the next chip, or to the Filters button after the last one. It offers sectors (several at once), status (active,
 acquired, closed), program (eLab, Pre-eLab and the other tags the ventures carry), hiring and a
-sort, with Clear all. On `/studentVentures` the search reads names, one-liners and founders, the
+sort, with Clear all, which keeps the search. On `/studentVentures` the search reads names, one-liners and founders, the
 popup offers only the sectors, statuses, programs and hiring the shown ventures carry (so the
 static fallback gets sectors and sort), and the sorts are the page's usual order, most recent by
-founded year, and A to Z. The portal offers every sector and status and sorts by most recent,
+founded year, and A to Z. The feed comes A to Z, so with it the usual order and A to Z match,
+and most recent moves only the ventures with a founded year (the static list has none). The
+portal offers every sector and status and sorts by most recent,
 recently added or A to Z. Both keep the choices in the address (`?q=`, `?sector=`, `?program=`,
-`?status=`, `?hiring=1`, `?sort=`, read and written by `src/components/portal/ventureFilters.js`),
-so a filtered list can be shared as a link.
+`?status=`, `?hiring=1`, `?sort=`, read and written by `src/components/portal/ventureFilters.js`
+through `src/components/useVentureFilters.js`), so a filtered list can be shared as a link. A sector
+or status that no venture can have, as in a mistyped address, is left out.
 
 <table>
   <tr>
