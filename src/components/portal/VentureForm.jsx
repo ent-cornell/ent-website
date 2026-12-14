@@ -1,0 +1,584 @@
+import { useEffect, useId, useRef, useState } from "react";
+import { PortalError, api, photoUrl } from "./api";
+import { usePortal } from "./PortalContext";
+import { programName, sectorsOf, statusOf } from "./ventureFilters";
+import {
+  MAX_SECTORS,
+  PROGRAM_SUGGESTIONS,
+  VENTURE_SECTORS,
+  VENTURE_STATUSES,
+} from "./ventureOptions";
+
+const TEXT_FIELDS = [
+  "name",
+  "tagline",
+  "description",
+  "location",
+  "otherFounders",
+  "funding",
+  "lookingFor",
+];
+const LINKS = [
+  ["website", "Website"],
+  ["instagram", "Instagram"],
+  ["linkedin", "LinkedIn"],
+  ["deckUrl", "Pitch deck"],
+];
+const MAX_LOGO_BYTES = 1_500_000;
+const MAX_FOUNDERS = 10;
+
+function initialValues(venture, me) {
+  const values = {
+    sectors: venture ? sectorsOf(venture).filter((s) => VENTURE_SECTORS.includes(s)) : [],
+    status: (venture && statusOf(venture)) ?? "",
+    foundedYear: venture?.foundedYear ? String(venture.foundedYear) : "",
+    founderIds: venture ? (venture.founderIds ?? []) : me ? [me.id] : [],
+    programs: venture?.programs ?? [],
+    awards: venture?.awards ?? [],
+    hiring: Boolean(venture?.hiring),
+    logo: venture?.logo ?? null,
+  };
+  for (const key of TEXT_FIELDS) values[key] = venture?.[key] ?? "";
+  for (const [key] of LINKS) values[key] = venture?.[key] ?? "";
+  return values;
+}
+
+// "dishplay.ai" is saved as "https://dishplay.ai": the API only takes http(s) links.
+const withScheme = (link) => {
+  const text = link.trim();
+  return !text || /^https?:\/\//i.test(text) ? text : `https://${text}`;
+};
+
+function toBody(values) {
+  const body = {};
+  for (const key of TEXT_FIELDS) body[key] = values[key].trim() || null;
+  for (const [key] of LINKS) body[key] = withScheme(values[key]) || null;
+  body.sectors = values.sectors;
+  body.status = values.status || null;
+  body.foundedYear = values.foundedYear ? Number(values.foundedYear) : null;
+  body.founderIds = values.founderIds;
+  body.programs = values.programs;
+  body.awards = values.awards;
+  body.hiring = values.hiring;
+  body.logo = values.logo;
+  return body;
+}
+
+const isEmpty = (value) =>
+  value === null || value === false || value === "" || (Array.isArray(value) && !value.length);
+
+// A new venture sends what was filled in; an edit sends only what changed.
+function changes(values, original) {
+  const body = toBody(values);
+  const before = original ? toBody(original) : null;
+  return Object.fromEntries(
+    Object.entries(body).filter(([key, value]) =>
+      before ? JSON.stringify(value) !== JSON.stringify(before[key]) : !isEmpty(value),
+    ),
+  );
+}
+
+// api.js only sends JSON, and POST /photos takes the image itself as the body.
+async function uploadLogo(file) {
+  let response;
+  try {
+    response = await fetch("/api/portal/photos", {
+      method: "POST",
+      headers: { "X-ENT-Portal": "1", "Content-Type": file.type, Accept: "application/json" },
+      credentials: "same-origin",
+      body: file,
+    });
+  } catch {
+    throw new PortalError("Can't reach the portal. Check your connection and try again.");
+  }
+  const payload = await response.json().catch(() => null);
+  if (response.ok) return payload.photo;
+  throw new PortalError(payload?.error?.message || "That logo didn't upload. Try again.", {
+    status: response.status,
+    code: payload?.error?.code || "server_error",
+  });
+}
+
+function FieldError({ id, error }) {
+  if (!error) return null;
+  return (
+    <span id={id} className="portal-field-error">
+      {error}
+    </span>
+  );
+}
+
+function Field({ label, name, errors, children, hint }) {
+  const id = useId();
+  const error = errors[name];
+  return (
+    <div className="portal-form-field">
+      <label htmlFor={id}>{label}</label>
+      {hint && <span className="portal-form-hint">{hint}</span>}
+      {children({ id, "aria-invalid": Boolean(error), "aria-describedby": `${id}-error` })}
+      <FieldError id={`${id}-error`} error={error} />
+    </div>
+  );
+}
+
+function Group({ legend, hint, name, errors, children }) {
+  return (
+    <fieldset className="portal-form-field">
+      <legend>{legend}</legend>
+      {hint && <span className="portal-form-hint">{hint}</span>}
+      {children}
+      <FieldError error={errors[name]} />
+    </fieldset>
+  );
+}
+
+// Free tags typed in or picked from suggestions, shown as chips that can be removed.
+function TagsInput({ label, tags, onChange, suggestions = [], normalize = (t) => t, max }) {
+  const [text, setText] = useState("");
+  const add = (value) => {
+    const tag = normalize(value.trim().replace(/\s+/g, " "));
+    if (!tag || tags.length >= max) return;
+    if (!tags.some((t) => t.toLowerCase() === tag.toLowerCase())) onChange([...tags, tag]);
+    setText("");
+  };
+  const open = suggestions.filter((s) => !tags.some((t) => t.toLowerCase() === s.toLowerCase()));
+  return (
+    <>
+      {tags.length > 0 && (
+        <ul className="portal-chips">
+          {tags.map((tag) => (
+            <li key={tag}>
+              <button
+                type="button"
+                className="portal-chip"
+                aria-pressed="true"
+                aria-label={`Remove ${tag}`}
+                onClick={() => onChange(tags.filter((t) => t !== tag))}
+              >
+                {tag} <span aria-hidden="true">&times;</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="portal-form-add">
+        <input
+          aria-label={`Add to ${label}`}
+          value={text}
+          maxLength={80}
+          disabled={tags.length >= max}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key !== "Enter") return;
+            e.preventDefault();
+            add(text);
+          }}
+        />
+        <button
+          type="button"
+          className="portal-button is-outline"
+          disabled={!text.trim() || tags.length >= max}
+          onClick={() => add(text)}
+        >
+          Add
+        </button>
+      </div>
+      {open.length > 0 && tags.length < max && (
+        <ul className="portal-chips is-suggestions">
+          {open.map((name) => (
+            <li key={name}>
+              <button type="button" className="portal-chip" onClick={() => add(name)}>
+                + {name}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
+function FounderPicker({ ids, onChange }) {
+  const { data, peopleById } = usePortal();
+  const [text, setText] = useState("");
+  const query = text.trim().toLowerCase();
+  const found = query
+    ? data.people
+        .filter((p) => !ids.includes(p.id) && p.name.toLowerCase().includes(query))
+        .slice(0, 6)
+    : [];
+  return (
+    <>
+      {ids.length > 0 && (
+        <ul className="portal-chips">
+          {ids.map((id) => (
+            <li key={id}>
+              <button
+                type="button"
+                className="portal-chip"
+                aria-pressed="true"
+                aria-label={`Remove ${peopleById.get(id)?.name ?? "this founder"}`}
+                onClick={() => onChange(ids.filter((other) => other !== id))}
+              >
+                {peopleById.get(id)?.name ?? "Someone hidden"}{" "}
+                <span aria-hidden="true">&times;</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <input
+        type="search"
+        aria-label="Find a brother"
+        placeholder="Type a name"
+        value={text}
+        disabled={ids.length >= MAX_FOUNDERS}
+        onChange={(e) => setText(e.target.value)}
+      />
+      {found.length > 0 && (
+        <ul className="portal-chips is-suggestions">
+          {found.map((person) => (
+            <li key={person.id}>
+              <button
+                type="button"
+                className="portal-chip"
+                onClick={() => {
+                  onChange([...ids, person.id]);
+                  setText("");
+                }}
+              >
+                + {person.name}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
+function LogoField({ logo, onChange, onError }) {
+  const [busy, setBusy] = useState(false);
+  const src = photoUrl(logo);
+  const pick = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (!["image/webp", "image/jpeg", "image/png"].includes(file.type)) {
+      onError("Use a WebP, JPEG or PNG image.");
+      return;
+    }
+    if (file.size > MAX_LOGO_BYTES) {
+      onError("That image is over 1.5 MB. Try a smaller one.");
+      return;
+    }
+    setBusy(true);
+    try {
+      onChange(await uploadLogo(file));
+      onError(null);
+    } catch (error) {
+      onError(error.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="portal-form-logo">
+      {src && <img src={src} alt="" />}
+      <input
+        type="file"
+        aria-label="Logo"
+        accept="image/webp,image/jpeg,image/png"
+        disabled={busy}
+        onChange={pick}
+      />
+      {busy && <output>Uploading...</output>}
+      {logo && !busy && (
+        <button type="button" className="portal-link" onClick={() => onChange(null)}>
+          Remove logo
+        </button>
+      )}
+    </div>
+  );
+}
+
+const FIELD_HINT = {
+  version_conflict:
+    "Someone saved this venture while you were editing. Save again to keep your changes.",
+};
+
+/** Adds a venture, or edits one, in a panel over the page. */
+export default function VentureForm({ venture, onClose }) {
+  const { me, reload } = usePortal();
+  const ref = useRef(null);
+  // What the venture looked like when the form opened: an edit sends only what changed since.
+  const [original] = useState(() => (venture ? initialValues(venture) : null));
+  const [values, setValues] = useState(() => initialValues(venture, me));
+  const [errors, setErrors] = useState({});
+  const [message, setMessage] = useState("");
+  const [saving, setSaving] = useState(false);
+  const set = (key) => (value) => {
+    setValues((current) => ({ ...current, [key]: value }));
+    setErrors((current) => ({ ...current, [key]: undefined }));
+  };
+  const onInput = (key) => (e) => set(key)(e.target.value);
+
+  useEffect(() => {
+    const dialog = ref.current;
+    if (!dialog.open) dialog.showModal();
+  }, []);
+
+  const toggleSector = (sector) => {
+    const chosen = values.sectors;
+    if (chosen.includes(sector)) set("sectors")(chosen.filter((s) => s !== sector));
+    else if (chosen.length < MAX_SECTORS) set("sectors")([...chosen, sector]);
+  };
+
+  const submit = async (e) => {
+    e.preventDefault();
+    if (!values.name.trim()) {
+      setErrors({ name: "Give it a name." });
+      return;
+    }
+    const body = changes(values, original);
+    if (!Object.keys(body).length) {
+      onClose();
+      return;
+    }
+    setSaving(true);
+    setMessage("");
+    try {
+      if (venture) await api.patch(`ventures/${venture.id}`, body, { version: venture.version });
+      else await api.post("ventures", body);
+      await reload();
+      onClose();
+    } catch (error) {
+      const fields = {};
+      for (const [path, problem] of Object.entries(error.fields ?? {})) {
+        fields[path.split(".")[0]] ??= problem;
+      }
+      setErrors(fields);
+      setMessage(FIELD_HINT[error.code] ?? error.message);
+      if (error.code === "version_conflict") await reload();
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const title = venture ? `Edit ${venture.name}` : "Add your venture";
+  return (
+    <dialog
+      ref={ref}
+      className="portal-dialog"
+      aria-labelledby="portal-venture-form"
+      onClose={onClose}
+    >
+      <form className="portal-dialog-body portal-form" onSubmit={submit} noValidate>
+        <button type="button" className="portal-close" aria-label="Close" onClick={onClose}>
+          &times;
+        </button>
+        <h2 id="portal-venture-form">{title}</h2>
+
+        <Field label="Name" name="name" errors={errors}>
+          {(props) => (
+            <input
+              {...props}
+              required
+              maxLength={120}
+              value={values.name}
+              onChange={onInput("name")}
+            />
+          )}
+        </Field>
+        <Field label="One-liner" name="tagline" errors={errors}>
+          {(props) => (
+            <input
+              {...props}
+              maxLength={200}
+              value={values.tagline}
+              onChange={onInput("tagline")}
+            />
+          )}
+        </Field>
+
+        <Group
+          legend="Sectors"
+          hint={`Up to ${MAX_SECTORS}, most important first.`}
+          name="sectors"
+          errors={errors}
+        >
+          <ul className="portal-chips">
+            {VENTURE_SECTORS.map((sector) => {
+              const place = values.sectors.indexOf(sector);
+              return (
+                <li key={sector}>
+                  <button
+                    type="button"
+                    className="portal-chip"
+                    aria-pressed={place >= 0}
+                    disabled={place < 0 && values.sectors.length >= MAX_SECTORS}
+                    onClick={() => toggleSector(sector)}
+                  >
+                    {place >= 0 && <span className="portal-chip-place">{place + 1}</span>}
+                    {sector}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </Group>
+
+        <div className="portal-form-row">
+          <Field label="Status" name="status" errors={errors}>
+            {(props) => (
+              <select {...props} value={values.status} onChange={onInput("status")}>
+                <option value="">Not set</option>
+                {VENTURE_STATUSES.map(({ value, label }) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
+          <Field label="Founded" name="foundedYear" errors={errors}>
+            {(props) => (
+              <input
+                {...props}
+                type="number"
+                inputMode="numeric"
+                min={1950}
+                max={2100}
+                placeholder="2026"
+                value={values.foundedYear}
+                onChange={onInput("foundedYear")}
+              />
+            )}
+          </Field>
+        </div>
+
+        <Group legend="Founders in ENT" name="founderIds" errors={errors}>
+          <FounderPicker ids={values.founderIds} onChange={set("founderIds")} />
+        </Group>
+        <Field label="Other founders" name="otherFounders" errors={errors}>
+          {(props) => (
+            <input
+              {...props}
+              maxLength={200}
+              value={values.otherFounders}
+              onChange={onInput("otherFounders")}
+            />
+          )}
+        </Field>
+
+        <Field label="Description" name="description" errors={errors}>
+          {(props) => (
+            <textarea
+              {...props}
+              rows={5}
+              maxLength={2000}
+              value={values.description}
+              onChange={onInput("description")}
+            />
+          )}
+        </Field>
+
+        <Group legend="Logo" name="logo" errors={errors}>
+          <LogoField
+            logo={values.logo}
+            onChange={set("logo")}
+            onError={(problem) => setErrors((current) => ({ ...current, logo: problem }))}
+          />
+        </Group>
+
+        <Group legend="Programs and accelerators" name="programs" errors={errors}>
+          <TagsInput
+            label="programs"
+            tags={values.programs}
+            onChange={set("programs")}
+            suggestions={PROGRAM_SUGGESTIONS}
+            normalize={programName}
+            max={10}
+          />
+        </Group>
+        <Group legend="Awards" name="awards" errors={errors}>
+          <TagsInput label="awards" tags={values.awards} onChange={set("awards")} max={10} />
+        </Group>
+
+        <div className="portal-form-row">
+          <Field label="Based in" name="location" errors={errors}>
+            {(props) => (
+              <input
+                {...props}
+                maxLength={120}
+                value={values.location}
+                onChange={onInput("location")}
+              />
+            )}
+          </Field>
+          <Field label="Funding" name="funding" errors={errors}>
+            {(props) => (
+              <input
+                {...props}
+                maxLength={120}
+                placeholder="Bootstrapped, pre-seed..."
+                value={values.funding}
+                onChange={onInput("funding")}
+              />
+            )}
+          </Field>
+        </div>
+
+        <label className="portal-check">
+          <input
+            type="checkbox"
+            checked={values.hiring}
+            onChange={(e) => set("hiring")(e.target.checked)}
+          />
+          Hiring
+        </label>
+        <Field label="Looking for" name="lookingFor" errors={errors}>
+          {(props) => (
+            <textarea
+              {...props}
+              rows={3}
+              maxLength={400}
+              placeholder="A technical cofounder, first customers, advice on..."
+              value={values.lookingFor}
+              onChange={onInput("lookingFor")}
+            />
+          )}
+        </Field>
+
+        <div className="portal-form-row">
+          {LINKS.map(([key, label]) => (
+            <Field key={key} label={label} name={key} errors={errors}>
+              {(props) => (
+                <input
+                  {...props}
+                  inputMode="url"
+                  autoComplete="url"
+                  placeholder="https://"
+                  value={values[key]}
+                  onChange={onInput(key)}
+                />
+              )}
+            </Field>
+          ))}
+        </div>
+
+        <p className="portal-error" role="alert">
+          {message}
+        </p>
+        <div className="portal-form-actions">
+          <button type="submit" className="portal-button" disabled={saving}>
+            {saving ? "Saving..." : "Save"}
+          </button>
+          <button type="button" className="portal-button is-outline" onClick={onClose}>
+            Cancel
+          </button>
+        </div>
+      </form>
+    </dialog>
+  );
+}
