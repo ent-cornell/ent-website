@@ -1,10 +1,8 @@
 // The Vercel Function behind every /api/portal/* request. vercel.json rewrites
 // /api/portal/<route> to /api/router?__route=<route>, and lib/app.js does the rest.
-import { createHandler } from "../lib/app.js";
-import { loadConfig } from "../lib/config.js";
-import { getStore } from "../lib/storeFactory.js";
+import { createPortalHandler } from "../lib/handler.js";
 
-const handle = createHandler({ getStore, getConfig: () => loadConfig(process.env) });
+const handle = createPortalHandler();
 
 export async function GET(request) {
   return handle(request);

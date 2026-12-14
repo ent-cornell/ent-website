@@ -8,10 +8,8 @@ import { existsSync } from "node:fs";
 import { createServer } from "node:http";
 import { join } from "node:path";
 import { Readable } from "node:stream";
-import { createHandler } from "./lib/app.js";
-import { loadConfig } from "./lib/config.js";
+import { createPortalHandler } from "./lib/handler.js";
 import { API_PREFIX } from "./lib/http/request.js";
-import { getStore } from "./lib/storeFactory.js";
 
 function toWebRequest(req, origin) {
   const headers = new Headers();
@@ -67,8 +65,11 @@ if (import.meta.main) {
   }
   const port = Number(process.env.PORT) || 3001;
   const host = process.env.HOST || "127.0.0.1";
-  const handle = createHandler({ getStore, getConfig: () => loadConfig(process.env) });
-  createDevServer(handle, { origin: `http://localhost:${port}` }).listen(port, host, () => {
-    process.stdout.write(`Portal API on http://${host}:${port}${API_PREFIX}\n`);
-  });
+  createDevServer(createPortalHandler(), { origin: `http://localhost:${port}` }).listen(
+    port,
+    host,
+    () => {
+      process.stdout.write(`Portal API on http://${host}:${port}${API_PREFIX}\n`);
+    },
+  );
 }
