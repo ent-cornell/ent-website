@@ -257,13 +257,14 @@ describe("GET /public/ventures/:id/logo", () => {
     }
   });
 
-  it("is a 404 while the logo is also the photo of a hidden or deleted member", async () => {
+  it("is a 404 while the logo is also any member's photo, listed, hidden or deleted", async () => {
     const { app, ada, hal, shown } = await portal();
     await app.store.update("people", hal.id, { photo: `upload:${LOGO}` });
     expect((await visit(app, `public/ventures/${shown.id}/logo`)).status).toBe(404);
     await app.store.update("people", hal.id, { photo: null });
-    await app.store.update("people", ada.id, { photo: `upload:${LOGO}` });
     expect((await visit(app, `public/ventures/${shown.id}/logo`)).status).toBe(200);
+    await app.store.update("people", ada.id, { photo: `upload:${LOGO}` });
+    expect((await visit(app, `public/ventures/${shown.id}/logo`)).status).toBe(404);
     await app.store.softDelete("people", ada.id, { actor: "Admin" });
     expect((await visit(app, `public/ventures/${shown.id}/logo`)).status).toBe(404);
   });

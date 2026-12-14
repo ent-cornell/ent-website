@@ -511,18 +511,21 @@ const founderSet = (ids) => [...new Set(ids ?? [])].sort().join(" ");
 // What a write does to a venture's approval (siteApproved in schema.js): true approves it now,
 // false takes the approval away, undefined leaves it as it is. siteApproved, when sent (only
 // admins may), decides. Otherwise a write by anyone but an admin (`resets`) that changes who
-// founded the venture (adds or removes anyone, a claim included; the order doesn't count) or
-// its name in any way but letter case and spacing (approvalNameKey) takes the approval away, so
-// the venture goes back to an admin before it shows again. Its other changes keep it. `stored` is the venture before the write,
-// `merged` the fields written, with the founders the writer can't see kept (keepUnseenLinks).
+// the public page names as founders (adds or removes anyone in founderIds, a claim included,
+// the order doesn't count; or otherFounders in any way but letter case and spacing), its name in
+// any way but letter case and spacing (approvalNameKey) or its logo takes the approval away, so
+// the venture goes back to an admin before it shows again. Its other changes keep it. `stored`
+// is the venture before the write, `merged` the fields written, with the founders the writer
+// can't see kept (keepUnseenLinks).
 export function siteApprovalChange(def, { sent, stored, merged, resets }) {
   if (def.collection !== "ventures") return undefined;
   if (sent !== undefined) return sent;
   if (!resets || !stored?.siteApprovedAt) return undefined;
   const after = (field) => (merged[field] === undefined ? stored[field] : merged[field]);
   const founders = founderSet(after("founderIds")) !== founderSet(stored.founderIds);
-  const renamed = approvalNameKey(after("name")) !== approvalNameKey(stored.name);
-  return founders || renamed ? false : undefined;
+  const named = (field) => approvalNameKey(after(field)) !== approvalNameKey(stored[field]);
+  const logo = (after("logo") ?? null) !== (stored.logo ?? null);
+  return founders || named("name") || named("otherFounders") || logo ? false : undefined;
 }
 
 // The columns an approval change writes: approving stamps the time (the transaction's now(), so

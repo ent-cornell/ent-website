@@ -166,20 +166,27 @@ form refuses a name another loaded venture already has (compared with `ventureNa
 API's own `409 conflict` on the name too. The API's two refusals (`403 forbidden`, for a
 venture only its founders may change, and with `{ showOnSite: "founders only" }`) show their
 message, the second under the box, and reload the data so the Edit buttons catch up. A
-`409 version_conflict` reloads and keeps what was typed, as for any edit.
+`409 version_conflict` reloads too. Whenever the saved venture changes under an open form, the
+form moves onto it: fields the writer hadn't touched take the saved values, the ones they changed
+keep theirs, the message names the fields someone else changed, and an admin's unsaved tick of
+"Approved for entcornell.com" is dropped, so an approval only goes to the venture as the form
+shows it. A refusal that leaves the venture no longer the writer's disables Save. Enter in "Find
+a brother" adds the first match instead of saving the form.
 
 An admin approves a venture before it shows on entcornell.com (`siteApproved`, portal-api
 README, "Ventures"). The shaded panel says where the venture stands (showing on entcornell.com,
 waiting for an admin to check it, or not shown) and that an admin checks a venture before it
-first shows and again after its name or founders change. When a member's unsaved edit would
-change an approved venture's founders or its name in any way but case and spacing
-(`approvalNameKey`), the panel says it goes
+first shows and again after its name, founders or logo change. When a member's unsaved edit would
+change an approved venture's founders, its logo, or its name or other founders in any way but
+case and spacing (`approvalNameKey`), the panel says it goes
 back to an admin once saved (`siteApproval.js` judges it as the API does). Admins get an
 "Approved for entcornell.com" box in the same panel, sent only when they change it. Founders
 and admins see "On entcornell.com" or "Waiting for approval" on the venture's card. The Admin
 page's entcornell.com section (`AdminSite.jsx`) lists the ventures waiting (ticked, not
 approved), each with Approve and Open, and the ventures changed since their approval, each with
-"Looks fine" (approves again with a new time) and "Take off" (withdraws the approval). The
+"Looks fine" (approves again with a new time) and "Take off" (withdraws the approval and
+unticks "Show on entcornell.com", so it doesn't come back as waiting). Each row shows the logo
+the public page would show. The
 number waiting shows next to Admin in the portal's nav and on the section's button.
 
 `/studentVentures` shows the portal's public feed (`GET /api/portal/public/ventures`, no

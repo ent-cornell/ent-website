@@ -23,7 +23,13 @@ import {
 } from "../../lib/store/records.js";
 import { isPlainObject } from "../../lib/store/sql.js";
 import { DEFS } from "../../lib/store/tables.js";
-import { IMPORT_ORDER, INSERT_ONLY, importError, planImport } from "../../lib/store/transfer.js";
+import {
+  IMPORT_ORDER,
+  INSERT_ONLY,
+  importError,
+  importedSystem,
+  planImport,
+} from "../../lib/store/transfer.js";
 import { supportMethods } from "./memorySupport.js";
 
 const clone = (value) => structuredClone(value);
@@ -463,7 +469,7 @@ export function createMemoryStore({ now = () => new Date() } = {}) {
         ? {}
         : approvalValues(siteApprovalColumns(row.siteApproved, author, time));
     const values = { ...writtenValues(def, { columns: row.columns }), ...approval };
-    const system = systemValues(row.system, { exists });
+    const system = systemValues(importedSystem(row, time), { exists });
     if (exists) {
       const current = tables[def.collection].get(row.id);
       const next = { ...touch(current, time), ...updatedBy(author), ...system, ...values };
@@ -593,6 +599,8 @@ export function createMemoryStore({ now = () => new Date() } = {}) {
           PHOTO_FIELDS[collection].some((field) => row[field] === `upload:${id}`),
         ),
       ),
+    // Any person, live, hidden or deleted, has the photo as theirs.
+    personPhoto: (id) => [...tables.people.values()].some((row) => row.photo === `upload:${id}`),
     // A live record uses the photo, and a viewer whose person is personId may see it, and no
     // person they can't see (hidden and not theirs, or deleted) has it as their photo.
     photoShown: (id, personId) =>

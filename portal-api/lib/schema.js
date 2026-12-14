@@ -266,8 +266,8 @@ export const SCHEMA = {
       // An admin's check before the venture shows on entcornell.com: GET /public/ventures lists
       // only ventures with showOnSite and an approval. Not a column (`virtual`): true approves
       // it now, false takes the approval away, and the server keeps when and who
-      // (siteApprovedAt, siteApprovedBy). A member's change to the founders or to the name's
-      // ventureNameKey takes it away too; see the README.
+      // (siteApprovedAt, siteApprovedBy). A member's change to the founders, the name, the
+      // other founders or the logo takes it away too (siteApprovalChange); see the README.
       siteApproved: {
         type: "bool",
         label: "Approved for entcornell.com",

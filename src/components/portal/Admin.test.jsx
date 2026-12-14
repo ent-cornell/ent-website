@@ -324,7 +324,11 @@ describe("Admin entcornell.com", () => {
   });
   const APPROVED_AT = "2026-12-01T12:00:00.000Z";
   const VENTURES = [
-    venture("v_waiting001", "Waiting Labs", { showOnSite: true, siteApproved: false }),
+    venture("v_waiting001", "Waiting Labs", {
+      showOnSite: true,
+      siteApproved: false,
+      logo: "upload:WaitingLabsLogo0000000",
+    }),
     venture("v_changed001", "Changed Labs", {
       showOnSite: true,
       siteApproved: true,
@@ -370,6 +374,11 @@ describe("Admin entcornell.com", () => {
     expect(listNames("Changed since approval")).toEqual(["Changed Labs"]);
     const row = screen.getByText("Waiting Labs", { selector: "strong" }).closest("li");
     expect(within(row).getByText(/Founded by Pat Example/)).toBeInTheDocument();
+    // The logo the public page would show, so an admin sees it before approving.
+    expect(within(row).getByRole("img", { name: "Waiting Labs logo" })).toHaveAttribute(
+      "src",
+      "/api/portal/photos/WaitingLabsLogo0000000",
+    );
     expect(
       within(row).getByRole("link", { name: "https://v_waiting001.example.com" }),
     ).toHaveAttribute("href", "https://v_waiting001.example.com");
@@ -394,7 +403,7 @@ describe("Admin entcornell.com", () => {
     await waitFor(() => expect(calls(fetch, "PATCH ventures/v_changed001")).toHaveLength(2));
     expect(calls(fetch, "PATCH ventures/v_changed001").map((call) => call.body)).toEqual([
       { siteApproved: true },
-      { siteApproved: false },
+      { siteApproved: false, showOnSite: false },
     ]);
   });
 

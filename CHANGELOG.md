@@ -8,6 +8,19 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 
 ### Added
 
+- Follow-up to the approval for entcornell.com. A member's change to an approved venture's
+  logo, or to its other founders beyond case and spacing, now sends it back to an admin too,
+  and the form warns before saving. A member can only use a logo they uploaded, and the public
+  logo route never serves a member's profile photo, so a members-only headshot can't reach the
+  public page. A venture name with zero-width or line separator characters is refused. An
+  import or restore keeps an approval current when the file shows no change after it, so the
+  Admin page no longer lists every restored venture as changed since approval. The venture form
+  moves onto the saved venture when it changes under it (after a `409` or a refusal), keeps the
+  writer's own edits, names what someone else changed and drops an admin's unsaved approval
+  tick; Save is disabled once a refusal shows the venture is no longer the writer's. On the
+  Admin page, rows show the venture's logo and "Take off" also unticks "Show on entcornell.com".
+  Enter in the founder search adds the first match instead of saving the form.
+
 - An admin approves a venture before it shows on entcornell.com. The public feed lists only
   live ventures with "Show on entcornell.com" ticked and an approval, so a member can no longer
   put a venture on the club's site alone, under a name that only looks like a listed one, with

@@ -23,12 +23,15 @@ const founderSet = (ids) => [...new Set(ids ?? [])].sort().join(" ");
 
 /**
  * True when saving `after` would send an approved venture back to an admin: a member's change
- * to who founded it (the order doesn't count) or to its name in any way but letter case and
- * spacing (approvalNameKey), as the API judges it.
+ * to who founded it (the order doesn't count), to its name or its other founders in any way but
+ * letter case and spacing (approvalNameKey), or to its logo, as the API judges it
+ * (siteApprovalChange in portal-api/lib/store/records.js).
  */
 export function needsApprovalAgain(before, after) {
   return (
     founderSet(before.founderIds) !== founderSet(after.founderIds) ||
-    approvalNameKey(before.name) !== approvalNameKey(after.name)
+    approvalNameKey(before.name) !== approvalNameKey(after.name) ||
+    approvalNameKey(before.otherFounders) !== approvalNameKey(after.otherFounders) ||
+    (before.logo ?? null) !== (after.logo ?? null)
   );
 }

@@ -65,9 +65,10 @@ export default function Privacy() {
             <Link to="/studentVentures">Student Ventures</Link> page for anyone to see: its name,
             description, links and logo, details such as its sectors, city, programs and awards, and
             the names of its founders. A new venture starts unmarked, an admin checks it again after
-            its name or founders change, and unmarking it takes it off that page within a few
-            minutes. When the portal can't be reached, the page shows instead a list of ventures the
-            club keeps by hand on the site. Nothing else in the portal is public.
+            its name, founders or logo change, and unmarking it takes it off that page within a few
+            minutes. A logo is a picture its founders uploaded for it, never a member's profile
+            photo. While the page loads, and when the portal can't be reached, it shows a list of
+            ventures the club keeps by hand on the site. Nothing else in the portal is public.
           </p>
         </section>
 

@@ -389,6 +389,7 @@ function normalizeFields(fields, input, options) {
 }
 
 // Rules a type alone can't express.
+const HIDDEN_CHARACTERS = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u;
 const FIELD_RULES = {
   people: {
     netid: (value, path, errors) => {
@@ -397,10 +398,15 @@ const FIELD_RULES = {
       return NETID.test(netid) ? netid : fail(errors, path, "not a valid NetID");
     },
   },
-  // Ventures are told apart by ventureNameKey, so a name needs a letter or a digit in it.
+  // Ventures are told apart by ventureNameKey, so a name needs a letter or a digit in it. It
+  // has no control, format (zero-width) or line and paragraph separator characters either:
+  // they change how the public page shows the name while approvalNameKey reads them as spacing
+  // or not at all.
   ventures: {
     name: (value, path, errors) => {
-      if (typeof value !== "string" || ventureNameKey(value) !== "") return value;
+      if (typeof value !== "string") return value;
+      if (HIDDEN_CHARACTERS.test(value)) return fail(errors, path, "has a hidden character");
+      if (ventureNameKey(value) !== "") return value;
       return fail(errors, path, "needs a letter or a digit");
     },
   },
@@ -538,6 +544,16 @@ function importHistory(collection, record, prefix, errors, keepDeleted) {
   }
   // Who approved only comes with when.
   if (history.siteApprovedAt === undefined) delete history.siteApprovedBy;
+  // With an approval, when the record last changed comes along too: the store only reads it to
+  // tell an approval still current from one changed since (approvalCurrent in transfer.js).
+  if (history.siteApprovedAt && record.updatedAt !== undefined && record.updatedAt !== null) {
+    const { updatedAt } = normalizeFields(
+      { updatedAt: { type: "timestamp" } },
+      { updatedAt: record.updatedAt },
+      { mode: "patch", prefix, errors },
+    );
+    if (updatedAt) history.updatedAt = updatedAt;
+  }
   return history;
 }
 

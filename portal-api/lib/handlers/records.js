@@ -135,7 +135,7 @@ export async function getRecord(ctx) {
 // A member creating a person never sets its email or NetID (admin only): the roster matches
 // sign-ins against them. A member's own profile comes from POST /me/profile instead.
 // The fields a venture write changed for the audit log, with siteApproved when a member's change
-// to its founders or name took its approval away (siteApprovalChange in lib/store/records.js),
+// to its founders, name, other founders or logo took its approval away (siteApprovalChange in lib/store/records.js),
 // so the log shows that the way it shows an admin approving or withdrawing it.
 function changedFields(collection, sent, before, after) {
   const changed = Object.keys(sent);
@@ -211,8 +211,8 @@ export async function patchRecord(ctx, collection, id) {
   if (owned && sentVersion !== undefined && sentVersion !== existing.version) {
     throw versionConflict();
   }
-  // A member's change to a venture's founders or name sends it back to an admin before it shows
-  // on entcornell.com again; an admin's never does (siteApproved decides).
+  // A member's change to a venture's founders, name, other founders or logo sends it back to an
+  // admin before it shows on entcornell.com again; an admin's never does (siteApproved decides).
   const item = await ctx.store
     .update(collection, id, patch, {
       ...writer(ctx, view),

@@ -82,8 +82,9 @@ export async function listPublicVentures(ctx) {
 }
 
 // A visitor with no session, for the store's photo rule: the logo of a venture the feed lists
-// loads, unless it is also the photo of a hidden or deleted person.
-const VISITOR = { personId: null, accountId: null };
+// loads, unless it is also any person's photo. Members' photos are for the portal only, so a
+// venture that links one as its logo shows none.
+const VISITOR = { personId: null, accountId: null, notPersonPhoto: true };
 
 // GET /public/ventures/:id/logo: the uploaded logo of a venture the feed lists, else a 404.
 export async function getPublicLogo(ctx) {

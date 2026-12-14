@@ -125,6 +125,28 @@ function systemColumns(system) {
   return columns;
 }
 
+// An approval the file records as current (no later updatedAt in the file, or none at all)
+// stays current after the import, whose write gives the record a new updatedAt: its time moves
+// up to the import's, so the Admin page doesn't list every restored venture as changed since
+// approval. One the file shows changed since approval keeps its time.
+function approvalCurrent(record, system) {
+  const at = system.find((column) => column.key === "siteApprovedAt")?.value;
+  if (!at) return false;
+  const updated = toDate(record.updatedAt);
+  return !(updated && updated.getTime() > at.getTime());
+}
+
+// The system columns an import writes for `row` at `time` (approvalCurrent).
+export function importedSystem(row, time) {
+  if (!row.approvalCurrent) return row.system;
+  const now = new Date(time);
+  return row.system.map((column) =>
+    column.key === "siteApprovedAt" && column.value.getTime() < now.getTime()
+      ? { ...column, value: now }
+      : column,
+  );
+}
+
 // Checks one record's shape before anything is written, so a bad file fails fast.
 function planRecord(def, record, seen) {
   if (!isPlainObject(record)) throw invalid("A record is an object.", { reason: "shape" });
@@ -144,10 +166,12 @@ function planRecord(def, record, seen) {
   const write = prepareWrite(def, fields);
   // The big goes in the second pass; its id is checked there.
   const big = write.columns.find((column) => column.column === "big_id");
+  const systemWritten = systemColumns(system);
   return {
     id,
     fields,
-    system: systemColumns(system),
+    system: systemWritten,
+    approvalCurrent: approvalCurrent(record, systemWritten),
     columns: write.columns.filter((column) => column !== big),
     joins: write.joins,
     // siteApproved, when the file sends it and no siteApprovedAt (which wins).
@@ -200,12 +224,13 @@ async function existingIds(db, def, ids) {
 // the file was created by the importer, and a venture the file sends siteApproved for is
 // approved (or not) by the importer.
 async function writeRow(db, def, row, { exists, author }) {
+  const needsTime = row.siteApproved !== undefined || row.approvalCurrent;
+  const time = needsTime ? await transactionTime(db) : null;
   const approval =
-    row.siteApproved === undefined
-      ? []
-      : siteApprovalColumns(row.siteApproved, author, await transactionTime(db));
+    row.siteApproved === undefined ? [] : siteApprovalColumns(row.siteApproved, author, time);
+  const written = importedSystem(row, time);
   if (exists) {
-    const system = row.system.filter((column) => !INSERT_ONLY.has(column.key));
+    const system = written.filter((column) => !INSERT_ONLY.has(column.key));
     const columns = [
       ...authorColumns(author, { created: false }),
       ...system,
@@ -221,7 +246,7 @@ async function writeRow(db, def, row, { exists, author }) {
   await insertRow(db, def.table, [
     { column: "id", type: "text", value: row.id },
     ...authorColumns(author, { created: !fromFile }),
-    ...row.system,
+    ...written,
     ...row.columns,
     ...approval,
   ]);

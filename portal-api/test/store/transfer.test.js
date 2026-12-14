@@ -440,7 +440,15 @@ describe("exportAll", () => {
     await store.importCollections(JSON.parse(JSON.stringify(exported.collections)), {
       actor: "Restore",
     });
-    expect(await snapshot()).toEqual(before);
+    // The approval, unchanged since in the file, stays current: its time moves up to the
+    // import's write, so the venture doesn't read as changed since approval.
+    const after = await snapshot();
+    const restored = after.ventures.find((item) => item.id === venture.id);
+    const stored = await store.get("ventures", venture.id);
+    expect(restored.siteApprovedAt >= venture.siteApprovedAt).toBe(true);
+    expect(stored.siteApprovedAt >= stored.updatedAt).toBe(true);
+    restored.siteApprovedAt = venture.siteApprovedAt;
+    expect(after).toEqual(before);
   });
 
   it("carries no secrets: password hashes, Google subjects, token hashes or photo bytes", async () => {

@@ -38,6 +38,11 @@ const WITHHELD =
   `exists (select 1 from people w where w.${ident(PERSON_PHOTO)} = 'upload:' || p.id ` +
   `and (w.deleted_at is not null or (w.hidden and w.id is distinct from $2)))`;
 const SHOWN = `p.created_by_account_id = $3 or ((${RECORD_USES}) and not ${WITHHELD})`;
+// A viewer with `uploaded` gets only a photo their account uploaded ($2 their account).
+const UPLOADED = "p.created_by_account_id = $2";
+// The photo of any person, live, hidden or deleted: never served as a public venture logo, so
+// a members-only headshot can't reach the public site through a venture.
+const PERSON_PHOTO_ANY = `exists (select 1 from people w where w.${ident(PERSON_PHOTO)} = 'upload:' || p.id)`;
 
 function toBuffer(bytes) {
   if (bytes instanceof ArrayBuffer) return Buffer.from(bytes);
@@ -85,10 +90,16 @@ export function photoMethods(ctx) {
 
   // The photo, or null. viewer: { personId, accountId } of someone who isn't an admin, who
   // only gets a photo SHOWN lets them load ({ personId: null, accountId: null } for a visitor
-  // with no session).
+  // with no session). With `uploaded`, only one their account uploaded; with `notPersonPhoto`,
+  // never one a person has as their photo.
   async function get(id, viewer = null) {
-    const shown = viewer ? ` and (${SHOWN})` : "";
-    const params = viewer ? [id, viewer.personId ?? null, viewer.accountId ?? null] : [id];
+    const rules = viewer ? [viewer.uploaded ? UPLOADED : SHOWN] : [];
+    if (viewer?.notPersonPhoto) rules.push(`not ${PERSON_PHOTO_ANY}`);
+    const shown = rules.map((rule) => ` and (${rule})`).join("");
+    const viewerParams = viewer?.uploaded
+      ? [viewer.accountId ?? null]
+      : [viewer?.personId ?? null, viewer?.accountId ?? null];
+    const params = viewer ? [id, ...viewerParams] : [id];
     const { rows } = await ctx.query(
       `select content_type as "contentType", bytes from photos p where p.id = $1${shown}`,
       params,

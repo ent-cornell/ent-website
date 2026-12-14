@@ -469,7 +469,7 @@ function toBuffer(bytes) {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-function photoMethods({ photos, accounts, iso, now, photoInUse, photoShown }) {
+function photoMethods({ photos, accounts, iso, now, photoInUse, photoShown, personPhoto }) {
   return {
     async put({ id, contentType, bytes, createdBy, createdByAccountId } = {}) {
       if (typeof id !== "string" || !PHOTO_ID.test(id)) {
@@ -516,12 +516,17 @@ function photoMethods({ photos, accounts, iso, now, photoInUse, photoShown }) {
       };
     },
 
-    // As in photos.js: with a viewer, only a photo they uploaded or may see on a record.
+    // As in photos.js: with a viewer, only a photo they uploaded or may see on a record (only
+    // one they uploaded with `uploaded`), and never a person's photo with `notPersonPhoto`.
     async get(id, viewer = null) {
       const photo = photos.get(id);
       if (!photo) return null;
-      const uploaded = viewer?.accountId && photo.createdByAccountId === viewer.accountId;
-      if (viewer && !uploaded && !photoShown(id, viewer.personId ?? null)) return null;
+      const uploaded = Boolean(viewer?.accountId) && photo.createdByAccountId === viewer.accountId;
+      const shown = viewer?.uploaded
+        ? uploaded
+        : uploaded || photoShown(id, viewer?.personId ?? null);
+      if (viewer && !shown) return null;
+      if (viewer?.notPersonPhoto && personPhoto(id)) return null;
       return { contentType: photo.contentType, bytes: Buffer.from(photo.bytes) };
     },
 

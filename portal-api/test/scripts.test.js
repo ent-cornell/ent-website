@@ -143,10 +143,11 @@ describe("db:seed and db:export", () => {
     await writeFile(seed, JSON.stringify({ collections: { ventures } }));
 
     expect(await script("import.mjs", [seed])).toMatchObject({ code: 0, stderr: "" });
-    expect(await db.store.get("ventures", exported.id)).toMatchObject({
-      siteApprovedAt: "2026-12-01T12:00:00.000Z",
-      siteApprovedBy: "migration 0009",
-    });
+    // Unchanged since approval in the file, it stays so: the approval time moves up to the
+    // import's write, which gives the venture a new updatedAt.
+    const imported = await db.store.get("ventures", exported.id);
+    expect(imported.siteApprovedBy).toBe("migration 0009");
+    expect(imported.siteApprovedAt >= imported.updatedAt).toBe(true);
     expect(await db.store.get("ventures", ticked.id)).toMatchObject({
       siteApprovedAt: expect.any(String),
       siteApprovedBy: "db:seed",
@@ -160,7 +161,7 @@ describe("db:seed and db:export", () => {
     expect(await script("export.mjs", [target])).toMatchObject({ code: 0, stderr: "" });
     const file = JSON.parse(await readFile(target, "utf8"));
     expect(file.collections.ventures.find((item) => item.id === exported.id)).toMatchObject({
-      siteApprovedAt: "2026-12-01T12:00:00.000Z",
+      siteApprovedAt: imported.siteApprovedAt,
       siteApprovedBy: "migration 0009",
     });
   });

@@ -663,7 +663,7 @@ describe("Venture ownership", () => {
     await user.type(within(form).getByLabelText("One-liner"), "!");
     await user.click(within(form).getByRole("button", { name: "Save" }));
     expect(await within(form).findByRole("alert")).toHaveTextContent(
-      "Someone saved this venture while you were editing. Save again to keep your changes.",
+      "Someone saved this venture while you were editing.",
     );
     // Not a name clash.
     expect(within(form).getByLabelText("Name")).toHaveAttribute("aria-invalid", "false");
@@ -701,7 +701,7 @@ describe("Approval for entcornell.com", () => {
     const form = await editForm(user, "Brightpath");
     expect(within(form).getByText("Showing on entcornell.com.")).toBeInTheDocument();
     expect(within(form).getByLabelText("Show on entcornell.com")).toHaveAccessibleDescription(
-      /An admin checks a venture before it first shows there, and again after its name or founders change\./,
+      /An admin checks a venture before it first shows there, and again after its name, founders or logo change\./,
     );
     // Only admins get the approval box.
     expect(within(form).queryByLabelText("Approved for entcornell.com")).not.toBeInTheDocument();
@@ -777,6 +777,87 @@ describe("Approval for entcornell.com", () => {
       founderIds: ["p_patexample", "p_samexample"],
       siteApproved: true,
     });
+  });
+
+  it("warns a member before a save that changes an approved venture's other founders", async () => {
+    const { user } = open("/portal/ventures", MEMBER, {
+      "GET bootstrap": withBrightpath(MEMBER, { ...APPROVED, otherFounders: "A Friend" }),
+    });
+    const form = await editForm(user, "Brightpath");
+    const others = within(form).getByLabelText("Other founders");
+    await user.clear(others);
+    await user.type(others, "a FRIEND");
+    expect(within(form).queryByText(BACK_TO_ADMIN)).not.toBeInTheDocument();
+    await user.type(others, " and Someone Else");
+    expect(within(form).getByText(BACK_TO_ADMIN)).toBeInTheDocument();
+  });
+
+  it("moves an admin's form onto the venture as saved after a conflict, and drops a pending approval", async () => {
+    let saved = { name: "Brightpath", version: 2 };
+    const { user, fetch } = open("/portal/ventures", ADMIN, {
+      "GET bootstrap": () => withBrightpath(ADMIN, saved),
+      "PATCH ventures/v_brightpth0": (init) => {
+        if (init.headers["If-Match"] === "2") {
+          // A founder renamed it to a lookalike while the admin was checking it.
+          saved = { name: "Brightpath0", version: 3 };
+          return json({ error: { code: "version_conflict", message: "Changed meanwhile." } }, 409);
+        }
+        return { item: {} };
+      },
+    });
+    const form = await editForm(user, "Brightpath");
+    await user.type(within(form).getByLabelText("One-liner"), "!");
+    await user.click(within(form).getByLabelText("Approved for entcornell.com"));
+    await user.click(within(form).getByRole("button", { name: "Save" }));
+    const dialog = await screen.findByRole("dialog", { name: "Edit Brightpath0" });
+    await waitFor(() => expect(within(dialog).getByLabelText("Name")).toHaveValue("Brightpath0"));
+    expect(within(dialog).getByLabelText("Approved for entcornell.com")).not.toBeChecked();
+    expect(within(dialog).getByRole("alert")).toHaveTextContent(
+      "changed: Name. The form now shows their version of the fields you hadn't changed, and keeps yours. Check it as it is now and set Approved for entcornell.com again before you save.",
+    );
+    // Saving now sends the admin's own edit only, on the new version.
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(calls(fetch, "PATCH ventures/v_brightpth0")).toHaveLength(2));
+    const [, [, retry]] = calls(fetch, "PATCH ventures/v_brightpth0");
+    expect(retry.headers["If-Match"]).toBe("3");
+    expect(JSON.parse(retry.body)).toEqual({ tagline: "Study plans that adapt.!" });
+  });
+
+  it("stops a member's Save once a refusal shows the venture is no longer theirs", async () => {
+    let founders = ["p_patexample"];
+    const { user, fetch } = open("/portal/ventures", MEMBER, {
+      "GET bootstrap": () =>
+        withBrightpath(MEMBER, { founderIds: founders, version: founders.length ? 2 : 3 }),
+      "PATCH ventures/v_brightpth0": () => {
+        founders = ["p_samexample"];
+        return json(
+          {
+            error: {
+              code: "forbidden",
+              message: "Only this venture's founders or an admin can change it.",
+            },
+          },
+          403,
+        );
+      },
+    });
+    const form = await editForm(user, "Brightpath");
+    await user.type(within(form).getByLabelText("One-liner"), "!");
+    await user.click(within(form).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(within(form).getByRole("button", { name: "Save" })).toBeDisabled());
+    expect(within(form).getByRole("alert")).toHaveTextContent(
+      "You can't change this venture any more",
+    );
+    expect(calls(fetch, "PATCH ventures/v_brightpth0")).toHaveLength(1);
+  });
+
+  it("picks the first match when Enter is pressed in the founder search, without saving", async () => {
+    const { user, fetch } = open("/portal/ventures", MEMBER);
+    const form = await editForm(user, "Brightpath");
+    await user.type(within(form).getByLabelText("Find a brother"), "sam{Enter}");
+    expect(within(form).getByRole("button", { name: "Remove Sam Sample" })).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Edit Brightpath" })).toBeInTheDocument();
+    expect(calls(fetch, "PATCH ventures/v_brightpth0")).toHaveLength(0);
   });
 
   it("marks a venture's place on the site on its card, for its founders and admins", async () => {

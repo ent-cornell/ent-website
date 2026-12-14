@@ -124,4 +124,105 @@ describe("both stores", () => {
       ["Fresh Co", "Importer"],
     ]);
   });
+
+  it("take it away on a member's change to the logo or the other founders, and keep an imported approval current", async () => {
+    const { memory, postgres } = await onBothStores(async (store, step) => {
+      const ada = id("p", 1);
+      const [labs, filed, changed] = [1, 2, 3].map((n) => id("v", n));
+      const [mine, face] = ["M", "F"].map((letter) => letter.repeat(22));
+      const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 0, 0, 1]);
+      const account = await store.accounts.create({
+        googleSub: "100000000000000000099",
+        email: "bo@example.com",
+        emailVerified: true,
+        name: "Bo Example",
+      });
+      await step(() =>
+        store.photos.put({
+          id: mine,
+          contentType: "image/png",
+          bytes: png,
+          createdByAccountId: account.id,
+        }),
+      );
+      await step(() => store.photos.put({ id: face, contentType: "image/png", bytes: png }));
+      await step(() =>
+        store.create("people", {
+          id: ada,
+          name: "Ada Example",
+          status: "active",
+          photo: `upload:${face}`,
+        }),
+      );
+      const admin = { actor: "Ada Admin" };
+      const member = { actor: "Bo Example", resetsSiteApproval: true };
+      await step(() =>
+        store.create(
+          "ventures",
+          {
+            id: labs,
+            name: "Logo Labs",
+            otherFounders: "A Friend",
+            showOnSite: true,
+            siteApproved: true,
+          },
+          admin,
+        ),
+      );
+      const approved = async () => Boolean((await store.get("ventures", labs)).siteApprovedAt);
+      await step(() => store.update("ventures", labs, { otherFounders: "a  FRIEND" }, member));
+      await step(approved);
+      await step(() => store.update("ventures", labs, { otherFounders: "Someone Else" }, member));
+      await step(approved);
+      await step(() => store.update("ventures", labs, { siteApproved: true }, admin));
+      await step(() => store.update("ventures", labs, { logo: `upload:${mine}` }, member));
+      await step(approved);
+      // The photo rules: only one's own upload with `uploaded`; never a person's with
+      // notPersonPhoto.
+      const loads = async (photo, viewer) => Boolean(await store.photos.get(photo, viewer));
+      const uploader = { personId: null, accountId: account.id };
+      await step(() => loads(mine, { ...uploader, uploaded: true }));
+      await step(() => loads(face, { personId: ada, accountId: null }));
+      await step(() => loads(face, { personId: ada, accountId: null, uploaded: true }));
+      await step(() => loads(face, { personId: null, accountId: null, notPersonPhoto: true }));
+      await step(() => loads(mine, { personId: null, accountId: null, notPersonPhoto: true }));
+      // An import keeps an approval current unless the file shows a change after it.
+      const record = (venture, name, updatedAt) => ({
+        id: venture,
+        name,
+        showOnSite: true,
+        siteApprovedAt: "2026-12-01T00:00:00.000Z",
+        siteApprovedBy: "db:seed",
+        ...(updatedAt ? { updatedAt } : {}),
+      });
+      await step(() =>
+        store.importCollections(
+          {
+            ventures: [
+              record(filed, "Filed Co"),
+              record(changed, "Changed Co", "2026-12-02T00:00:00.000Z"),
+            ],
+          },
+          { actor: "Importer" },
+        ),
+      );
+      for (const venture of [filed, changed]) {
+        await step(async () => {
+          const { siteApprovedAt, updatedAt } = await store.get("ventures", venture);
+          return siteApprovedAt >= updatedAt;
+        });
+      }
+    });
+    expect(memory).toEqual(postgres);
+    expect(memory.slice(4, 10)).toEqual([
+      expect.objectContaining({ otherFounders: "a  FRIEND" }),
+      true,
+      expect.objectContaining({ otherFounders: "Someone Else" }),
+      false,
+      expect.objectContaining({ siteApprovedBy: "Ada Admin" }),
+      expect.objectContaining({ logo: "upload:MMMMMMMMMMMMMMMMMMMMMM" }),
+    ]);
+    expect(memory.slice(10, 16)).toEqual([false, true, true, false, false, true]);
+    expect(memory.slice(-2)).toEqual([true, false]);
+  });
 });
