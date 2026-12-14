@@ -137,7 +137,14 @@ function PersonRow({ person, actions }) {
   return (
     <li className="portal-admin-item">
       <div className="portal-admin-head">
-        {photo && <img className="portal-admin-logo" src={photo} alt="" />}
+        {photo && (
+          <img
+            className="portal-admin-headshot"
+            src={photo}
+            alt={`${person.name} as the card crops it`}
+            style={{ objectPosition: `center ${person.photoFocus ?? 50}%` }}
+          />
+        )}
         <strong>{person.name}</strong>
       </div>
       <p className="portal-admin-meta">{about.join(" · ")}</p>

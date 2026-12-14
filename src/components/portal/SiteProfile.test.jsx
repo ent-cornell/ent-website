@@ -119,6 +119,22 @@ describe("Account, the card on entcornell.com", () => {
     expect(await screen.findByText("On entcornell.com/brothers now.")).toBeInTheDocument();
   });
 
+  it("points to Photo when there is none, and warns that a new photo takes the card off", async () => {
+    const { user } = open({
+      "GET auth/session": MEMBER,
+      "GET bootstrap": BOOTSTRAP,
+      "GET me": { ...ME, person: { ...ME.person, showOnSite: true, siteApproved: true } },
+    });
+    expect(await screen.findByText(/Add your headshot in Photo above/)).toBeInTheDocument();
+    const warning = /Saving a new photo takes your card off entcornell.com/;
+    expect(screen.queryByText(warning)).not.toBeInTheDocument();
+    await user.upload(
+      screen.getByLabelText("Add a photo"),
+      new File(["webp"], "me.webp", { type: "image/webp" }),
+    );
+    expect(await screen.findByText(warning)).toBeInTheDocument();
+  });
+
   it("says an approved card doesn't show for alumni, and why", async () => {
     open({
       "GET auth/session": MEMBER,

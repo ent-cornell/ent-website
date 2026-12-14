@@ -759,6 +759,8 @@ describe("Admin entcornell.com, brothers", () => {
     brother("p_waitingb01", "Wai Brother", {
       showOnSite: true,
       siteApproved: false,
+      photo: "/headshots/WaiBrother.webp",
+      photoFocus: 20,
       majors: "Economics",
       minors: "Music",
       involvement: "Debate team",
@@ -800,6 +802,8 @@ describe("Admin entcornell.com, brothers", () => {
     ).toBeInTheDocument();
     // The card's free text, so an admin sees what they approve.
     const waiting = screen.getByText("Wai Brother", { selector: "strong" }).closest("li");
+    const headshot = within(waiting).getByRole("img", { name: /as the card crops it/ });
+    expect(headshot.style.objectPosition).toMatch(/20%$/);
     for (const text of [
       "Majors: Economics",
       "Minors: Music",
@@ -837,7 +841,7 @@ describe("Admin entcornell.com, brothers", () => {
     const order = within(dialog).getByLabelText("E-board order");
     await user.clear(order);
     await user.type(order, "3");
-    await user.click(within(dialog).getByRole("button", { name: "Save role" }));
+    await user.click(within(dialog).getByRole("button", { name: "Save card settings" }));
     await waitFor(() => expect(calls(fetch, "PATCH people/p_changedb01")).toHaveLength(1));
     const [call] = calls(fetch, "PATCH people/p_changedb01");
     expect(call.body).toEqual({ siteRole: "VP Finance", siteRoleOrder: 3 });
@@ -850,7 +854,7 @@ describe("Admin entcornell.com, brothers", () => {
     const dialog = await screen.findByRole("dialog", { name: "Cha Brother" });
     await user.type(within(dialog).getByLabelText("Card note"), "Currently Away");
     await user.type(within(dialog).getByLabelText("Order in pledge class"), "2");
-    await user.click(within(dialog).getByRole("button", { name: "Save role" }));
+    await user.click(within(dialog).getByRole("button", { name: "Save card settings" }));
     await waitFor(() => expect(calls(fetch, "PATCH people/p_changedb01")).toHaveLength(1));
     expect(calls(fetch, "PATCH people/p_changedb01")[0].body).toEqual({
       siteNote: "Currently Away",

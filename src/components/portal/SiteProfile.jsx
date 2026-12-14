@@ -112,6 +112,11 @@ export default function SiteProfile({ person, onSaved, onRefresh }) {
           Moves the photo up or down in the card. 0 shows its top, 100 its bottom.
         </small>
       </div>
+      {!person.photo && (
+        <p className="portal-site-what">
+          Your card has no photo yet. Add your headshot in Photo above.
+        </p>
+      )}
       <figure className="portal-site-preview" aria-label="Preview of your card">
         <BrotherCard
           name={person.name}

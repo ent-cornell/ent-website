@@ -123,7 +123,7 @@ export default function AdminSiteRole({ id }) {
       </div>
       <div className="portal-actions">
         <button type="submit" className="portal-button" disabled={!changed || busy}>
-          {busy ? "Saving..." : "Save role"}
+          {busy ? "Saving..." : "Save card settings"}
         </button>
       </div>
       {saved && <output>{saved}</output>}

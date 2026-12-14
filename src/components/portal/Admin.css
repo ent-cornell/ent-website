@@ -36,6 +36,14 @@
   object-fit: cover;
   background: #f6efe9;
 }
+/* A brother's photo in the shape and crop of the card on /brothers (250 px high). */
+.portal-admin-headshot {
+  width: 120px;
+  height: 100px;
+  border-radius: 6px;
+  object-fit: cover;
+  background: #f6efe9;
+}
 .portal-admin-meta {
   margin: 0;
   color: #6e5856;

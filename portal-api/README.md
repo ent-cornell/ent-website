@@ -1016,7 +1016,8 @@ share matches nobody. It is a one-time import: a person an earlier run brought i
 approval), is left as they
 are, so running it again never undoes a member's opt-out or an admin's edit or "Take off".
 People who are not current members (alumni, hidden) are skipped. Every other matched person gets
-`showOnSite`, `photoFocus` from the entry's `style.objectPosition`, for e-board entries
+`showOnSite`, `photoFocus` from the entry's `style.objectPosition` (the portal keeps one crop per
+person, so for an e-board member whose two entries differ, the e-board entry's crop wins), for e-board entries
 `siteRole` and `siteRoleOrder` (the e-board list's order, from 1), `siteNote` from the entry's
 `extra` (such as "Currently Away"), `siteOrder` from its place in its class (from 1, so each
 class keeps the page's order), and the entry's image as
