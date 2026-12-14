@@ -35,7 +35,7 @@ export const issues = [
       },
       {
         label: "Bagel Bucks",
-        url: " https://www.cnbc.com/2025/09/05/brazen-bagels-owner-how-i-built-profitable-bagel-shop-after-quitting-job.html",
+        url: "https://www.cnbc.com/2025/09/05/brazen-bagels-owner-how-i-built-profitable-bagel-shop-after-quitting-job.html",
       },
       {
         label: "Search Funds",
@@ -81,7 +81,7 @@ export const issues = [
       },
       {
         label: "Bagel Bucks",
-        url: " https://www.cnbc.com/2025/09/05/brazen-bagels-owner-how-i-built-profitable-bagel-shop-after-quitting-job.html",
+        url: "https://www.cnbc.com/2025/09/05/brazen-bagels-owner-how-i-built-profitable-bagel-shop-after-quitting-job.html",
       },
       {
         label: "Search Funds",
@@ -130,7 +130,7 @@ export const issues = [
       },
       {
         label: "Woes in Canada",
-        url: " https://www.cnbc.com/2025/08/27/cracker-barrel-cbrl-stock-logo-trump.html",
+        url: "https://www.cnbc.com/2025/08/27/cracker-barrel-cbrl-stock-logo-trump.html",
       },
       {
         label: "A Story on Brand",
