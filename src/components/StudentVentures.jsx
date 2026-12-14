@@ -1,17 +1,15 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import ReactDOM from "react-dom";
-import { useSearchParams } from "react-router-dom";
 import "./StudentVentures.css";
 import { studentventures } from "./StudentVenturesData";
 import { ActiveFilters, FilterPopover, VentureFilterFields } from "./VentureFilters";
+import { useVentureFilters } from "./useVentureFilters";
 import {
   canClearFilters,
   clearedFilters,
   filterCount,
-  filterParams,
   programName,
   programOptions,
-  readFilters,
 } from "./portal/ventureFilters";
 import { VENTURE_SECTORS, VENTURE_STATUSES } from "./portal/ventureOptions";
 import { loadVentures } from "./studentVenturesFeed";
@@ -367,8 +365,8 @@ function VentureModal({ venture, originRect, onClose }) {
 export default function StudentVentures() {
   // The static list at once, then the portal's public feed in its place if it lists any.
   const [ventures, setVentures] = useState(studentventures);
-  const [params, setParams] = useSearchParams();
-  const filters = readFilters(params, PUBLIC_SORTS);
+  const [filters, change] = useVentureFilters(PUBLIC_SORTS);
+  const filtersButton = useRef(null);
   const [expanded, setExpanded] = useState(null); // { venture, originRect }
   const cardRefs = useRef({});
 
@@ -379,9 +377,6 @@ export default function StudentVentures() {
       live = false;
     };
   }, []);
-
-  const change = (next) =>
-    setParams(filterParams({ ...filters, ...next }, PUBLIC_SORTS), { replace: true });
 
   // The popup offers what the ventures carry, and any choice already in the address.
   const sectors = VENTURE_SECTORS.filter(
@@ -437,6 +432,7 @@ export default function StudentVentures() {
             count={filterCount(filters)}
             showLabel={showLabel}
             canClear={canClearFilters(filters, PUBLIC_SORTS)}
+            buttonRef={filtersButton}
             onClear={() => change(clearedFilters(PUBLIC_SORTS))}
           >
             <VentureFilterFields
@@ -451,7 +447,12 @@ export default function StudentVentures() {
           </FilterPopover>
         </div>
         <div className="ventures-status">
-          <ActiveFilters filters={filters} change={change} sorts={PUBLIC_SORTS} />
+          <ActiveFilters
+            filters={filters}
+            change={change}
+            sorts={PUBLIC_SORTS}
+            buttonRef={filtersButton}
+          />
           <output className="ventures-count">
             {filtered.length} {filtered.length === 1 ? "venture" : "ventures"}
           </output>

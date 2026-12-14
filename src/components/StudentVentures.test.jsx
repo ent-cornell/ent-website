@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -253,7 +253,10 @@ describe("Student Ventures page", () => {
     await user.click(within(popup).getByRole("button", { name: "Clear all" }));
     expect(address()).toBe("");
     expect(shown()).toEqual(["Tide&Table", "Greenloop", "Brightpath"]);
-    expect(within(popup).getByRole("button", { name: "Clear all" })).toBeDisabled();
+    expect(within(popup).getByRole("button", { name: "Clear all" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
     await pick("Hiring", "Hiring now");
     expect(shown()).toEqual(["Tide&Table", "Brightpath"]);
 
@@ -309,6 +312,89 @@ describe("Student Ventures page", () => {
     expect(shown()).toEqual(["Brightpath", "Greenloop", "Tide&Table"]);
     await user.click(screen.getByRole("button", { name: "Remove Sort: A to Z" }));
     expect(address()).toBe("");
+    expect(screen.queryByRole("list", { name: "Filters on" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Filters" })).toBeInTheDocument();
+  });
+
+  it("closes the phone sheet on its backdrop's click, not before, and holds the page still", async () => {
+    vi.stubGlobal("matchMedia", (query) => ({ matches: query === "(max-width: 600px)" }));
+    const { user } = open(json({ ventures: FEED }));
+    await waitFor(() => expect(shown()).toHaveLength(2));
+    const toggle = screen.getByRole("button", { name: "Filters" });
+    await user.click(toggle);
+    expect(document.documentElement.style.overflow).toBe("hidden");
+    const backdrop = document.querySelector(".filter-popover-backdrop");
+    // Gone on pointerdown, the backdrop would let the click through to the link under it.
+    fireEvent.pointerDown(backdrop);
+    expect(screen.getByRole("dialog", { name: "Filters" })).toBeInTheDocument();
+    fireEvent.click(backdrop);
+    expect(screen.queryByRole("dialog", { name: "Filters" })).not.toBeInTheDocument();
+    expect(toggle).toHaveFocus();
+    expect(document.documentElement.style.overflow).toBe("");
+  });
+
+  it("fits the panel to the room under the button on wide screens", async () => {
+    const box = { top: 300, bottom: 920, left: 0, right: 460, width: 460, height: 620 };
+    vi.spyOn(HTMLDialogElement.prototype, "getBoundingClientRect").mockReturnValue(box);
+    const scrolled = vi.spyOn(Element.prototype, "scrollIntoView");
+    const { user } = open(json({ ventures: FEED }));
+    await waitFor(() => expect(shown()).toHaveLength(2));
+    await user.click(screen.getByRole("button", { name: "Filters" }));
+    const popup = screen.getByRole("dialog", { name: "Filters" });
+    expect(popup.style.getPropertyValue("--filter-fit")).toBe(`${window.innerHeight - 316}px`);
+    expect(scrolled).toHaveBeenCalledWith({ block: "nearest" });
+    expect(document.documentElement.style.overflow).toBe("");
+    vi.restoreAllMocks();
+  });
+
+  it("keeps keyboard focus when a chip or Clear all is used", async () => {
+    const { user } = open(
+      json({ ventures: RICH_FEED }),
+      "/studentVentures?sector=AI&sector=Climate&status=active",
+    );
+    await waitFor(() => expect(shown()).toEqual(["Greenloop"]));
+    screen.getByRole("button", { name: "Remove AI" }).focus();
+    await user.keyboard("{Enter}");
+    // The chip that took its place has focus, then the one before, then the Filters button.
+    expect(screen.getByRole("button", { name: "Remove Climate" })).toHaveFocus();
+    screen.getByRole("button", { name: "Remove Active" }).focus();
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("button", { name: "Remove Climate" })).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(address()).toBe("");
+    expect(screen.getByRole("button", { name: "Filters" })).toHaveFocus();
+
+    await user.click(screen.getByRole("button", { name: "Filters" }));
+    const popup = screen.getByRole("dialog", { name: "Filters" });
+    await user.click(within(popup).getByRole("button", { name: "Active" }));
+    const clear = within(popup).getByRole("button", { name: "Clear all" });
+    clear.focus();
+    await user.keyboard("{Enter}");
+    expect(address()).toBe("");
+    expect(clear).toHaveFocus();
+    expect(clear).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("builds a change on the one just before it", async () => {
+    const { user } = open(
+      json({ ventures: RICH_FEED }),
+      "/studentVentures?sector=AI&status=active&sort=name",
+    );
+    await waitFor(() => expect(shown()).toEqual([]));
+    await user.click(screen.getByRole("button", { name: "Filters, 2 on" }));
+    const clear = within(screen.getByRole("dialog")).getByRole("button", { name: "Clear all" });
+    const search = screen.getByRole("searchbox", { name: "Search ventures" });
+    // Both in one go, before the page shows the first.
+    act(() => {
+      clear.click();
+      fireEvent.change(search, { target: { value: "zz" } });
+    });
+    expect(address()).toBe("?q=zz");
+  });
+
+  it("leaves out sectors and statuses no venture can have", async () => {
+    open(json({ ventures: RICH_FEED }), "/studentVentures?status=bogus&sector=Nonexistent");
+    await waitFor(() => expect(shown()).toHaveLength(3));
     expect(screen.queryByRole("list", { name: "Filters on" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Filters" })).toBeInTheDocument();
   });

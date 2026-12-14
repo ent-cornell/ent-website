@@ -1,5 +1,4 @@
 import { useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
 import { linkHref, photoUrl } from "./api";
 import CountMark from "./CountMark";
 import PageTitle from "./PageTitle";
@@ -11,17 +10,16 @@ import {
   canClearFilters,
   clearedFilters,
   filterCount,
-  filterParams,
   findVentures,
   programName,
   programOptions,
-  readFilters,
   sectorsOf,
   statusLabel,
   statusOf,
 } from "./ventureFilters";
 import { STAGE_OPTIONS, VENTURE_SECTORS, VENTURE_STATUSES } from "./ventureOptions";
 import { ActiveFilters, FilterPopover, VentureFilterFields } from "../VentureFilters";
+import { useVentureFilters } from "../useVentureFilters";
 import "./Ventures.css";
 
 const LINKS = [
@@ -120,13 +118,11 @@ function VentureCard({ venture, onEdit }) {
 
 export default function Ventures() {
   const { data, peopleById, canWrite } = usePortal();
-  const [params, setParams] = useSearchParams();
-  const filters = readFilters(params);
+  const [filters, change] = useVentureFilters(SORTS);
+  const filtersButton = useRef(null);
   // "new", a venture's id, or null. The venture itself comes from the latest data.
   const [editing, setEditing] = useState(null);
   const addRef = useRef(null);
-
-  const change = (next) => setParams(filterParams({ ...filters, ...next }), { replace: true });
 
   const ventures = data.ventures;
   const results = findVentures(ventures, filters, peopleById);
@@ -175,6 +171,7 @@ export default function Ventures() {
           count={filterCount(filters)}
           showLabel={`Show ${resultsLabel}`}
           canClear={canClearFilters(filters, SORTS)}
+          buttonRef={filtersButton}
           onClear={() => change(clearedFilters(SORTS))}
         >
           <VentureFilterFields
@@ -191,7 +188,7 @@ export default function Ventures() {
       <p className="portal-hint">Names, one-liners, descriptions, founders.</p>
 
       <div className="portal-bar portal-venture-bar">
-        <ActiveFilters filters={filters} change={change} sorts={SORTS} />
+        <ActiveFilters filters={filters} change={change} sorts={SORTS} buttonRef={filtersButton} />
         <output>{resultsLabel}</output>
       </div>
 
