@@ -130,6 +130,37 @@ export function inviteMethods(ctx) {
   // A code works only for a member invite: the table allows no code on an admin one.
   const consumeByCode = (codeHash) => consumeBy("code_hash", codeHash);
 
+  // A pending account's code, used in one transaction that holds the account row: a use is
+  // taken and the account made active with the invite's role, or neither happens. Requests from
+  // the same account queue on the lock, so one account takes at most one use however many it
+  // sends at once, and an admin disabling it meanwhile wins. Returns { status, invite }: status
+  // is the account's status before (only "pending" takes a use, null when there is no such
+  // account), invite null when the code doesn't work.
+  async function redeemCode(codeHash, accountId) {
+    return ctx.transaction(async (db) => {
+      const { rows: held } = await db.query(
+        "select status from accounts where id = $1 for update",
+        [accountId],
+      );
+      const status = held[0]?.status ?? null;
+      if (status !== "pending") return { status, invite: null };
+      const { rows } = await db.query(
+        `update invites set uses = uses + 1
+         where code_hash = $1 and revoked_at is null and expires_at > now() and uses < max_uses
+         returning ${FIELDS}`,
+        [codeHash],
+      );
+      const invite = toInvite(rows[0]);
+      if (invite) {
+        await db.query(
+          "update accounts set status = 'active', role = $2, verified_via = 'invite' where id = $1",
+          [accountId, invite.role],
+        );
+      }
+      return { status, invite };
+    });
+  }
+
   // Newest first, for the admin page.
   async function list() {
     const { rows } = await ctx.query(
@@ -166,6 +197,7 @@ export function inviteMethods(ctx) {
     findByCodeHash,
     consume,
     consumeByCode,
+    redeemCode,
     list,
     revoke,
     revokeCreatedBy,

@@ -13,12 +13,14 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
   next to the link; admin invites have none. A Google account waiting as pending types it on the
   "Almost in" screen, which now leads with "Have a code from the chapter? Type it to get in now",
   and `POST /auth/code` lets it in at once, exactly as the invite's link would (a use taken, the
-  invite's person linked when free, a new profile in its pledge class). Codes match without
-  regard to case, hyphens or spaces. Only an HMAC of the code, keyed with the session secret, is
+  invite's person linked when free, a new profile in its pledge class); several tries sent at
+  once from one account take one use. Codes match without regard to case, hyphens or spaces,
+  and full-width characters and the invisible characters copy-paste can add are read too. Only an HMAC of the code, keyed with the session secret, is
   stored (migration 0010 adds `invites.code_hash`; invites made before it keep working as links).
   Every code that doesn't work gets the same answer, "That code doesn't work. Check it with
   whoever sent it.", tries are limited to 5 per 15 minutes per account and 20 failures an hour
-  per address, and the audit log records each try (`auth.code`) without the code. The Admin page
+  per address (tries the account limit turns away don't count there, so one account can't block
+  its network), and the audit log records each try (`auth.code`) without the code. The Admin page
   shows the code with a copy button and a line on sharing it, and "Make a chapter code" makes a
   member invite for the whole chapter (no person, 500 uses, 60 days). Approvals stay for anyone
   without a code or link.

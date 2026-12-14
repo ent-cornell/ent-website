@@ -30,7 +30,7 @@ import {
   passwordStamp,
   sessionEpoch,
 } from "../auth/session.js";
-import { activateWithInvite, decideSignIn } from "../auth/signIn.js";
+import { decideSignIn, linkInvitePerson } from "../auth/signIn.js";
 import {
   accountDisabled,
   badPassword,
@@ -253,24 +253,38 @@ async function codeProblem(ctx, codeHash) {
 // the account is linked to the invite's person when it names a free one, and the new session
 // carries the invite so a new profile starts in its pledge class. Every code that doesn't work
 // (unknown, expired, revoked, used up or not a code at all) gets the same 400. Tries count
-// against the account (5 per 15 minutes) and failures against the address (20 an hour). The
-// audit log records each try without the code.
+// against the account (5 per 15 minutes), and those the account limit lets through and that
+// don't work against the address (20 an hour), so one account can't use up its network's
+// budget. The use and the activation happen together only while the account is still pending
+// (store.invites.redeemCode): several tries sent at once take one use, and an account an admin
+// disables meanwhile stays disabled. The audit log records each try without the code.
 export async function redeemCode(ctx) {
   const account = pendingAccount(ctx.principal);
   const { code } = validateBody(CODE_FIELDS, ctx.body);
-  const ipAttempt = await takeAttempt(ctx.store, codeIpKey(ctx.ipHash), RATE_LIMITS.codePerIp);
   await takeAttempt(ctx.store, codeAccountKey(account.id), RATE_LIMITS.codePerAccount);
+  const ipAttempt = await takeAttempt(ctx.store, codeIpKey(ctx.ipHash), RATE_LIMITS.codePerIp);
   const normalized = normalizeInviteCode(code);
   const codeHash = normalized ? inviteCodeHash(ctx.config.sessionSecret, normalized) : null;
-  const invite = codeHash ? await ctx.store.invites.consumeByCode(codeHash) : null;
+  const redeemed = codeHash
+    ? await ctx.store.invites.redeemCode(codeHash, account.id)
+    : { status: "pending", invite: null };
+  if (redeemed.status !== "pending") {
+    // Another try from this account got it in first, or an admin disabled it meanwhile (the 403
+    // a disabled account gets at sign-in).
+    await ctx.store.rateLimit.refund(codeIpKey(ctx.ipHash), ipAttempt.window);
+    if (redeemed.status === "active") throw conflict("Your account is already approved.");
+    throw accountDisabled();
+  }
+  const { invite } = redeemed;
   if (!invite) {
     const reason = await codeProblem(ctx, codeHash);
     await ctx.audit("auth.code", { details: { result: "failed", reason } });
     throw invalid(WRONG_CODE, { code: "doesn't work" });
   }
   await ctx.store.rateLimit.refund(codeIpKey(ctx.ipHash), ipAttempt.window);
-  const { account: activated, inviteId } = await activateWithInvite(ctx.store, account, invite);
-  const { account: current, person } = await withLinkedPerson(ctx.store, activated);
+  const active = await ctx.store.accounts.get(account.id);
+  const { account: linked, inviteId } = await linkInvitePerson(ctx.store, active, invite);
+  const { account: current, person } = await withLinkedPerson(ctx.store, linked);
   const { payload, cookie } = await sessionFor(ctx, {
     kind: "account",
     accountId: current.id,

@@ -148,10 +148,15 @@
 .portal-signin-card {
   box-sizing: border-box;
   width: min(400px, 100%);
+  min-width: 0;
   padding: 40px 32px;
   border: 1px solid var(--line);
   border-radius: var(--ent-radius-card);
   background: #fff;
+}
+/* A long email address breaks where it must instead of pushing the card past a phone's width. */
+.portal-signin-card p {
+  overflow-wrap: anywhere;
 }
 /* The pending screen holds two forms in one card: the code, then the note to the admins. */
 .portal-signin-card form {

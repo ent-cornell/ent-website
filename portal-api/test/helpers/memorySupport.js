@@ -341,6 +341,20 @@ function inviteMethods(state) {
       return takeUse(byCode(hash));
     },
 
+    // Nothing awaited between the check and the writes, like the store's transaction that
+    // holds the account row.
+    async redeemCode(hash, accountId) {
+      const account = accounts.get(accountId);
+      const status = account?.status ?? null;
+      if (status !== "pending") return { status, invite: null };
+      const invite = takeUse(byCode(hash));
+      if (invite) {
+        const next = { ...account, status: "active", role: invite.role, verifiedVia: "invite" };
+        accounts.set(accountId, touchAccount(account, next, iso()));
+      }
+      return { status, invite };
+    },
+
     async list() {
       return [...invites.values()].sort((a, b) => byCreated(b, a)).map(output);
     },

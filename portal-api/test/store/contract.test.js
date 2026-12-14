@@ -396,6 +396,29 @@ describe("both stores", () => {
       await step(() => store.invites.consumeByCode(code("revoked")));
       await step(() => store.invites.consumeByCode(code("unknown")));
       await step(() => store.invites.consumeByCode(null));
+      // Redeeming for an account: only a pending one takes a use and becomes active.
+      const account = (n, status) =>
+        store.accounts.create({
+          googleSub: `g-redeem-${n}`,
+          email: `redeem${n}@example.com`,
+          emailVerified: true,
+          status,
+        });
+      const waiting = await step(() => account(1, "pending"));
+      const off = await step(() => account(2, "disabled"));
+      const unlucky = await step(() => account(3, "pending"));
+      const fresh = await step(() =>
+        invite("redeem", { pledgeClass: "Omicron", codeHash: code("redeem") }),
+      );
+      await step(() => store.invites.redeemCode(code("redeem"), off.id));
+      await step(() => store.invites.redeemCode(code("redeem"), "a_missing000"));
+      await step(() => store.invites.redeemCode(code("expired"), unlucky.id));
+      await step(() => store.invites.redeemCode(code("redeem"), waiting.id));
+      await step(() => store.invites.redeemCode(code("redeem"), waiting.id));
+      await step(() => store.accounts.get(waiting.id));
+      await step(() => store.accounts.get(unlucky.id));
+      await step(() => store.invites.findByCodeHash(code("redeem")).then((i) => i.uses));
+      expect(fresh.maxUses).toBe(2);
       await step(() => store.invites.list());
     });
     expect(memory).toEqual(postgres);
