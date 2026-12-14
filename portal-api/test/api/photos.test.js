@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { sniffImageType } from "../../lib/handlers/photos.js";
 import { LIMITS } from "../../lib/schema.js";
-import { createTestApp } from "../helpers/app.js";
+import { BROTHER_PASSWORD, createTestApp } from "../helpers/app.js";
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]);
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46]);
@@ -170,5 +170,117 @@ describe("GET /photos/:id", () => {
       headers: { "X-ENT-Portal": null },
     });
     expect(result.status).toBe(401);
+  });
+});
+
+// A member saw Hal's photo id while Hal was listed; then an admin hid Hal, and Dee was deleted.
+// Neither old id may come back on show through a record the member writes.
+async function hiddenPhotos() {
+  const app = await createTestApp();
+  const admin = await app.adminAccount({ person: { name: "Ada Admin" } });
+  const member = await app.member({ person: { name: "Mo Member" } });
+  const ids = {
+    hal: "HalHalHalHalHalHalHal1",
+    dee: "DeeDeeDeeDeeDeeDeeDee1",
+    vic: "VicVicVicVicVicVicVic1",
+  };
+  const people = {
+    hal: await app.addPerson({ name: "Hal Hidden" }),
+    dee: await app.addPerson({ name: "Dee Deleted" }),
+    vic: await app.addPerson({ name: "Vic Visible" }),
+  };
+  for (const [who, id] of Object.entries(ids)) {
+    await app.store.photos.put({
+      id,
+      contentType: "image/png",
+      bytes: PNG,
+      createdBy: "Ada Admin",
+      createdByAccountId: admin.account.id,
+    });
+    await app.store.update("people", people[who].id, { photo: `upload:${id}` });
+  }
+  await app.store.update("people", people.hal.id, { hidden: true });
+  await app.store.softDelete("people", people.dee.id, { actor: "Admin" });
+  const brother = await app.login(BROTHER_PASSWORD);
+  const status = async (cookie, id) => (await app.call("GET", `photos/${id}`, { cookie })).status;
+  return { app, admin, member, ids, people, brother, status };
+}
+
+describe("linking an uploaded photo", () => {
+  it("is refused to a member for a hidden or deleted person's photo, as for an unknown id", async () => {
+    const { app, member, ids, brother, status } = await hiddenPhotos();
+    const venture = (
+      await app.call("POST", "ventures", { cookie: member.cookie, body: { name: "Mo Labs" } })
+    ).json.item;
+    for (const id of [ids.hal, ids.dee, "UnknownUnknownUnknown1"]) {
+      const writes = [
+        app.call("PATCH", `ventures/${venture.id}`, {
+          cookie: member.cookie,
+          body: { logo: `upload:${id}`, showOnSite: true },
+        }),
+        app.call("POST", "ventures", {
+          cookie: member.cookie,
+          body: { name: "Copy Co", logo: `upload:${id}`, showOnSite: true },
+        }),
+        app.call("PATCH", "me/profile", { cookie: member.cookie, body: { photo: `upload:${id}` } }),
+        app.call("POST", "people", {
+          cookie: member.cookie,
+          body: { name: "New Person", status: "active", photo: `upload:${id}` },
+        }),
+      ];
+      for (const result of await Promise.all(writes)) {
+        expect(result.status).toBe(400);
+        expect(result.json.error.code).toBe("invalid");
+        expect(Object.values(result.json.error.fields)).toEqual(["unknown photo"]);
+      }
+    }
+    for (const cookie of [member.cookie, brother]) {
+      expect([await status(cookie, ids.hal), await status(cookie, ids.dee)]).toEqual([404, 404]);
+    }
+    const listed = await app.call("GET", "public/ventures", { headers: { "X-ENT-Portal": null } });
+    expect(listed.json.ventures).toEqual([]);
+  });
+
+  it("lets a member link their own upload, a photo they may see, or send back one unchanged", async () => {
+    const { app, admin, member, ids } = await hiddenPhotos();
+    const own = await app.call("POST", "photos", { cookie: member.cookie, raw: JPEG });
+    const created = await app.call("POST", "ventures", {
+      cookie: member.cookie,
+      body: { name: "Mo Labs", logo: own.json.photo },
+    });
+    expect(created.status).toBe(201);
+    const reused = await app.call("PATCH", "me/profile", {
+      cookie: member.cookie,
+      body: { photo: `upload:${ids.vic}` },
+    });
+    expect(reused.status).toBe(200);
+    // An admin linked Hal's photo; the member edits the venture and sends the logo back.
+    await app.call("PATCH", `ventures/${created.json.item.id}`, {
+      cookie: admin.cookie,
+      body: { logo: `upload:${ids.hal}` },
+    });
+    const kept = await app.call("PATCH", `ventures/${created.json.item.id}`, {
+      cookie: member.cookie,
+      body: { name: "Mo Labs Inc", logo: `upload:${ids.hal}` },
+    });
+    expect(kept.status).toBe(200);
+  });
+
+  it("is up to admins for any photo, and a photo a hidden or deleted person has stays a 404", async () => {
+    const { app, admin, member, ids, brother, status } = await hiddenPhotos();
+    for (const id of [ids.hal, ids.dee]) {
+      const result = await app.call("POST", "ventures", {
+        cookie: admin.cookie,
+        body: { name: `Admin Co ${id.slice(0, 3)}`, logo: `upload:${id}`, showOnSite: true },
+      });
+      expect(result.status).toBe(201);
+      for (const cookie of [member.cookie, brother]) expect(await status(cookie, id)).toBe(404);
+      expect(await status(admin.cookie, id)).toBe(200);
+      const logo = await app.call("GET", `public/ventures/${result.json.item.id}/logo`, {
+        headers: { "X-ENT-Portal": null },
+      });
+      expect(logo.status).toBe(404);
+    }
+    expect(await status(member.cookie, ids.vic)).toBe(200);
   });
 });

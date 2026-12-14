@@ -525,7 +525,8 @@ function importHistory(collection, record, prefix, errors, keepDeleted) {
 
 // Ventures had one `category` until migration 0005 put up to three `sectors` in its place. A
 // file from before still imports: its category becomes the sector the migration gives it, or
-// none (Tech and Other). A record that carries sectors too keeps those.
+// none (Tech and Other), and an acquired or closed stage becomes the status, as migration 0006
+// gives it. A record that carries sectors or a status too keeps those.
 const LEGACY_VENTURE_SECTORS = {
   Tech: null,
   AI: "AI",
@@ -546,6 +547,8 @@ const LEGACY_VENTURE_SECTORS = {
   Other: null,
 };
 
+const LEGACY_STATUS_STAGES = new Set(["acquired", "closed"]);
+
 function translateLegacy(collection, fields, prefix, errors) {
   if (collection !== "ventures" || !Object.hasOwn(fields, "category")) return fields;
   const { category, ...rest } = fields;
@@ -555,9 +558,13 @@ function translateLegacy(collection, fields, prefix, errors) {
     fail(errors, `${prefix}.category`, "not one of the options");
     return rest;
   }
-  if (Object.hasOwn(rest, "sectors")) return rest;
+  const out = { ...rest };
+  if (!Object.hasOwn(rest, "status") && LEGACY_STATUS_STAGES.has(rest.stage)) {
+    out.status = rest.stage;
+  }
+  if (Object.hasOwn(rest, "sectors")) return out;
   const sector = known ? LEGACY_VENTURE_SECTORS[category] : null;
-  return { ...rest, sectors: sector ? [sector] : [] };
+  return { ...out, sectors: sector ? [sector] : [] };
 }
 
 // One imported record in the shape the store takes: its id and the fields it carries, checked

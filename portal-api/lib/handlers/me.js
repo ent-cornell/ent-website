@@ -7,6 +7,7 @@ import { conflict, forbidden, notFound, signInRequired } from "../http/errors.js
 import { newRecordId } from "../ids.js";
 import { serializeAccount, serializeRecord } from "../serialize.js";
 import { validateBody, validateRecord } from "../validate.js";
+import { checkPhotoLinks } from "./photos.js";
 import { limitUniqueChanges, memberRefusal, patchRecord, writer } from "./records.js";
 
 const REQUEST_FIELDS = { note: { type: "text", max: 500 } };
@@ -65,6 +66,7 @@ export async function createProfile(ctx) {
     { ...defaults, ...ctx.body },
     { mode: "create", isAdmin: isAdmin(ctx.principal), ownProfile: true },
   );
+  await checkPhotoLinks(ctx, "people", values);
   await limitUniqueChanges(ctx, values);
   const id = newRecordId("people");
   // The member wrote it: the new person is its author.

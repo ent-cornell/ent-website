@@ -387,11 +387,24 @@ function otherTeam(match, a, b) {
   );
 }
 
-// Which stored row each sent row is (sent index → stored index), in three passes, each over the
+// True when a row names no team: no venture, venture name, team names or team member.
+function noTeam(match, row) {
+  return match.team.every((key) => isEmpty(row[key]));
+}
+
+// The one row of `indexes` that names no team, or undefined when there are none or several.
+function loneNoTeam(match, rows, indexes) {
+  const found = indexes.filter((index) => noTeam(match, rows[index]));
+  return found.length === 1 ? found[0] : undefined;
+}
+
+// Which stored row each sent row is (sent index → stored index), in four passes, each over the
 // rows still unpaired: a row sent back as the writer saw it; then a row of the same team, the
 // one sharing the most first, then one with the same place; then, for a row whose team the
 // writer may have just named, a row of the same place, in order, unless the two name different
-// teams.
+// teams; then the one sent row that names no team with the one stored row the writer saw with
+// no team (its team is all people they can't see), so changing that row's place or prize keeps
+// its team.
 function pairRows(match, sent, seen) {
   const pairs = new Map();
   const free = new Set(seen.keys());
@@ -426,6 +439,9 @@ function pairRows(match, sent, seen) {
     );
     if (to !== undefined) take(index, to);
   }
+  const lone = loneNoTeam(match, sent, unpaired());
+  const to = loneNoTeam(match, seen, [...free]);
+  if (lone !== undefined && to !== undefined) take(lone, to);
   return pairs;
 }
 

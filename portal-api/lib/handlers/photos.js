@@ -5,6 +5,7 @@ import { isAdmin } from "../access.js";
 import { RATE_LIMITS, takeAttempt } from "../auth/rateLimit.js";
 import { invalid, notFound, rateLimited, unsupportedMediaType } from "../http/errors.js";
 import { PHOTO_ID, newPhotoId } from "../ids.js";
+import { SCHEMA } from "../schema.js";
 
 const IMAGE_TYPES = new Set(["image/webp", "image/jpeg", "image/png"]);
 const MAX_MEMBER_BYTES_PER_DAY = 10 * 1024 * 1024;
@@ -60,6 +61,34 @@ export async function uploadPhoto(ctx) {
   return { status: 201, body: { photo: `upload:${id}` } };
 }
 
+// Who the store checks a photo against: null for admins, who load any photo.
+function photoViewer(principal) {
+  if (isAdmin(principal)) return null;
+  const { account } = principal;
+  return { personId: account?.personId ?? null, accountId: account?.id ?? null };
+}
+
+const UPLOAD_PREFIX = "upload:";
+
+// Everyone but admins links an uploaded photo (in a create, or a change to a photo field) only
+// when they may load it now, as GET /photos/:id decides: one they uploaded, or one a record
+// they may see shows. Anything else is refused exactly like an unknown id, so the old photo id
+// of a member who was hidden or deleted since can't be put back on show, on the portal or
+// through the public logo route. A value sent back unchanged stays.
+export async function checkPhotoLinks(ctx, collection, values, existing = null) {
+  const viewer = photoViewer(ctx.principal);
+  if (!viewer) return;
+  const fields = {};
+  for (const [field, spec] of Object.entries(SCHEMA[collection].fields)) {
+    const value = values[field];
+    if (spec.type !== "photo" || typeof value !== "string") continue;
+    if (!value.startsWith(UPLOAD_PREFIX) || value === existing?.[field]) continue;
+    const photo = await ctx.store.photos.get(value.slice(UPLOAD_PREFIX.length), viewer);
+    if (!photo) fields[field] = "unknown photo";
+  }
+  if (Object.keys(fields).length > 0) throw invalid("That photo doesn't exist.", fields);
+}
+
 // GET /photos/:id: the image, cached by the browser for a day (ids never change content).
 // Everyone but admins gets only a photo a record they may see uses, or one they uploaded
 // themselves (a new photo, before its record is saved), so a hidden member's photo is a 404
@@ -67,11 +96,7 @@ export async function uploadPhoto(ctx) {
 export async function getPhoto(ctx) {
   const { id } = ctx.params;
   if (!PHOTO_ID.test(id)) throw notFound();
-  const { account } = ctx.principal;
-  const viewer = isAdmin(ctx.principal)
-    ? null
-    : { personId: account?.personId ?? null, accountId: account?.id ?? null };
-  const photo = await ctx.store.photos.get(id, viewer);
+  const photo = await ctx.store.photos.get(id, photoViewer(ctx.principal));
   if (!photo) throw notFound();
   return {
     bytes: photo.bytes,

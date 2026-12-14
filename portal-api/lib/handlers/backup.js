@@ -1,7 +1,7 @@
 // GET /cron/backup: the daily backup Vercel Cron calls (crons in vercel.json). It needs
 // Authorization: Bearer <CRON_SECRET>, which Vercel sends when the variable is set, and refuses
-// every request while CRON_SECRET is unset or shorter than 16 characters. A failure is logged
-// with the stage and an error code only.
+// every request while CRON_SECRET is unset or shorter than 16 characters (logged once per cold
+// start). A failure is logged with the stage and an error code only.
 import { createHash, timingSafeEqual } from "node:crypto";
 import { backupFailureCode, writeBackup } from "../backup.js";
 import { HttpError } from "../http/errors.js";
@@ -13,9 +13,16 @@ function cronAuthorized(header, secret) {
   return timingSafeEqual(digest(header.slice("Bearer ".length)), digest(secret));
 }
 
+// The configurations (one per cold start) whose missing CRON_SECRET was logged already, so
+// anonymous requests can't fill the logs with the same line.
+const reportedMissingSecret = new WeakSet();
+
 export async function runBackup(ctx) {
   const { cronSecret } = ctx.config;
-  if (!cronSecret) console.error("portal: backup refused: CRON_SECRET is missing or too short");
+  if (!cronSecret && !reportedMissingSecret.has(ctx.config)) {
+    reportedMissingSecret.add(ctx.config);
+    console.error("portal: backup refused: CRON_SECRET is missing or too short");
+  }
   if (!cronAuthorized(ctx.request.headers.get("authorization"), cronSecret)) {
     throw new HttpError(401, "unauthenticated", "This endpoint is for the scheduled backup.");
   }

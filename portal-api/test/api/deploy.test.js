@@ -60,23 +60,44 @@ describe("ignoreCommand", () => {
     expect(ignore(upload)).toBe(1);
   });
 
-  it("skips a git deploy when nothing under portal-api changed, and builds when it did", () => {
+  it("skips a git deploy only when nothing under portal-api changed since the last deploy", () => {
     const repo = join(root, "repo");
     const api = join(repo, "portal-api");
     mkdirSync(api, { recursive: true });
     git(repo, "init", "-q");
-    commit(repo, "portal-api/index.js", "one");
-    const first = commit(repo, "README.md", "site");
-    expect(ignore(api)).toBe(0);
+    const deployed = commit(repo, "portal-api/index.js", "one");
+    const site = commit(repo, "README.md", "site");
+    const deploy = (previous, current = git(repo, "rev-parse", "HEAD")) =>
+      ignore(api, { VERCEL_GIT_PREVIOUS_SHA: previous, VERCEL_GIT_COMMIT_SHA: current });
+    expect(deploy(deployed)).toBe(0);
 
     commit(repo, "portal-api/index.js", "two");
-    expect(ignore(api)).toBe(1);
+    expect(deploy(site)).toBe(1);
 
     commit(repo, "README.md", "site again");
-    expect(ignore(api)).toBe(0);
     // Against the last deployed commit, the earlier portal-api change still counts.
-    expect(ignore(api, { VERCEL_GIT_PREVIOUS_SHA: first })).toBe(1);
+    expect(deploy(deployed)).toBe(1);
     // A previous commit the clone doesn't have means build.
-    expect(ignore(api, { VERCEL_GIT_PREVIOUS_SHA: "0".repeat(40) })).toBe(1);
+    expect(deploy("0".repeat(40))).toBe(1);
+  });
+
+  it("builds a branch's first git deploy, whatever its last commit changed", () => {
+    const repo = join(root, "first");
+    const api = join(repo, "portal-api");
+    mkdirSync(api, { recursive: true });
+    git(repo, "init", "-q");
+    commit(repo, "portal-api/index.js", "one");
+    const head = commit(repo, "README.md", "site");
+    expect(ignore(api, { VERCEL_GIT_PREVIOUS_SHA: "", VERCEL_GIT_COMMIT_SHA: head })).toBe(1);
+    expect(ignore(api, { VERCEL_GIT_COMMIT_SHA: head })).toBe(1);
+  });
+
+  it("builds a redeploy of the deployed commit, so new environment variables apply", () => {
+    const repo = join(root, "redeploy");
+    const api = join(repo, "portal-api");
+    mkdirSync(api, { recursive: true });
+    git(repo, "init", "-q");
+    const head = commit(repo, "portal-api/index.js", "one");
+    expect(ignore(api, { VERCEL_GIT_PREVIOUS_SHA: head, VERCEL_GIT_COMMIT_SHA: head })).toBe(1);
   });
 });

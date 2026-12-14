@@ -541,7 +541,8 @@ export function createMemoryStore({ now = () => new Date() } = {}) {
           PHOTO_FIELDS[collection].some((field) => row[field] === `upload:${id}`),
         ),
       ),
-    // A live record uses the photo, and a viewer whose person is personId may see it.
+    // A live record uses the photo, and a viewer whose person is personId may see it, and no
+    // person they can't see (hidden and not theirs, or deleted) has it as their photo.
     photoShown: (id, personId) =>
       COLLECTIONS.some((collection) =>
         [...tables[collection].values()].some(
@@ -550,6 +551,11 @@ export function createMemoryStore({ now = () => new Date() } = {}) {
             (collection !== "people" || row.hidden !== true || row.id === personId) &&
             PHOTO_FIELDS[collection].some((field) => row[field] === `upload:${id}`),
         ),
+      ) &&
+      ![...tables.people.values()].some(
+        (row) =>
+          row.photo === `upload:${id}` &&
+          (Boolean(row.deletedAt) || (row.hidden === true && row.id !== personId)),
       ),
   };
 

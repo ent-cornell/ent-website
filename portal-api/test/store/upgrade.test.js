@@ -6,6 +6,7 @@
 // version or updatedAt changing.
 // 0005: each venture's category becomes its sectors, again without a version or updatedAt
 // changing, and the category column goes.
+// 0006: an acquired or closed venture with no status gets that status, versions untouched.
 import { copyFile, mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -326,6 +327,55 @@ describe("migration 0005 on ventures written before it", () => {
       sectors: ["AI"],
       tagline: "Edited",
       founderIds: ["p_founder001"],
+      version: 2,
+    });
+  });
+});
+
+describe("migration 0006 on ventures written before it", () => {
+  const schema = upgradeSchema("upgrade_0006_test", "0006");
+
+  it("gives an acquired or closed venture that status, and leaves versions alone", async () => {
+    const ventures = [
+      // id, stage, status before, status after
+      ["v_acquired01", "acquired", null, "acquired"],
+      ["v_closed0001", "closed", null, "closed"],
+      ["v_launched01", "launched", null, null],
+      ["v_nostage001", null, null, null],
+      ["v_chosen0001", "closed", "active", "active"],
+    ];
+    for (const [id, stage, status] of ventures) {
+      await schema.query(
+        `insert into ventures (id, name, stage, status, created_by, updated_by)
+         values ($1, $2, $3, $4, 'db:seed', 'db:seed')`,
+        [id, `Example ${id}`, stage, status],
+      );
+    }
+    await schema.query("update ventures set tagline = 'Edited' where id = $1", ["v_closed0001"]);
+    const versions = async () =>
+      (
+        await db.sql.query(
+          "select id, version, updated_at from upgrade_0006_test.ventures order by id",
+        )
+      ).rows;
+    const before = await versions();
+
+    expect(await schema.upTo("0006")).toEqual(["0006_venture_status_from_stage"]);
+    expect(await versions()).toEqual(before);
+    const { rows } = await db.sql.query(
+      "select id, stage, status from upgrade_0006_test.ventures order by id",
+    );
+    expect(rows).toEqual(
+      ventures
+        .map(([id, stage, , status]) => ({ id, stage, status }))
+        .sort((a, b) => (a.id < b.id ? -1 : 1)),
+    );
+
+    const store = await schema.store();
+    expect(await store.get("ventures", "v_closed0001")).toMatchObject({
+      stage: "closed",
+      status: "closed",
+      tagline: "Edited",
       version: 2,
     });
   });

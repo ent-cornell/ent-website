@@ -476,6 +476,37 @@ describe("writers who aren't admins", () => {
     ]);
   });
 
+  it("keep a team of hidden members only when its place or prize changes", async () => {
+    const { store } = db;
+    const { ids, member } = await seedUnseen();
+    const contest = await store.create(
+      "competitions",
+      minimal("competitions", {
+        placements: [
+          { place: "2nd", prize: "$100", personIds: [ids.bo] },
+          { place: "1st", ventureName: "Beta", personIds: [ids.ann] },
+        ],
+      }),
+    );
+    const save = async (placements) => {
+      const saved = await store.update("competitions", contest.id, { placements }, member);
+      return saved.placements.map((row) => [row.place, row.prize ?? null, row.personIds]);
+    };
+    // Dee sees the first row with no team at all: the only one there is, so it is that row.
+    const beta = { place: "1st", ventureName: "Beta", personIds: [ids.ann] };
+    expect(await save([{ place: "3rd", prize: "$100" }, beta])).toEqual([
+      ["3rd", "$100", [ids.bo]],
+      ["1st", null, [ids.ann]],
+    ]);
+    expect(await save([{ place: "Runner-up", prize: "$150" }])).toEqual([
+      ["Runner-up", "$150", [ids.bo]],
+    ]);
+    // A row that names a team is another team: Bo's row goes.
+    expect(await save([{ place: "3rd", personIds: [ids.dee] }])).toEqual([
+      ["3rd", null, [ids.dee]],
+    ]);
+  });
+
   it("are recorded as authors by name and person", async () => {
     const { store } = db;
     const { ids, venture, member } = await seedUnseen();

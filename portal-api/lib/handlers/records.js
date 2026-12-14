@@ -8,6 +8,7 @@ import { parseIfMatch } from "../http/request.js";
 import { newRecordId, recordIdPattern } from "../ids.js";
 import { serializeRecord, viewFor, visibleRecords } from "../serialize.js";
 import { validateRecord } from "../validate.js";
+import { checkPhotoLinks } from "./photos.js";
 
 // A live record the principal may see. Deleted, hidden and malformed ids are all a 404, so a
 // response never tells whether a hidden person exists.
@@ -117,6 +118,7 @@ export async function createRecord(ctx) {
     mode: "create",
     isAdmin: isAdmin(ctx.principal),
   });
+  await checkPhotoLinks(ctx, collection, values);
   const id = newRecordId(collection);
   const view = await ctx.view();
   const item = await ctx.store.create(collection, { ...values, id }, writer(ctx, view));
@@ -152,6 +154,7 @@ export async function patchRecord(ctx, collection, id) {
     isAdmin: isAdmin(ctx.principal),
     ownProfile: collection === "people" && ctx.principal.account?.personId === existing.id,
   });
+  await checkPhotoLinks(ctx, collection, values, existing);
   const patch = confirmedByOwner(ctx, collection, existing, values);
   if (collection === "people") await limitUniqueChanges(ctx, values, existing);
   const view = await ctx.view();

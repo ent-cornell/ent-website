@@ -788,6 +788,17 @@ describe("both stores", () => {
       await step(() => store.update("people", ann, { photo: `upload:${photo(1)}` }));
       await step(() => store.photos.get(photo(1), { personId: null, accountId: null }));
       await step(() => store.photos.get(photo(1), { personId: ann, accountId: null }));
+      // Linked as a logo too, Ann's photo stays withheld while she is hidden or deleted.
+      const visitor = { personId: null, accountId: null };
+      await step(() =>
+        store.create("ventures", { id: id("v", 3), name: "X", logo: `upload:${photo(1)}` }),
+      );
+      await step(() => store.photos.get(photo(1), visitor));
+      await step(() => store.update("people", ann, { hidden: false }));
+      await step(() => store.photos.get(photo(1), visitor));
+      await step(() => store.softDelete("people", ann, { actor: "Admin" }));
+      await step(() => store.photos.get(photo(1), visitor));
+      await step(() => store.photos.get(photo(1), { personId: ann, accountId: null }));
       await step(() => store.exportAll());
     });
     expect(memory).toEqual(postgres);
@@ -808,5 +819,11 @@ describe("both stores", () => {
     expect(at(15).founderIds).toEqual([id("p", 1)]);
     expect(at(18)).toBeNull();
     expect(at(19)).toMatchObject({ contentType: "image/png" });
+    expect([at(21), at(23), at(25), at(26)]).toEqual([
+      null,
+      expect.objectContaining({ contentType: "image/png" }),
+      null,
+      null,
+    ]);
   });
 });
