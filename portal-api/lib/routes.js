@@ -8,7 +8,7 @@
 //   db       false for /health, which reaches the store itself so it can report it down
 import { COLLECTIONS, LIMITS } from "./schema.js";
 import { compileRoutes } from "./http/router.js";
-import { updateAccount, listAccounts } from "./handlers/accounts.js";
+import { listAccounts, moveProfile, updateAccount } from "./handlers/accounts.js";
 import {
   changePassword,
   exportAll,
@@ -24,6 +24,7 @@ import {
   login,
   logout,
   redeemCode,
+  switchGoogle,
 } from "./handlers/auth.js";
 import { runBackup } from "./handlers/backup.js";
 import { getBootstrap } from "./handlers/bootstrap.js";
@@ -120,6 +121,8 @@ export const ROUTES = compileRoutes([
   { method: "PATCH", path: "me/profile", handler: updateProfile, access: "write", ...json },
   { method: "POST", path: "me/review", handler: reviewProfile, access: "write" },
   { method: "PATCH", path: "me/request", handler: updateRequest, access: "session", ...json },
+  // An active member's own Google session moves the account to another Google account.
+  { method: "POST", path: "me/google", handler: switchGoogle, access: "write", ...json },
 
   { method: "GET", path: "bootstrap", handler: getBootstrap, access: "read" },
   { method: "GET", path: "lineage", handler: getLineage, access: "read" },
@@ -153,6 +156,13 @@ export const ROUTES = compileRoutes([
   { method: "POST", path: "admin/invites/:id/revoke", handler: revokeInvite, access: "admin" },
   { method: "GET", path: "admin/accounts", handler: listAccounts, access: "admin" },
   { method: "PATCH", path: "admin/accounts/:id", handler: updateAccount, access: "admin", ...json },
+  {
+    method: "POST",
+    path: "admin/accounts/:id/move",
+    handler: moveProfile,
+    access: "admin",
+    ...json,
+  },
 
   { method: "GET", path: ":collection", handler: listRecords, access: "read" },
   { method: "POST", path: ":collection", handler: createRecord, access: "write", ...json },

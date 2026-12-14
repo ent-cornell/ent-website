@@ -27,6 +27,27 @@ function alreadyLinked() {
 
 // Accounts --------------------------------------------------------------------------------
 
+// The same refusals as lib/store/accounts.js.
+const SWITCH_FIELDS = new Set(["googleSub", "email", "name", "pictureUrl"]);
+
+function notActive() {
+  return new StoreError("conflict", "The account isn't active.", {
+    field: "status",
+    reason: "not_active",
+  });
+}
+
+function sameAccount(field) {
+  return new StoreError("invalid", "That is the same account.", { field, reason: "same_account" });
+}
+
+function moved() {
+  return new StoreError("conflict", "That account doesn't hold that profile.", {
+    field: "personId",
+    reason: "moved",
+  });
+}
+
 const ACCOUNT_FIELDS = [
   "googleSub",
   "email",
@@ -193,6 +214,64 @@ function accountMethods(state) {
       return { account, person: reviewPerson(person.id, authored) };
     },
 
+    // Nothing awaited between the checks and the write, like the store's transaction that
+    // holds the account row.
+    async activateFromRoster(accountId, { personId, verifiedVia }) {
+      const current = accounts.get(accountId);
+      const status = current?.status ?? null;
+      if (status !== "pending") return { status, account: null };
+      const swaps = current.personId !== personId && isLivePerson(current.personId);
+      const holder = [...accounts.values()].some(
+        (other) => other.personId === personId && other.id !== accountId,
+      );
+      if (swaps || !isLivePerson(personId) || holder) return { status, account: null };
+      const next = { ...current, personId, status: "active", verifiedVia };
+      return { status, account: save(touchAccount(current, next, iso())) };
+    },
+
+    async switchGoogle(accountId, fields = {}) {
+      if (!isPlainObject(fields)) throw invalid("Expected Google account fields.", {});
+      const unknown = unknownKeys(fields, SWITCH_FIELDS);
+      if (unknown.length > 0) throw invalid("Unknown fields.", { fields: unknown });
+      const { googleSub, email } = fields;
+      if (typeof googleSub !== "string" || !googleSub || typeof email !== "string" || !email) {
+        throw invalid("Required fields are empty.", { fields: ["googleSub", "email"] });
+      }
+      const values = accountValues({
+        googleSub,
+        email,
+        emailVerified: true,
+        name: fields.name ?? null,
+        pictureUrl: fields.pictureUrl ?? null,
+      });
+      const current = existing(accountId);
+      if (current.status !== "active") throw notActive();
+      if (current.googleSub === googleSub) throw sameAccount("googleSub");
+      if ([...accounts.values()].some((other) => other.googleSub === googleSub)) {
+        throw taken("googleSub");
+      }
+      return save(touchAccount(current, { ...current, ...values }, iso()));
+    },
+
+    async moveProfile({ fromAccountId, toAccountId, personId } = {}) {
+      if (fromAccountId === toAccountId) throw sameAccount("fromAccountId");
+      const from = existing(fromAccountId);
+      const to = existing(toAccountId);
+      if (!personId || from.personId !== personId) throw moved();
+      checkLivePerson(personId);
+      if (to.status === "disabled") throw notActive();
+      if (isLivePerson(to.personId)) throw alreadyLinked();
+      const time = iso();
+      const left = save(touchAccount(from, { ...from, personId: null, status: "disabled" }, time));
+      const next = {
+        ...to,
+        personId,
+        status: "active",
+        verifiedVia: to.verifiedVia ?? "admin",
+      };
+      return { from: left, to: save(touchAccount(to, next, time)) };
+    },
+
     async touchLogin(id) {
       const next = { ...existing(id), lastLoginAt: iso() };
       accounts.set(id, next);
@@ -252,7 +331,7 @@ function inviteValues(fields) {
 }
 
 function inviteMethods(state) {
-  const { invites, accounts, iso, now, checkLivePerson } = state;
+  const { invites, accounts, iso, now, checkLivePerson, isLivePerson } = state;
 
   // The same columns as the store's, with valid worked out on the store's clock.
   function output(invite) {
@@ -288,6 +367,31 @@ function inviteMethods(state) {
     if (!invite || !output(invite).valid) return null;
     invite.uses += 1;
     return output(invite);
+  }
+
+  // store.invites.redeemCode and redeemLink: a use and the account's activation together, only
+  // while the account is pending and the invite's person (if it names one) is free.
+  function redeem(found, accountId) {
+    const account = accounts.get(accountId);
+    const status = account?.status ?? null;
+    if (status !== "pending") return { status, invite: null, refused: null };
+    if (!found || !output(found).valid) return { status, invite: null, refused: null };
+    const held = [...accounts.values()].some(
+      (other) => found.personId && other.personId === found.personId && other.id !== accountId,
+    );
+    if (held) return { status, invite: null, refused: "person_taken" };
+    const invite = takeUse(found);
+    const personId =
+      account.personId === null && isLivePerson(found.personId) ? found.personId : account.personId;
+    const next = {
+      ...account,
+      status: "active",
+      role: invite.role,
+      verifiedVia: "invite",
+      personId,
+    };
+    accounts.set(accountId, touchAccount(account, next, iso()));
+    return { status, invite, refused: null };
   }
 
   return {
@@ -344,15 +448,11 @@ function inviteMethods(state) {
     // Nothing awaited between the check and the writes, like the store's transaction that
     // holds the account row.
     async redeemCode(hash, accountId) {
-      const account = accounts.get(accountId);
-      const status = account?.status ?? null;
-      if (status !== "pending") return { status, invite: null };
-      const invite = takeUse(byCode(hash));
-      if (invite) {
-        const next = { ...account, status: "active", role: invite.role, verifiedVia: "invite" };
-        accounts.set(accountId, touchAccount(account, next, iso()));
-      }
-      return { status, invite };
+      return redeem(byCode(hash), accountId);
+    },
+
+    async redeemLink(hash, accountId) {
+      return redeem(byToken(hash), accountId);
     },
 
     async list() {

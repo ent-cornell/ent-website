@@ -130,36 +130,61 @@ export function inviteMethods(ctx) {
   // A code works only for a member invite: the table allows no code on an admin one.
   const consumeByCode = (codeHash) => consumeBy("code_hash", codeHash);
 
-  // A pending account's code, used in one transaction that holds the account row: a use is
-  // taken and the account made active with the invite's role, or neither happens. Requests from
-  // the same account queue on the lock, so one account takes at most one use however many it
-  // sends at once, and an admin disabling it meanwhile wins. Returns { status, invite }: status
-  // is the account's status before (only "pending" takes a use, null when there is no such
-  // account), invite null when the code doesn't work.
-  async function redeemCode(codeHash, accountId) {
+  // A pending account's invite, used in one transaction that holds the account row: a use is
+  // taken, the account made active with the invite's role and linked to the invite's person
+  // (when it has none yet), or nothing happens. Requests from the same account queue on the
+  // lock, so one account takes at most one use however many codes and links it sends at once,
+  // and an admin disabling it meanwhile wins. An invite that names a person another account
+  // holds lets nobody in: it is for that person alone. Returns { status, invite, refused }:
+  // status is the account's status before (only "pending" takes a use, null when there is no
+  // such account), invite null when nothing was used, and refused "person_taken" when the
+  // invite works but its person is someone else's. `column` is token_hash or code_hash.
+  async function redeemBy(column, hash, accountId) {
     return ctx.transaction(async (db) => {
       const { rows: held } = await db.query(
-        "select status from accounts where id = $1 for update",
+        'select status, person_id as "personId" from accounts where id = $1 for update',
         [accountId],
       );
       const status = held[0]?.status ?? null;
-      if (status !== "pending") return { status, invite: null };
+      if (status !== "pending") return { status, invite: null, refused: null };
+      const { rows: found } = await db.query(
+        `select id, person_id as "personId" from invites
+         where ${column} = $1 and revoked_at is null and expires_at > now() and uses < max_uses
+         for update`,
+        [hash],
+      );
+      if (!found[0]) return { status, invite: null, refused: null };
+      const { id, personId } = found[0];
+      if (personId) {
+        const { rows: holders } = await db.query(
+          "select 1 from accounts where person_id = $1 and id <> $2",
+          [personId, accountId],
+        );
+        if (holders[0]) return { status, invite: null, refused: "person_taken" };
+      }
       const { rows } = await db.query(
-        `update invites set uses = uses + 1
-         where code_hash = $1 and revoked_at is null and expires_at > now() and uses < max_uses
-         returning ${FIELDS}`,
-        [codeHash],
+        `update invites set uses = uses + 1 where id = $1 returning ${FIELDS}`,
+        [id],
       );
       const invite = toInvite(rows[0]);
-      if (invite) {
-        await db.query(
-          "update accounts set status = 'active', role = $2, verified_via = 'invite' where id = $1",
-          [accountId, invite.role],
-        );
-      }
-      return { status, invite };
+      // The invite's person, when it is live and the account has no link yet. Another account
+      // linking that person at the same moment makes this a unique violation, and the whole
+      // transaction, the use included, rolls back as a conflict.
+      await db.query(
+        `update accounts set status = 'active', role = $2, verified_via = 'invite',
+           person_id = case
+             when person_id is null
+               and exists (select 1 from people where id = $3 and deleted_at is null)
+             then $3 else person_id end
+         where id = $1`,
+        [accountId, invite.role, personId],
+      );
+      return { status, invite, refused: null };
     });
   }
+
+  const redeemCode = (codeHash, accountId) => redeemBy("code_hash", codeHash, accountId);
+  const redeemLink = (tokenHash, accountId) => redeemBy("token_hash", tokenHash, accountId);
 
   // Newest first, for the admin page.
   async function list() {
@@ -198,6 +223,7 @@ export function inviteMethods(ctx) {
     consume,
     consumeByCode,
     redeemCode,
+    redeemLink,
     list,
     revoke,
     revokeCreatedBy,

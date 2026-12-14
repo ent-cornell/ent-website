@@ -79,6 +79,32 @@ async function holdsLivePerson(db, account) {
   return rows.length > 0;
 }
 
+// switchGoogle's fields: what a verified Google ID token says about its account.
+const SWITCH_FIELDS = new Set(["googleSub", "email", "name", "pictureUrl"]);
+
+function taken(field) {
+  return new StoreError("conflict", "That value is already used by another record.", { field });
+}
+
+function notActive() {
+  return new StoreError("conflict", "The account isn't active.", {
+    field: "status",
+    reason: "not_active",
+  });
+}
+
+function sameAccount(field) {
+  return new StoreError("invalid", "That is the same account.", { field, reason: "same_account" });
+}
+
+// The account no longer holds the profile the move names: someone changed it meanwhile.
+function moved() {
+  return new StoreError("conflict", "That account doesn't hold that profile.", {
+    field: "personId",
+    reason: "moved",
+  });
+}
+
 function alreadyLinked() {
   return new StoreError("conflict", "The account is already linked to a profile.", {
     field: "personId",
@@ -199,6 +225,116 @@ export function accountMethods(ctx) {
     });
   }
 
+  // A pending account the roster vouches for: linked to its person and made active in one
+  // transaction that holds the account row, only while it is still pending (an admin who
+  // disabled it meanwhile wins), the person is live and no other account holds them, and the
+  // account isn't linked to another live person. Returns { status, account }: status is the
+  // account's status before (null when there is no such account), account the activated one,
+  // or null when nothing changed. Another account linking the person at the same moment makes
+  // this a conflict, with nothing changed.
+  async function activateFromRoster(accountId, { personId, verifiedVia }) {
+    return ctx.transaction(async (db) => {
+      const { rows: held } = await db.query(
+        'select status, person_id as "personId" from accounts where id = $1 for update',
+        [accountId],
+      );
+      const status = held[0]?.status ?? null;
+      if (status !== "pending") return { status, account: null };
+      const current = held[0];
+      const swaps = current.personId !== personId && (await holdsLivePerson(db, current));
+      const { rows: live } = await db.query(
+        "select 1 from people where id = $1 and deleted_at is null",
+        [personId],
+      );
+      const { rows: holders } = await db.query(
+        "select 1 from accounts where person_id = $1 and id <> $2",
+        [personId, accountId],
+      );
+      if (swaps || !live[0] || holders[0]) return { status, account: null };
+      await db.query(
+        "update accounts set person_id = $2, status = 'active', verified_via = $3 where id = $1",
+        [accountId, personId, verifiedVia],
+      );
+      return { status, account: await findOne(db, "id", accountId) };
+    });
+  }
+
+  // Moves an active account to another Google account: its Google subject, email, name and
+  // picture become the new one's, in one transaction that holds the row. The account keeps
+  // its id, profile, role and sessions; the old Google account no longer signs in to it.
+  // Refused (with nothing changed) for an account that isn't active, the Google account it
+  // already has (invalid, reason same_account), and one another account has (conflict on
+  // googleSub, also when two moves race for it).
+  async function switchGoogle(accountId, fields = {}) {
+    if (!isPlainObject(fields)) throw invalid("Expected Google account fields.", {});
+    const unknown = unknownKeys(fields, SWITCH_FIELDS);
+    if (unknown.length > 0) throw invalid("Unknown fields.", { fields: unknown });
+    const { googleSub, email } = fields;
+    if (typeof googleSub !== "string" || !googleSub || typeof email !== "string" || !email) {
+      throw invalid("Required fields are empty.", { fields: ["googleSub", "email"] });
+    }
+    const columns = toColumns({
+      googleSub,
+      email,
+      emailVerified: true,
+      name: fields.name ?? null,
+      pictureUrl: fields.pictureUrl ?? null,
+    });
+    return ctx.transaction(async (db) => {
+      const { rows: held } = await db.query(
+        'select status, google_sub as "googleSub" from accounts where id = $1 for update',
+        [accountId],
+      );
+      if (!held[0]) throw notFound("account", accountId);
+      if (held[0].status !== "active") throw notActive();
+      if (held[0].googleSub === googleSub) throw sameAccount("googleSub");
+      const { rows: others } = await db.query("select 1 from accounts where google_sub = $1", [
+        googleSub,
+      ]);
+      if (others[0]) throw taken("googleSub");
+      await updateRow(db, "accounts", accountId, columns);
+      return findOne(db, "id", accountId);
+    });
+  }
+
+  // An admin moves a profile from the account that holds it to another one (a member who
+  // lost the Google account it signs in with, and signed in with a new one). In one
+  // transaction holding both rows: the old account is unlinked and disabled, the new one
+  // linked and made active. `to` must be pending or active and have no live profile; `from`
+  // must still hold `personId`, a live person. Returns { from, to }.
+  async function moveProfile({ fromAccountId, toAccountId, personId } = {}) {
+    if (fromAccountId === toAccountId) throw sameAccount("fromAccountId");
+    return ctx.transaction(async (db) => {
+      // Both rows, locked in id order so two moves between the same accounts can't deadlock.
+      const { rows } = await db.query(
+        `select id, status, person_id as "personId" from accounts
+         where id = any($1::text[]) order by id for update`,
+        [[fromAccountId, toAccountId]],
+      );
+      const from = rows.find((row) => row.id === fromAccountId);
+      const to = rows.find((row) => row.id === toAccountId);
+      if (!from) throw notFound("account", fromAccountId);
+      if (!to) throw notFound("account", toAccountId);
+      if (!personId || from.personId !== personId) throw moved();
+      await checkPerson(db, personId);
+      if (to.status === "disabled") throw notActive();
+      if (await holdsLivePerson(db, to)) throw alreadyLinked();
+      await db.query("update accounts set person_id = null, status = 'disabled' where id = $1", [
+        fromAccountId,
+      ]);
+      await db.query(
+        `update accounts set person_id = $2, status = 'active',
+           verified_via = coalesce(verified_via, 'admin')
+         where id = $1`,
+        [toAccountId, personId],
+      );
+      return {
+        from: await findOne(db, "id", fromAccountId),
+        to: await findOne(db, "id", toAccountId),
+      };
+    });
+  }
+
   // Stamps the sign-in time only; it is not an edit, so the version stays (see the
   // touch_account trigger).
   async function touchLogin(id) {
@@ -219,6 +355,9 @@ export function accountMethods(ctx) {
     list,
     linkPerson,
     createProfile,
+    activateFromRoster,
+    switchGoogle,
+    moveProfile,
     touchLogin,
   };
 }

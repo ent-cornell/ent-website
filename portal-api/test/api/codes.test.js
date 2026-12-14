@@ -179,13 +179,37 @@ describe("POST /auth/code", () => {
     });
   });
 
-  it("doesn't link a person another account already holds", async () => {
+  it("turns away the code of an invite whose person another account holds, taking no use", async () => {
     const { app, makeInvite, pending, redeem } = await codeApp();
     const person = await app.addPerson();
     await app.addAccount({ personId: person.id });
     const made = await makeInvite({ personId: person.id, maxUses: 1 });
-    const result = await redeem((await pending()).cookie, made.code);
-    expect(result.json).toMatchObject({ status: "active", account: { personId: null } });
+    const stranger = await pending();
+    expectWrong(await redeem(stranger.cookie, made.code));
+    expect(await app.store.accounts.get(stranger.account.id)).toMatchObject({
+      status: "pending",
+      personId: null,
+    });
+    const [stored] = await app.store.invites.list();
+    expect(stored).toMatchObject({ id: made.invite.id, uses: 0, valid: true });
+    const [entry] = await app.store.audit.list();
+    expect(entry).toMatchObject({
+      action: "auth.code",
+      details: { result: "failed", reason: "person_taken" },
+    });
+  });
+
+  it("answers 401 when the account is gone by the time the code is checked", async () => {
+    const { app, makeInvite, pending, redeem } = await codeApp();
+    const made = await makeInvite();
+    const gone = await pending();
+    const redeemCode = app.store.invites.redeemCode;
+    app.store.invites.redeemCode = async (hash) => redeemCode(hash, "a_gone000000");
+    const result = await redeem(gone.cookie, made.code);
+    expect(result.status).toBe(401);
+    expect(result.json.error.code).toBe("unauthenticated");
+    const [stored] = await app.store.invites.list();
+    expect(stored.uses).toBe(0);
   });
 
   it("counts uses, and turns away the one past the limit", async () => {

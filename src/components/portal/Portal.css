@@ -787,6 +787,56 @@ html:has(.portal-dialog[open]) {
 .portal-account-signout {
   margin-top: 36px;
 }
+/* Contact email and Sign-in, under the profile. */
+.portal-account-section {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  max-width: 640px;
+  margin: 36px 0 0;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+}
+.portal-account-section h3 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+.portal-account-section p {
+  margin: 0;
+  line-height: 1.5;
+}
+.portal-account-section .portal-box,
+.portal-account-section .portal-account-google {
+  margin: 0;
+}
+.portal-account-value {
+  overflow-wrap: anywhere;
+}
+.portal-account-email,
+.portal-account-link {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  width: 100%;
+}
+.portal-account-email label {
+  font-weight: 600;
+}
+.portal-account-email input {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 420px;
+  padding: 12px 14px;
+  border: 1px solid #bfa9a4;
+  border-radius: var(--ent-radius-card);
+  background: #fff;
+  font: inherit;
+}
+.portal-account-section .portal-error {
+  margin: 0;
+  color: #a91c1c;
+  font-size: 0.92rem;
+}
 .portal-form {
   display: grid;
   gap: 32px;

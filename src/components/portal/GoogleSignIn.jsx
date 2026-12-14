@@ -21,8 +21,11 @@ function loadGoogle() {
   return loading;
 }
 
-/** Google's "Sign in with Google" button. onCredential gets the ID token to send to the API. */
-export default function GoogleSignIn({ clientId, onCredential }) {
+/**
+ * Google's "Sign in with Google" button. onCredential gets the ID token to send to the API;
+ * `text` is the button's wording in Google's terms ("signin_with", "continue_with").
+ */
+export default function GoogleSignIn({ clientId, onCredential, text = "signin_with" }) {
   const ref = useRef(null);
   const latest = useRef(onCredential);
   const [failed, setFailed] = useState(false);
@@ -47,7 +50,7 @@ export default function GoogleSignIn({ clientId, onCredential }) {
           theme: "outline",
           size: "large",
           shape: "pill",
-          text: "signin_with",
+          text,
           // Google draws the button at a fixed width, from 200 to 400 pixels.
           width: Math.max(200, Math.min(ref.current.offsetWidth || 280, 400)),
         });
@@ -57,7 +60,7 @@ export default function GoogleSignIn({ clientId, onCredential }) {
     return () => {
       live = false;
     };
-  }, [clientId]);
+  }, [clientId, text]);
 
   if (failed) {
     return (

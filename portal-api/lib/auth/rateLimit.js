@@ -24,6 +24,8 @@ export const RATE_LIMITS = {
   codePerAccount: { windowSeconds: FIFTEEN_MINUTES, max: 5 },
   codePerIp: { windowSeconds: ONE_HOUR, max: 20 },
   requestNotesPerAccount: { windowSeconds: ONE_DAY, max: 5 },
+  // A member moving their account to another Google account: every try, right or wrong.
+  googleSwitchPerAccount: { windowSeconds: ONE_HOUR, max: 5 },
   // A member's changes to their own email or NetID, which a hidden member's can refuse (see
   // limitUniqueChanges in handlers/records.js).
   uniqueValuesPerAccount: { windowSeconds: ONE_DAY, max: 5 },
@@ -37,6 +39,7 @@ const googleKey = (ipHash) => `google:ip:${ipHash}`;
 export const inviteCheckKey = (ipHash) => `invite:ip:${ipHash}`;
 export const codeAccountKey = (accountId) => `code:account:${accountId}`;
 export const codeIpKey = (ipHash) => `code:ip:${ipHash}`;
+export const googleSwitchKey = (accountId) => `google-switch:account:${accountId}`;
 
 // Counts one attempt and throws 429 (with Retry-After) once the window's limit is passed. The
 // result's `window` is what refunding this attempt takes.

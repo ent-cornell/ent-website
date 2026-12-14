@@ -241,13 +241,87 @@ describe("Google sign-in decisions", () => {
     expect((await app.store.invites.list())[0].uses).toBe(1);
   });
 
-  it("doesn't link an invite's person that another account holds", async () => {
+  it("lets nobody in with an invite whose person another account holds", async () => {
     const { app, signIn, invite } = await signInApp();
     const person = await app.addPerson();
     await app.addAccount({ personId: person.id });
-    const { token } = await invite({ personId: person.id });
+    const { token, invite: created } = await invite({ personId: person.id });
     const result = await signIn({ sub: "g-7", email: "x@example.com" }, { invite: token });
-    expect(result.json).toMatchObject({ status: "active", account: { personId: null } });
+    expect(result.json).toMatchObject({
+      status: "pending",
+      decision: "pending",
+      account: { personId: null },
+    });
+    const [stored] = await app.store.invites.list();
+    expect(stored).toMatchObject({ id: created.id, uses: 0 });
+    const [entry] = await app.store.audit.list();
+    expect(entry.details).toMatchObject({ decision: "pending", inviteRefused: "person_taken" });
+    // The same for an account that was already waiting.
+    const again = await signIn({ sub: "g-7", email: "x@example.com" }, { invite: token });
+    expect(again.json).toMatchObject({ status: "pending", decision: "pending" });
+  });
+
+  it("leaves an account disabled when an admin disables it during a roster sign-in", async () => {
+    const { app, signIn } = await signInApp();
+    await app.addPerson({ email: "late@gmail.com" });
+    const waiting = await app.addAccount({
+      googleSub: "g-late",
+      email: "late@gmail.com",
+      status: "pending",
+      verifiedVia: null,
+    });
+    // The admin's change lands between the roster lookup and the activation.
+    const findForSignIn = app.store.people.findForSignIn;
+    app.store.people.findForSignIn = async (query) => {
+      await app.store.accounts.update(waiting.id, { status: "disabled" });
+      return findForSignIn(query);
+    };
+    const result = await signIn({ sub: "g-late", email: "late@gmail.com" });
+    expect(result.status).toBe(403);
+    expect(result.json.error.code).toBe("account_disabled");
+    expect(await app.store.accounts.get(waiting.id)).toMatchObject({
+      status: "disabled",
+      personId: null,
+    });
+  });
+
+  it("leaves an account disabled when an admin disables it during an invite link sign-in", async () => {
+    const { app, signIn, invite } = await signInApp();
+    const { token } = await invite({ maxUses: 2 });
+    const waiting = await app.addAccount({
+      googleSub: "g-link",
+      email: "link@example.com",
+      status: "pending",
+      verifiedVia: null,
+    });
+    const redeemLink = app.store.invites.redeemLink;
+    app.store.invites.redeemLink = async (...args) => {
+      await app.store.accounts.update(waiting.id, { status: "disabled" });
+      return redeemLink(...args);
+    };
+    const result = await signIn({ sub: "g-link", email: "link@example.com" }, { invite: token });
+    expect(result.status).toBe(403);
+    expect(await app.store.accounts.get(waiting.id)).toMatchObject({ status: "disabled" });
+    expect((await app.store.invites.list())[0].uses).toBe(0);
+  });
+
+  it("takes no second use when a code let the account in during its link sign-in", async () => {
+    const { app, signIn, invite } = await signInApp();
+    const { token } = await invite({ maxUses: 2 });
+    const waiting = await app.addAccount({
+      googleSub: "g-both",
+      email: "both@example.com",
+      status: "pending",
+      verifiedVia: null,
+    });
+    const redeemLink = app.store.invites.redeemLink;
+    app.store.invites.redeemLink = async (...args) => {
+      await app.store.accounts.update(waiting.id, { status: "active", verifiedVia: "invite" });
+      return redeemLink(...args);
+    };
+    const result = await signIn({ sub: "g-both", email: "both@example.com" }, { invite: token });
+    expect(result.json).toMatchObject({ status: "active", decision: "existing" });
+    expect((await app.store.invites.list())[0].uses).toBe(0);
   });
 
   it("ignores expired, revoked and malformed invites", async () => {
