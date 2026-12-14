@@ -2,6 +2,13 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import ReactDOM from "react-dom";
 import "./StudentVentures.css";
 import { studentventures } from "./StudentVenturesData";
+import { VENTURE_SECTORS } from "./portal/ventureOptions";
+
+// The sectors at least one venture has, in the order of VENTURE_SECTORS.
+const sectors = [
+  "All",
+  ...VENTURE_SECTORS.filter((sector) => studentventures.some((v) => v.sectors?.includes(sector))),
+];
 
 function VentureCard({ venture, onOpen, cardRef }) {
   const imageRef = useRef(null);
@@ -323,7 +330,7 @@ function VentureModal({ venture, originRect, onClose }) {
 /* ============================================================= */
 
 export default function StudentVentures() {
-  const [activeCategory, setActiveCategory] = useState("All");
+  const [activeSector, setActiveSector] = useState("All");
   const [expanded, setExpanded] = useState(null); // { venture, originRect }
   const cardRefs = useRef({});
 
@@ -331,15 +338,11 @@ export default function StudentVentures() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }, []);
 
-  const categories = [
-    "All",
-    ...Array.from(new Set(studentventures.map((v) => v.category).filter(Boolean))),
-  ];
-
+  // A venture shows under each of its sectors.
   const filtered =
-    activeCategory === "All"
+    activeSector === "All"
       ? studentventures
-      : studentventures.filter((v) => v.category === activeCategory);
+      : studentventures.filter((v) => v.sectors?.includes(activeSector));
 
   const openVenture = (venture) => {
     const el = cardRefs.current[venture.title];
@@ -367,14 +370,15 @@ export default function StudentVentures() {
       <main className="student-ventures">
         {/* ===== FILTER BAR ===== */}
         <div className="ventures-filter-bar">
-          {categories.map((cat) => (
+          {sectors.map((sector) => (
             <button
-              key={cat}
+              key={sector}
               type="button"
-              className={"ventures-filter-btn" + (activeCategory === cat ? " active" : "")}
-              onClick={() => setActiveCategory(cat)}
+              className={"ventures-filter-btn" + (activeSector === sector ? " active" : "")}
+              aria-pressed={activeSector === sector}
+              onClick={() => setActiveSector(sector)}
             >
-              {cat}
+              {sector}
             </button>
           ))}
         </div>
@@ -391,9 +395,7 @@ export default function StudentVentures() {
           ))}
         </div>
 
-        {filtered.length === 0 && (
-          <p className="ventures-empty">No ventures in this category yet.</p>
-        )}
+        {filtered.length === 0 && <p className="ventures-empty">No ventures in this sector yet.</p>}
       </main>
 
       {expanded && (

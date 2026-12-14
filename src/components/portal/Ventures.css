@@ -1,0 +1,274 @@
+/* Ventures: cards in the style of the public Student Ventures page, and the venture form. */
+.portal-venture-add {
+  margin-top: 22px;
+}
+
+/* Sector chips: the public page's filter buttons, a size smaller. */
+.portal-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.portal-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1.5px solid #6e1010;
+  border-radius: var(--ent-radius-button);
+  background: transparent;
+  color: #6e1010;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.portal-chip:hover {
+  background: #f3e6e2;
+}
+.portal-chip[aria-pressed="true"] {
+  background: #6e1010;
+  color: #fff;
+}
+.portal-chip:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.portal-chip-place {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  color: #6e1010;
+  font-size: 0.75rem;
+}
+.portal-chips.is-suggestions .portal-chip {
+  border-style: dashed;
+}
+
+.portal-venture-filters {
+  display: grid;
+  gap: 18px;
+  margin-top: 20px;
+}
+.portal-venture-filters[hidden] {
+  display: none;
+}
+.portal-venture-filters fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.portal-venture-filters legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.portal-venture-filters .portal-filters {
+  align-items: end;
+  margin-top: 0;
+}
+.portal-venture-filters .portal-check {
+  margin-left: 0;
+}
+
+/* The grid of cards */
+.portal-ventures {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 18px;
+  margin: 28px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.portal-venture {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--ent-radius-card);
+  background: #fff;
+}
+.portal-venture-logo {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 3 / 2;
+  background: #f6efe9;
+}
+.portal-venture-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.portal-venture-logo span {
+  padding: 0 20px;
+  color: #6e1010;
+  font-family: "Kaisei Decol", serif;
+  font-size: 1.6rem;
+  font-weight: 700;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.portal-venture-body {
+  display: grid;
+  gap: 10px;
+  padding: 18px 18px 20px;
+}
+.portal-venture-body h2 {
+  font-size: 1.35rem;
+}
+.portal-venture-body p {
+  margin: 0;
+  line-height: 1.45;
+}
+.portal-venture-line {
+  display: -webkit-box;
+  overflow: hidden;
+  color: #333;
+  font-size: 0.93rem;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+.portal-venture-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.portal-tag.is-status {
+  background: #fff;
+  box-shadow: inset 0 0 0 1px #6e1010;
+}
+.portal-venture-founders,
+.portal-venture-programs {
+  color: #555;
+  font-size: 0.9rem;
+}
+.portal-venture-founders .portal-link {
+  padding: 0;
+  font-weight: 600;
+}
+.portal-venture-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.portal-venture-links .portal-link {
+  margin-left: auto;
+  padding: 0;
+}
+
+/* The form, in the same side panel as a person's profile */
+.portal-form {
+  display: grid;
+  align-content: start;
+  gap: 20px;
+}
+.portal-form h2 {
+  padding-right: 40px;
+}
+.portal-form-field {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-weight: 600;
+}
+.portal-form-field legend {
+  margin-bottom: 8px;
+  padding: 0;
+}
+.portal-form textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid #bfa9a4;
+  border-radius: var(--ent-radius-card);
+  background: #fff;
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 400;
+  resize: vertical;
+}
+.portal-form input,
+.portal-form select {
+  font-weight: 400;
+}
+.portal-form-hint {
+  color: #6e5856;
+  font-size: 0.88rem;
+  font-weight: 400;
+}
+.portal-field-error,
+.portal-form .portal-error {
+  margin: 0;
+  color: #a91c1c;
+  font-size: 0.9rem;
+  font-weight: 400;
+}
+.portal-form .portal-error:empty {
+  display: none;
+}
+.portal-form [aria-invalid="true"] {
+  border-color: #a91c1c;
+}
+.portal-form .portal-check {
+  justify-self: start;
+  margin-left: 0;
+  font-weight: 600;
+}
+.portal-form-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 20px;
+}
+.portal-form-add {
+  display: flex;
+  gap: 10px;
+}
+.portal-form-logo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.portal-form-logo img {
+  width: 96px;
+  aspect-ratio: 3 / 2;
+  border-radius: var(--ent-radius-card);
+  background: #f6efe9;
+  object-fit: cover;
+}
+.portal .portal-form-logo input {
+  width: auto;
+  min-width: 0;
+  max-width: 100%;
+  padding: 10px 0;
+  border: 0;
+  background: none;
+}
+.portal-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+@media (max-width: 768px) {
+  .portal-ventures {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .portal-form-actions .portal-button {
+    flex: 1;
+  }
+}
