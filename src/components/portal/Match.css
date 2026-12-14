@@ -1,0 +1,67 @@
+/* Match: who a brother should meet, and why. */
+.portal-match-who {
+  margin-top: 30px;
+}
+.portal-match-start {
+  margin-top: 20px;
+}
+.portal-match {
+  display: flex;
+  align-items: flex-start;
+  gap: 18px;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 14px 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  color: #333;
+  font: inherit;
+  font-size: 0.95rem;
+  line-height: 1.4;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.portal a.portal-match {
+  color: #333;
+}
+.portal-match:hover {
+  background: #f5e9e5;
+  box-shadow: -3px 0 0 #a91c1c;
+}
+.portal-match-text {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.portal-match-name {
+  color: #111;
+  font-family: "Kaisei Opti", serif;
+  font-size: 1.15rem;
+}
+.portal-match-about {
+  color: #6e5856;
+}
+.portal-reasons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.portal-reasons li {
+  padding: 3px 10px;
+  border-radius: var(--ent-radius-button);
+  background: #f3e6e2;
+  color: #6e1010;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+@media (max-width: 768px) {
+  .portal-match {
+    gap: 14px;
+  }
+}

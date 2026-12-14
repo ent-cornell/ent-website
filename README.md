@@ -32,10 +32,13 @@ community on campus. It presents ENT to prospective members, partners and alumni
 are, our values, our members, the ventures they founded and the recruitment season.
 
 > [!NOTE]
-> **What this repo is not:** an application system or a backend. Applications go through a
-> Google Form, and there is no database or personal accounts. Every word and photo on the
-> site lives in this repository, which is public: the member portal's shared password is a
-> courtesy gate, not security.
+> **What this repo is not:** an application system. Applications go through a Google Form.
+> The public site has no backend, database or login: every word and photo on it lives in this
+> repository, which is public, except the ventures their founders choose to show on
+> `/studentVentures` and the brothers who choose to show their card on `/brothers`, once an
+> admin approves them, which come from the portal's public feeds. The member portal at `/portal`
+> signs brothers in through the portal API, a separate project in `portal-api/` with its own
+> database ([Brothers portal backend](#-brothers-portal-backend)).
 
 <table>
   <tr>
@@ -58,6 +61,7 @@ are, our values, our members, the ventures they founded and the recruitment seas
 - [Images](#-images)
 - [Quality checks](#-quality-checks)
 - [From change to live](#-from-change-to-live)
+- [Brothers portal backend](#-brothers-portal-backend)
 - [Project structure](#-project-structure)
 - [Brand](#-brand)
 - [Troubleshooting](#-troubleshooting)
@@ -98,25 +102,251 @@ flowchart LR
 
 ## ◆ Pages
 
-| Route                 | File                                       | What it shows                                                                         |
-| --------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------- |
-| `/`                   | `src/components/founders/FoundersHome.jsx` | Home: scroll-driven hero, ventures, a year at ENT, the chapter, recruitment           |
-| `/about`              | `src/components/About.jsx`                 | Our story, mission and new-member education                                           |
-| `/Values`             | `src/components/Values.jsx`                | Brotherhood, authenticity, passion, mentoring                                         |
-| `/studentVentures`    | `src/components/StudentVentures.jsx`       | Member ventures; filterable by category, with a responsive 4/3/2-column grid          |
-| `/SBC`                | `src/components/SBC.jsx`                   | Small Business Collective, links to [sbc.entcornell.com](https://sbc.entcornell.com)  |
-| `/recruitment`        | `src/components/Recruitment.jsx`           | Recruitment timeline, application rounds and FAQ                                      |
-| `/brothers`           | `src/components/Brothers.jsx`              | Executive board, members by pledge class                                              |
-| `/newsletter`         | `src/components/Newsletter.jsx`            | Newsletter archive (hidden from the navbar, linked from the footer)                   |
-| `/new`                | `src/App.jsx`                              | Old preview link of the redesign; redirects to `/`                                    |
-| `/portal`             | `src/components/portal/Directory.jsx`      | Member portal (shared password): directory of brothers and alumni, search and filters |
-| `/portal/connections` | `src/components/portal/Connections.jsx`    | Graph of who shares interests, ventures, majors, classes and e-boards                 |
-| `/portal/history`     | `src/components/portal/History.jsx`        | Past e-boards and pitch comps by semester                                             |
-| `/portal/account`     | `src/components/portal/Account.jsx`        | Your profile, a way to ask for changes, and sign out                                  |
-| `/newsletter/:id`     | `src/components/NewsletterPage.jsx`        | One issue, with a full-screen reader                                                  |
+| Route                   | File                                       | What it shows                                                                        |
+| ----------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------ |
+| `/`                     | `src/components/founders/FoundersHome.jsx` | Home: scroll-driven hero, ventures, a year at ENT, the chapter, recruitment          |
+| `/about`                | `src/components/About.jsx`                 | Our story, mission and new-member education                                          |
+| `/Values`               | `src/components/Values.jsx`                | Brotherhood, authenticity, passion, mentoring                                        |
+| `/studentVentures`      | `src/components/StudentVentures.jsx`       | Member ventures; search, filters in a popup, a responsive 4/3/2-column grid          |
+| `/SBC`                  | `src/components/SBC.jsx`                   | Small Business Collective, links to [sbc.entcornell.com](https://sbc.entcornell.com) |
+| `/recruitment`          | `src/components/Recruitment.jsx`           | Recruitment timeline, application rounds and FAQ                                     |
+| `/brothers`             | `src/components/Brothers.jsx`              | Executive board, members by pledge class, from the portal's feed                     |
+| `/brothers/:slug`       | `src/components/BrotherProfile.jsx`        | One brother's page, opened from their card on `/brothers`                            |
+| `/newsletter`           | `src/components/Newsletter.jsx`            | Newsletter archive (hidden from the navbar, linked from the footer)                  |
+| `/privacy`              | `src/components/Privacy.jsx`               | What the member portal stores and who sees it (linked from the footer)               |
+| `/new`                  | `src/App.jsx`                              | Old preview link of the redesign; redirects to `/`                                   |
+| `/portal`               | `src/components/portal/Directory.jsx`      | Member portal (sign-in below): directory of brothers and alumni, search and filters  |
+| `/portal/ventures`      | `src/components/portal/Ventures.jsx`       | Ventures founded by members                                                          |
+| `/portal/professionals` | `src/components/portal/Professionals.jsx`  | Professionals ENT has worked with, and every time we did; members add and edit them  |
+| `/portal/lineage`       | `src/components/portal/Lineage.jsx`        | Bigs, littles and families                                                           |
+| `/portal/match`         | `src/components/portal/Match.jsx`          | Brothers and professionals who share your interests                                  |
+| `/portal/resources`     | `src/components/portal/Resources.jsx`      | Useful links and documents; members add and edit them                                |
+| `/portal/connections`   | `src/components/portal/Connections.jsx`    | Graph of who shares interests, ventures, majors, classes and e-boards                |
+| `/portal/history`       | `src/components/portal/History.jsx`        | Past e-boards, pitch comps and pledge classes                                        |
+| `/portal/account`       | `src/components/portal/Account.jsx`        | Your profile, photo, contact email and the Google account you sign in with; sign out |
+| `/portal/admin`         | `src/components/portal/Admin.jsx`          | Accounts, entcornell.com approvals, invites, pledge classes, settings; admins only   |
+| `/portal/join`          | `src/App.jsx`                              | Invite links land here; the portal keeps the invite and redirects to `/portal`       |
+| `/newsletter/:id`       | `src/components/NewsletterPage.jsx`        | One issue, with a full-screen reader                                                 |
+| `/portal/*`             | `src/App.jsx`                              | Any other portal address: "Page not found" inside the portal, with the portal's nav  |
+| `*`                     | `src/App.jsx`                              | Any other address: "Page not found" with the navbar, the footer and links back       |
 
 `/members` redirects to `/brothers`. Every page shares the navbar, the footer and the
-upcoming-event popup, wired in `src/App.jsx`.
+upcoming-event popup, wired in `src/App.jsx`, and opens at its top (`ScrollToTop` there) unless
+its link names a spot with `#`. The ENT logo in the navbar links to the home page (to its top when
+already there) and closes the phone menu. No public page links to `/portal`: the way in is the
+portrait in the home page's recruitment section (`src/components/founders/Portrait.jsx`), with
+no hint on the page. Four quick taps or clicks on it, then, within six seconds, one circle traced
+around his face, with the mouse (just moving) or a finger (a drag), open `/portal`. The circle
+counts the angle the pointer turns around the face's center while it stays in a ring around the
+face, in either direction and with some slack; straying off the ring for more than half a second,
+or running out of time, starts over quietly. While it waits for the circle, a drag on the
+portrait doesn't scroll the page. The privacy page names the portal without a link, and
+`/recruitment` has no portrait.
+
+The portal signs in through the portal API (`portal-api/`), on the site's own origin under
+`/api/portal`. Brothers read it with the shared brother password. Members sign in with Google
+to make changes: the API lets them in when their email is on the roster, when they came from an
+invite link (`/portal/join#invite=…`), or when they type the invite's code (`XXXX-XXXX`) on the
+screen a pending account sees, which leads with "Have a code from the chapter? Type it to get in
+now". Anyone without one waits for an admin, with a note saying who they are. On the Admin page,
+a new member invite shows its link and its code once, each with a copy button, and "Make a
+chapter code" makes one member invite for the whole chapter (no person, 500 uses, 60 days). The
+portal keeps an invite's token in the tab's `sessionStorage` until the Google
+sign-in uses it, and takes it out of the address before its first API call, so no URL, Referer
+or history entry carries it; a brother already reading with the password gets the invite and a
+Google button at the top of the portal. Every API call is sent with `referrerPolicy:
+"strict-origin"`. The session is an HttpOnly cookie, so the site never keeps a password or
+session token. Every password field in the portal (the sign-in and the Admin page's two new
+password fields) has an eye button, named "Show password" with `aria-pressed` for its state
+(`PasswordInput.jsx`), that switches the field between hidden and shown text, keeps focus and
+the cursor where they were, and hides it again after a sign-in or a save.
+Every call goes through `src/components/portal/api.js`, and `PortalContext.jsx` loads the
+session and the portal's data once for every page.
+
+Members edit professionals, interactions and resources from the pages that list them, and set
+their own photo on the Account page from a picture they upload there (the API links only a
+member's own uploads). A photo or venture logo over 1.5 MB, a HEIC photo from an iPhone, and
+every JPEG are made smaller and saved again in the browser first (`imageUpload.js`: at most 1200
+px on its longest side, saved as WebP, or JPEG where the browser can't make WebP), so a picture
+straight from a phone works and leaves out what the camera wrote into it, such as where it was
+taken. A JPEG is told by its first bytes, so one named `.png` is saved again too. Small WebP and
+PNG files go as they are.
+Browsers other than Safari mostly can't open HEIC; they say to save it as a JPEG.
+
+Members keep their portal account when they leave Cornell. Under the profile, the Account page
+(`AccountSettings.jsx`) has two sections. "Contact email" is the email on their profile, where
+the chapter reaches them, with a reminder to change it before they lose a school address.
+"Sign-in" names the Google account they sign in with, and "Use another Google account" moves
+the portal account to another one, such as a personal Gmail: they sign in to it with Google's
+button, the API checks its token as it does at sign-in and moves the account (`POST /me/google`),
+and from then on only the new Google account signs them in; the profile and the session stay.
+Focus moves to the instructions when they start and back to the button on Cancel, and if
+Google's button doesn't load the section asks them to check their connection and try again (the
+brother password can't move an account).
+A Google account that already has a portal account of its own is refused with a note to ask an
+admin. For someone who already lost access, an admin moves the profile instead: they sign in
+with a new Google account, and on the Admin page's Accounts, "Move a profile here" on that
+account picks the profile, asks first, and moves it (`POST /admin/accounts/:id/move`), which
+also unlinks and disables the account that held it. A person-named invite says, when it is
+made, that it only works while no other account has that profile. An edit sends only the fields that changed, with the
+record's version in `If-Match`: when someone else saved first, the page loads the newest
+version, keeps what was typed and saves only those changes again. Admins also see a Delete
+button under each edit form, the venture form included, and on each person's profile
+(`DeleteRecord.jsx`), which asks first. Deletes are soft: Admin, Deleted restores them.
+
+Ventures belong to their founders (portal-api README, "Ventures"). The Ventures page shows Edit
+only on the ventures whose `canEdit` the API sent as true: for a member, the ones they founded
+and the ones with no founder yet, which they may claim by adding founders; for an admin, all of
+them. The form's "Show on entcornell.com" box, in its own shaded panel, can be ticked by an
+admin, or by a member whose own profile is among the founders the form will send; otherwise it
+says "Add yourself as a founder to show this on entcornell.com." Removing yourself from the
+founders of a shown venture unticks it and says why. Saving founders that leave the writer out
+asks first, because only those founders and admins can change the venture from then on. The
+form refuses a name another loaded venture already has (compared with `ventureNameKey` from
+`portal-api/lib/schema.js`) or one with no letter or digit before sending it, and shows the
+API's own `409 conflict` on the name too. The API's two refusals (`403 forbidden`, for a
+venture only its founders may change, and with `{ showOnSite: "founders only" }`) show their
+message, the second under the box, and reload the data so the Edit buttons catch up. A
+`409 version_conflict` reloads too. Whenever the saved venture changes under an open form, the
+form moves onto it: fields the writer hadn't touched take the saved values, the ones they changed
+keep theirs, the message names the fields someone else changed, and an admin's unsaved tick of
+"Approved for entcornell.com" is dropped, so an approval only goes to the venture as the form
+shows it. A refusal that leaves the venture no longer the writer's disables Save. Enter in "Find
+a brother" adds the first match instead of saving the form.
+
+An admin approves a venture before it shows on entcornell.com (`siteApproved`, portal-api
+README, "Ventures"). The shaded panel says where the venture stands (showing on entcornell.com,
+waiting for an admin to check it, or not shown) and that an admin checks a venture before it
+first shows and again after its name, founders or logo change. When a member's unsaved edit would
+change an approved venture's founders, its logo, or its name or other founders in any way but
+case and ASCII spacing (`approvalNameKey`), the panel says it goes
+back to an admin once saved (`siteApproval.js` judges it as the API does, on the values as a
+save stores them, so a character the form or the API trims or strips doesn't count). Admins get an
+"Approved for entcornell.com" box in the same panel, sent only when they change it. Founders
+and admins see "On entcornell.com" or "Waiting for approval" on the venture's card. The Admin
+page's entcornell.com section (`AdminSite.jsx`) lists the ventures waiting (ticked, not
+approved), each with Approve and Open, and the ventures changed since their approval, each with
+"Looks fine" (approves again with a new time) and "Take off" (withdraws the approval and
+unticks "Show on entcornell.com", so it doesn't come back as waiting). Each row shows the logo
+the public page would show. Below the ventures, the same section lists the brothers waiting and
+those changed since approval (see the Brothers page below), with the same buttons. The
+number waiting, ventures and brothers together, shows next to Admin in the portal's nav and on
+the section's button.
+
+`/studentVentures` shows the portal's public feed (`GET /api/portal/public/ventures`, no
+session): the ventures whose founders (or an admin) ticked "Show on entcornell.com" in the
+portal's venture form, which starts unticked for a new venture because the page names its
+founders, and that an admin approved. Only a venture's founders or an admin can change or show
+it, an admin approves it before it first shows and again after a member changes its name or
+founders, and names are unique, so the feed is the public list: when it answers with at least one venture, the page shows exactly
+the feed's ventures, with every field from the feed (the link is the website, else the
+Instagram, else the LinkedIn). A founder's other edits show there, and unticking the box takes
+the venture off, within a few minutes: the feed is cached for up to a minute in the browser and five
+at the CDN. `src/components/studentVenturesFeed.js` keeps the page's familiar order: ventures
+whose name matches an entry in `src/components/StudentVenturesData.js` (by `ventureNameKey`,
+ignoring case, spaces, punctuation and accents) come in that file's order, the rest after them
+in the feed's order; nothing else is taken from the file. Only http(s) links render, and only
+images that are a file in the site's image folders (`isSitePhoto` in `portal-api/lib/schema.js`:
+`/images/`, `/studentbusinesses/`, `/ventures/` and the `/headshots` folders, with no `.` or
+`..` segment, no `//` and nothing a browser would rewrite) or a venture's logo at
+`/api/portal/public/ventures/<id>/logo`. The portal shows a person's photo or a venture's logo
+by the same rule. `StudentVenturesData.js`
+is the fallback: the page shows it at once while the feed loads, and keeps it, with no error,
+when the portal can't be reached, answers something unexpected or lists no venture. A venture opens as a modal dialog: focus moves into
+it, the page behind it is inert, and closing it gives focus back to the card. The home page's wall of ventures reads only the static list.
+
+Every venture image goes through `src/components/VentureImage.jsx`: the cards on both ventures
+pages, the `/studentVentures` dialog, the logo preview in the portal's venture form and the
+Admin page's entcornell.com list. The cards' boxes are 3:2 (square on `/studentVentures` on
+phones). Once the image loads, `src/components/imageFit.js` reads it on a 64 px canvas and
+decides how it fills its box. A photo (an edge of many colors) fills it, unless it is a banner
+2.4:1 or wider, which shows whole on its edges' mean color. A logo fills the box only when
+filling it cuts nothing off the mark and leaves it room at the box's sides; otherwise it shows
+whole with even padding, as does any logo cut close to its edges. A logo on its own background
+(one solid color, or a gradient or thin frame that changes smoothly along every side) sits on
+that color, or on the edges' mean color. One on a transparent background sits on the cards'
+beige, on near-black when the mark is too light to read on the beige, or on a mid gray when it
+has both light and dark parts. An image that would be blown up past twice its size shows at
+twice its size, centered. Only images on the site's own origin are read (production serves
+`/api/portal` through the rewrite in `vercel.json`, so uploads are too); for any other, or when
+reading fails, an image far from the box's shape shows whole on the beige. The image stays
+hidden until its fit is decided, then fades in (at once with reduced motion), and shows after
+2.5 seconds whatever happens. An image that fails to load shows the venture's name, as a
+venture with no logo does. On touch screens the `/studentVentures` cards lay the name over the
+bottom of the box, so a logo shown whole sits above it, and a card showing the name in place of
+a logo drops that caption.
+
+`/brothers` shows the portal's other public feed (`GET /api/portal/public/people`, no session,
+cached the same way): current members (active, new members and those away) who turned on
+"Show my profile on entcornell.com" on the portal's Account page and whom an admin approved.
+The Account page says exactly what the card shows (name, photo, pledge class, graduation year,
+majors and minors, campus involvement and hobbies, an e-board role if they hold one, and the
+email only if they choose it), shows a preview of the card and of the page it opens
+(`src/components/BrotherCard.jsx` and `BrotherDetails.jsx`, the site's own), a choice to show their email and a Contact button, a slider for where the
+photo is cropped (`photoFocus`, 0 for its top to 100 for its bottom) and the card's status: on
+the site, waiting for approval, or off. A new name, pledge class or photo, or turning the email on, sends
+the card back to an admin; turning it off takes it off the page within a few minutes. Admins set
+the e-board role and its order, the card's note (such as "Currently Away") and its place in the
+pledge class from the person's dialog in the portal (`AdminSiteRole.jsx`).
+Statuses change on their own as semesters end: when a pledge class's semester ends (Fall on
+January 1, Spring on June 1, Summer on September 1), its new members become active brothers, and
+on June 1 of their graduation year current members become alumni and leave the page. The
+portal API applies this on the first request of each day; admins keep each class's semester in
+the Admin page's Pledge classes section (`AdminClasses.jsx`). The details are in
+`portal-api/README.md`, "Semester update".
+`src/components/brothersFeed.js`, loaded only with the page, lays the feed out as
+`BrothersData.js` does: the Executive Board first (everyone with a role, by its order then
+name), then every pledge class, oldest first (`classIndex`), people in a class by their class order
+(`siteOrder`) and then by name, and people with no class last under "More brothers". A class is
+one heading however the portal spells it ("Kappa", "kappa class"), its Greek letters written the
+usual way (`classTitle`). The page is
+a grid of square photos (`BrotherCard.jsx`), four a row on a wide screen, three on a narrower one
+and two on a phone, each with the name and one line under it: the e-board role on the Executive
+Board, elsewhere the major and graduation year ("Information Science '30"), and the card's note
+(`siteNote`) under that. A photo comes only from the site's image folders or
+`/api/portal/public/people/<id>/photo`, and a card with none shows the club's emblem. Each card
+opens the brother's own page, `/brothers/<name>` (`BrotherProfile.jsx`, `BrotherDetails.jsx`):
+the name in lowercase letters and digits joined by hyphens (`brotherSlug` in
+`src/components/brothersPage.js`, so "Abe Zinn-Lippard" is `/brothers/abe-zinn-lippard`), `-2`
+and on for a second brother of the same name. It shows the photo, the e-board role and note,
+the pledge class and graduation year, majors and minors, involvements, hobbies, and the email
+with a Contact button only when the member shows it. It reads the same list as the grid, so a
+member who takes their card off the site loses their page too ("Brother not found"). Back from a
+brother's page, or its "All brothers" link after a click on a card, returns to the same spot on
+`/brothers`, and a new visit to `/brothers` opens at the top. `BrothersData.js` is the
+fallback, shown when the portal can't be reached within 8 seconds, answers something unexpected
+or lists nobody. While the feed loads the page shows no cards, so a member who turned their card
+off never shows from the static list on the way. `npm run db:brothers-page` in `portal-api/` brings that
+file's people into the portal once (portal-api README, "Brothers page").
+
+Both ventures pages, `/studentVentures` and the portal's `/portal/ventures`, filter the same way
+(`src/components/VentureFilters.jsx`). A search box and a Filters button, which shows how many
+filters are on, sit above the list; the filters that are on show under them as small chips, each
+with an × that removes it. The button opens a popup: a panel under it on wide screens, a sheet
+from the bottom on phones (600 px and narrower), and it follows that width while open, so turning
+a phone switches between the two. Focus moves into it and back to the button when
+it closes, with Escape, a click outside, × or "Show N ventures"; the filters apply as they change
+and "Show N ventures" counts what is left. On wide screens the panel fits the room under the
+button, with at least 420 px (or all the height under the navbar in a shorter window), and the
+page scrolls to show it when there is too little, keeping its heading clear of the sticky navbar.
+On phones the sheet is modal (`aria-modal`, the rest of the page `inert`), the page behind it
+holds still, and a tap on the dimmed page closes the sheet without reaching the link under
+it. Removing a chip gives focus to the next chip, or to the Filters button after the last one.
+Each choice reads the filters as the last change left them, so two quick clicks both count, and
+the search box keeps what is typed in its own state and writes the address after, so no key is
+lost to typing fast. A program written into the address by hand is trimmed and cut to 60
+characters, an empty one is dropped, and a long chip wraps. It offers sectors (several at once), status (active,
+acquired, closed), program (eLab, Pre-eLab and the other tags the ventures carry), hiring and a
+sort, with Clear all, which keeps the search. On `/studentVentures` the search reads names, one-liners and founders, the
+popup offers only the sectors, statuses, programs and hiring the shown ventures carry (so the
+static fallback gets sectors and sort), and the sorts are the page's usual order, most recent by
+founded year, and A to Z. The feed comes A to Z, so with it the usual order and A to Z match,
+and most recent moves only the ventures with a founded year (the static list has none). The
+portal offers every sector and status and sorts by most recent,
+recently added or A to Z. Both keep the choices in the address (`?q=`, `?sector=`, `?program=`,
+`?status=`, `?hiring=1`, `?sort=`, read and written by `src/components/portal/ventureFilters.js`
+through `src/components/useVentureFilters.js`), so a filtered list can be shared as a link. A sector
+or status that no venture can have, as in a mistyped address, is left out.
 
 <table>
   <tr>
@@ -166,7 +396,7 @@ to add a member, an event or a venture.
 ```mermaid
 %%{init: {"theme": "base", "themeVariables": {"primaryColor": "#6E1010", "primaryTextColor": "#ffffff", "primaryBorderColor": "#3D0808", "lineColor": "#D62828", "fontFamily": "Georgia, serif"}}}%%
 flowchart LR
-    brothers["BrothersData.js"] --> p1(["/brothers"])
+    brothers["BrothersData.js (fallback)"] --> p1(["/brothers"])
     events["recruitmentEvents.js"] --> p2(["/recruitment"])
     events --> popup(["Event popup, every page"])
     config["applicationConfig.js"] --> apply(["Every Apply Here button"])
@@ -176,20 +406,24 @@ flowchart LR
     news["NewsletterData.js"] --> p5(["/newsletter"])
 ```
 
-| To change…                    | Edit                                      | Notes                                                                                                |
-| ----------------------------- | ----------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| Members and e-board           | `src/components/BrothersData.js`          | Arrays `eboard` and `brotherhood` (one entry per pledge class)                                       |
-| Alumni                        | `src/components/AlumniData.js`            | Shown in the portal's directory; `pledgeClass` and `location` are optional                           |
-| Past e-boards and pitch comps | `src/components/portal/historyData.js`    | The portal's History page, newest semester first                                                     |
-| Portal password               | `src/components/portal/portalAccess.js`   | Stored as a hash; the file explains how to change it                                                 |
-| Recruitment events and rounds | `src/components/recruitmentEvents.js`     | `recruitmentEvents`, `applicationRounds` and `RECRUITMENT_YEAR`; also feeds the event popup          |
-| Application form link         | `src/components/applicationConfig.js`     | Used by every "Apply Here" button, including Round One                                               |
-| Student ventures              | `src/components/StudentVenturesData.js`   | One list for the Ventures page, the home page's wall and the portal; `category` feeds the filter bar |
-| Home page                     | `src/components/founders/foundersData.js` | Hero spotlights, the wall of ventures, a year at ENT and the chapter photos                          |
-| Newsletter issues             | `src/components/NewsletterData.js`        | Newest issue first; pages in `public/newsletters/issueN/`                                            |
+| To change…                    | Edit                                      | Notes                                                                                       |
+| ----------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Members and e-board           | `src/components/BrothersData.js`          | The page's fallback (the portal's feed wins); `eboard` and `brotherhood` by pledge class    |
+| Past e-boards                 | `src/components/portal/historyData.js`    | The portal's History page, newest semester first                                            |
+| Recruitment events and rounds | `src/components/recruitmentEvents.js`     | `recruitmentEvents`, `applicationRounds` and `RECRUITMENT_YEAR`; also feeds the event popup |
+| Application form link         | `src/components/applicationConfig.js`     | Used by every "Apply Here" button, including Round One                                      |
+| Student ventures              | `src/components/StudentVenturesData.js`   | The home page's wall, and the Ventures page's order and fallback (the portal's feed wins)   |
+| Home page                     | `src/components/founders/foundersData.js` | Hero spotlights, the wall of ventures, a year at ENT and the chapter photos                 |
+| Newsletter issues             | `src/components/NewsletterData.js`        | Newest issue first; pages in `public/newsletters/issueN/`                                   |
 
 <details>
 <summary><b>Add a member</b></summary>
+
+Once the portal's feed lists anyone, `/brothers` shows the feed: a member adds their own card
+from the portal's Account page ("Show my profile on entcornell.com") and an admin approves it
+in Admin, entcornell.com. Admins set e-board roles from the person's dialog. The steps below
+change the fallback list, which shows when the portal can't be reached in time or lists
+nobody.
 
 1. Put their headshot in `public/headshots-fall2026/` and shrink it:
 
@@ -208,19 +442,18 @@ flowchart LR
      involvement: "Clubs, teams",
      hobbies: "Hobbies",
      image: "/headshots-fall2026/FirstLast-Headshot.webp",
-     style: { objectPosition: "center 30%" }, // optional: moves the crop up or down
+     style: { objectPosition: "center 30%" }, // optional: moves the square crop up or down
    },
    ```
 
    E-board entries also take a `role`, for example `"VP Recruitment"`.
 
-3. Run `npm run dev` and check the card on `/brothers`. `npm test` fails if the image path
-   doesn't match a file in `public/`.
+3. Run `npm run dev` and check the card on `/brothers` and the page it opens. `npm test` fails
+   if the image path doesn't match a file in `public/`.
 
 To take someone off the page without deleting their details, add `hidden: true` to their
-entry. E-board members are also in their pledge class, so hide both. Alumni go in
-`src/components/AlumniData.js`: they are only listed in the portal's directory, which shows
-everyone, hidden or not.
+entry. E-board members are also in their pledge class, so hide both. The portal's directory,
+alumni included, comes from the portal API, not from this file.
 
 </details>
 
@@ -243,6 +476,12 @@ past it stays hidden, so an old season never advertises itself.
 <details>
 <summary><b>Add a student venture</b></summary>
 
+The Ventures page lists what the portal's feed lists: a founder adds the venture in the portal
+and ticks "Show on entcornell.com", and it shows once an admin approves it on the portal's
+Admin page (entcornell.com), with no change here. `StudentVenturesData.js` feeds the home page's wall,
+sets the Ventures page's order, and is the list that page shows when the portal can't be
+reached. To add a venture to it:
+
 1. Add its logo or photo to `public/studentbusinesses/` and run `npm run images` on it.
 2. Add an entry to `src/components/StudentVenturesData.js`:
 
@@ -253,9 +492,15 @@ past it stays hidden, so an old season never advertises itself.
      img: "/studentbusinesses/VentureName.webp",
      link: "https://venture.com",
      founder: "First Last",
-     category: "Tech", // a new category adds a new filter button
+     sectors: ["Consumer apps", "AI"], // up to three, most important first
    },
    ```
+
+   `sectors` come from `VENTURE_SECTORS` in `portal-api/lib/schema.js`, and
+   `src/components/portal/ventureOptions.js` says what each one covers. A sector no venture has
+   is left out of the page's filters. While the feed answers, the Ventures page shows the portal's version
+   of the venture, or leaves it off when its founders unticked it; an entry here then only sets
+   its place in the order.
 
 </details>
 
@@ -352,9 +597,40 @@ flowchart LR
 5. **Squash merge.** `main` is production: the merge publishes the site.
 
 `vercel.json` tells Vercel to build with `npm run build` into `dist/` and to send every route
-to `index.html`, so links like `/brothers` work when opened directly (real files in
-`public/` are served first). The full workflow and commit format are in
+but `/api/…` to `index.html`, so links like `/brothers` work when opened directly (files in
+`public/` are served first). Before that, it sends every path under `/api/portal/`, with or
+without a trailing slash, to the portal API's own Vercel project; other `/api/` paths answer
+404 instead of the site's page. Every response also gets `Referrer-Policy: strict-origin`,
+`X-Content-Type-Options: nosniff` and `X-Frame-Options: SAMEORIGIN` with
+`Content-Security-Policy: frame-ancestors 'self'`, so other sites can't frame the site.
+`src/hosting.test.js` checks this file. A full Content-Security-Policy is not set yet: it
+needs Google sign-in and the fonts tested on a preview deployment first. The full workflow and commit format are in
 [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## ◆ Brothers portal backend
+
+`portal-api/` is the private API behind the brothers portal: a separate Vercel project
+(Vercel Functions on Node 24) on Postgres, with its own `package.json`, tests and README. Brothers
+read the portal with the shared password; each member signs in with Google, verified against
+the roster, an invite link or an invite code, to edit their own profile. No member data is ever committed here.
+
+To work on it, start the database and the API, then the site, which proxies `/api/portal` to
+port 3001:
+
+```sh
+cd portal-api
+npm ci
+npm run db:up        # Postgres 18 in Docker
+npm run db:migrate
+npm run dev          # http://localhost:3001/api/portal
+# in another terminal, from the repo root: npm run dev
+```
+
+Its tests need the database, so they run in their own CI job (`portal-api`, with a Postgres
+service container); the root `npm run check` lints, formats and dead-code-checks the folder
+but skips its tests. Endpoints, security, environment variables and operations are in
+[portal-api/README.md](portal-api/README.md); why it is built this way is in
+[docs/decisions](docs/decisions/2026-12-13-brothers-portal-backend.md).
 
 ## ◆ Project structure
 
@@ -370,16 +646,18 @@ ent-website/
 │   │                       the *Data.js content files; their *.test.* files
 │   ├── content.test.js     Image paths and sizes
 │   ├── readme.test.js      This README stays in sync with the code
+│   ├── hosting.test.js     vercel.json: the API rewrite, the SPA fallback and headers
 │   └── test/setup.js       Test setup (Vitest + Testing Library)
 ├── scripts/
 │   ├── optimize-images.mjs npm run images
 │   ├── readme-assets.mjs   npm run readme:assets
 │   └── git-guard.mjs       The commit guard behind .githooks/
+├── portal-api/             The brothers portal's backend (its own README)
 ├── docs/
 │   ├── decisions/          Why the project is set up the way it is
 │   └── readme/             Banner (banner.html is its source) and screenshots
 ├── .github/                CI workflow, PR and issue templates
-├── vite.config.js          Build and test config
+├── vite.config.js          Build, dev server and test config
 └── vercel.json             Hosting config
 ```
 

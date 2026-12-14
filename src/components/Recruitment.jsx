@@ -60,14 +60,6 @@ export default function Recruitment() {
   const location = useLocation();
   const navigate = useNavigate();
 
-  // Normal visits start at the top (skip if arriving from the event popup)
-  useEffect(() => {
-    if (typeof location.state?.focusEventIndex === "number") return;
-    window.scrollTo({ top: 0, behavior: "smooth" });
-    // Mount only: re-running when location.state is cleared would scroll away from the event.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   // From EventPopUp "View timeline": open that event and scroll to it
   useEffect(() => {
     const focusIndex = location.state?.focusEventIndex;
@@ -75,9 +67,8 @@ export default function Recruitment() {
       return;
     }
 
-    setOpenIndex(focusIndex);
-
     const timer = window.setTimeout(() => {
+      setOpenIndex(focusIndex);
       const el = document.getElementById(`recruitment-event-${focusIndex}`);
       if (el) {
         el.scrollIntoView({ behavior: "smooth", block: "center" });

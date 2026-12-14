@@ -1,0 +1,325 @@
+/* The venture filters (VentureFilters.jsx), shared by /studentVentures and the portal's
+   Ventures page. Each page sets the fonts on .filter-popover and .filter-tags; the colors and
+   radii are the site's. */
+.filter-popover {
+  --filter-red: #6e1010;
+  --filter-red-hover: #a91c1c;
+  --filter-tint: #f3e6e2;
+  --filter-muted: #6e5856;
+  --filter-line: #e6d8d4;
+  position: relative;
+  flex: none;
+}
+
+/* The button */
+.filter-popover-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 22px;
+  border: 1.5px solid var(--filter-red);
+  border-radius: var(--ent-radius-button);
+  background: transparent;
+  color: var(--filter-red);
+  font: inherit;
+  font-weight: 700;
+  font-size: 0.95rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.filter-popover-toggle:hover {
+  background: var(--filter-tint);
+}
+.filter-popover-toggle[aria-expanded="true"] {
+  background: var(--filter-red);
+  color: #fff;
+}
+.filter-popover-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--filter-red);
+  color: #fff;
+  font-size: 0.78rem;
+  line-height: 1;
+}
+.filter-popover-toggle[aria-expanded="true"] .filter-popover-count {
+  background: #fff;
+  color: var(--filter-red);
+}
+
+/* The panel, under the button */
+.filter-popover-backdrop {
+  display: none;
+}
+.filter-popover-panel {
+  position: absolute;
+  inset: calc(100% + 10px) 0 auto auto;
+  margin: 0;
+  padding: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  width: min(460px, calc(100vw - 32px));
+  /* --filter-fit: the room under the button, set as the panel opens (VentureFilters.jsx). */
+  max-height: min(var(--filter-fit, 70vh), 620px);
+  border: 1px solid var(--filter-line);
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 18px 48px rgba(43, 7, 7, 0.18);
+  color: #111;
+  text-align: left;
+}
+.filter-popover-panel:focus {
+  outline: none;
+}
+.filter-popover-panel:focus-visible {
+  outline: 3px solid #d62828;
+  outline-offset: 2px;
+}
+.filter-popover-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 16px 8px 22px;
+}
+.filter-popover .filter-popover-head h2 {
+  margin: 0;
+  font-size: 1.25rem;
+  line-height: 1.2;
+}
+.filter-popover-close {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--filter-muted);
+  font-size: 1.6rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.filter-popover-close:hover {
+  background: var(--filter-tint);
+  color: #111;
+}
+.filter-popover-body {
+  display: grid;
+  gap: 18px;
+  padding: 6px 22px 18px;
+  overflow-y: auto;
+}
+.filter-popover-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px 14px 22px;
+  border-top: 1px solid var(--filter-line);
+}
+.filter-popover-clear {
+  padding: 8px 0;
+  border: 0;
+  background: none;
+  color: var(--filter-red);
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.filter-popover-clear[aria-disabled="true"] {
+  color: #a3918d;
+  text-decoration: none;
+  cursor: default;
+}
+.filter-popover-show {
+  min-height: 44px;
+  padding: 0 22px;
+  border: 1px solid var(--filter-red);
+  border-radius: var(--ent-radius-button);
+  background: var(--filter-red);
+  color: #fff;
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.filter-popover-show:hover {
+  background: var(--filter-red-hover);
+}
+
+/* The groups and their choices */
+.filter-group {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.filter-group legend {
+  margin-bottom: 10px;
+  padding: 0;
+  color: var(--filter-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.filter-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.filter-choice {
+  max-width: 100%;
+  min-height: 36px;
+  padding: 6px 14px;
+  overflow-wrap: anywhere;
+  text-align: left;
+  border: 1.5px solid var(--filter-red);
+  border-radius: var(--ent-radius-button);
+  background: transparent;
+  color: var(--filter-red);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.filter-choice:hover {
+  background: var(--filter-tint);
+}
+.filter-choice[aria-pressed="true"] {
+  background: var(--filter-red);
+  color: #fff;
+}
+/* Sort: one choice of a few, as a segmented control. */
+.filter-sorts {
+  display: flex;
+  padding: 3px;
+  border-radius: var(--ent-radius-button);
+  background: var(--filter-tint);
+}
+.filter-sorts button {
+  flex: 1;
+  min-height: 36px;
+  padding: 0 8px;
+  white-space: nowrap;
+  border: 0;
+  border-radius: var(--ent-radius-button);
+  background: none;
+  color: var(--filter-muted);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.filter-sorts button:hover {
+  color: #111;
+}
+.filter-sorts button[aria-pressed="true"] {
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(43, 7, 7, 0.16);
+  color: var(--filter-red);
+}
+
+/* The chips of the filters that are on */
+.filter-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* A long program from a hand-written address wraps instead of running off the page. */
+.filter-tags li {
+  min-width: 0;
+  max-width: 100%;
+}
+.filter-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-height: 32px;
+  padding: 4px 10px 4px 14px;
+  overflow-wrap: anywhere;
+  text-align: left;
+  border: 0;
+  border-radius: var(--ent-radius-button);
+  background: #f3e6e2;
+  color: #6e1010;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.filter-tag span {
+  font-size: 1.1rem;
+  line-height: 1;
+}
+.filter-tag:hover {
+  background: #e8d2cc;
+}
+.filter-tags-clear {
+  padding: 4px 2px;
+  border: 0;
+  background: none;
+  color: #6e1010;
+  font: inherit;
+  font-size: 0.85rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Phones: a sheet from the bottom, over the page. */
+@media (max-width: 600px) {
+  .filter-popover-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 1001;
+    background: rgba(17, 6, 6, 0.45);
+  }
+  .filter-popover-panel {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 1002;
+    width: auto;
+    max-height: 85vh;
+    border: 0;
+    border-radius: 18px 18px 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    animation: filter-sheet-in 0.22s ease-out;
+  }
+  .filter-popover-body {
+    overscroll-behavior: contain;
+  }
+  .filter-popover-show {
+    flex: 1;
+  }
+}
+
+@keyframes filter-sheet-in {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .filter-popover-panel {
+    animation: none;
+  }
+}

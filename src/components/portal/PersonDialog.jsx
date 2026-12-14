@@ -1,12 +1,23 @@
 import { useEffect, useRef } from "react";
-import { inCommonWith } from "./people";
+import AdminSiteRole from "./AdminSiteRole";
+import DeleteRecord from "./DeleteRecord";
 import PersonDetails, { Avatar } from "./PersonDetails";
+import { useModalDialog } from "./useModalDialog";
 
-export default function PersonDialog({ person, onOpen, onClose }) {
+// What deleting a profile does beyond hiding it (portal-api: DELETE /people/:id is a soft delete,
+// and an account linked to a deleted person counts as having no profile).
+const DELETE_NOTE =
+  "No brother sees the profile from then on, and their name leaves the founders of their " +
+  "ventures (one with no other founder can then be changed by any member). An account linked to " +
+  "it stays active with no profile and could make a new one: to shut them out, also disable the " +
+  "account in Admin, Accounts.";
+
+// `matches` are the people with the most in common: [{ person, shared }].
+export default function PersonDialog({ person, matches = [], onOpen, onClose }) {
   const ref = useRef(null);
+  useModalDialog(ref);
   useEffect(() => {
     const dialog = ref.current;
-    if (!dialog.open) dialog.showModal();
     // A click on the backdrop lands on the dialog itself. Keyboards have Escape and Close.
     const onClick = (e) => {
       if (e.target === dialog) onClose();
@@ -14,12 +25,11 @@ export default function PersonDialog({ person, onOpen, onClose }) {
     dialog.addEventListener("click", onClick);
     return () => dialog.removeEventListener("click", onClick);
   }, [onClose]);
-  const matches = inCommonWith(person);
 
   return (
     <dialog ref={ref} className="portal-dialog" aria-labelledby="portal-person" onClose={onClose}>
       {/* Keyed, so choosing someone from "Most in common" starts again from the top. */}
-      <div key={person.email} className="portal-dialog-body">
+      <div key={person.id ?? person.email} className="portal-dialog-body">
         <button type="button" className="portal-close" aria-label="Close" onClick={onClose}>
           &times;
         </button>
@@ -37,7 +47,7 @@ export default function PersonDialog({ person, onOpen, onClose }) {
             <h3 id="portal-common">Most in common with</h3>
             <ul>
               {matches.map(({ person: match, shared }) => (
-                <li key={match.email}>
+                <li key={match.id ?? match.email}>
                   <button type="button" onClick={() => onOpen(match)}>
                     <Avatar person={match} />
                     <span>
@@ -49,6 +59,17 @@ export default function PersonDialog({ person, onOpen, onClose }) {
               ))}
             </ul>
           </section>
+        )}
+        {/* Admins only: these render nothing for anyone else. */}
+        {person.id && <AdminSiteRole id={person.id} />}
+        {person.id && (
+          <DeleteRecord
+            collection="people"
+            id={person.id}
+            label={person.name}
+            note={DELETE_NOTE}
+            onDeleted={onClose}
+          />
         )}
       </div>
     </dialog>

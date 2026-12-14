@@ -2,115 +2,114 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import ReactDOM from "react-dom";
 import "./StudentVentures.css";
 import { studentventures } from "./StudentVenturesData";
+import { ActiveFilters, FilterPopover, VentureFilterFields, VentureSearch } from "./VentureFilters";
+import { useVentureFilters } from "./useVentureFilters";
+import {
+  canClearFilters,
+  clearedFilters,
+  filterCount,
+  programName,
+  programOptions,
+} from "./portal/ventureFilters";
+import { VENTURE_SECTORS, VENTURE_STATUSES } from "./portal/ventureOptions";
+import { loadVentures } from "./studentVenturesFeed";
+import { PUBLIC_SORTS, findStudentVentures } from "./studentVenturesFilters";
+import { safeLink } from "./ventureLinks";
+import VentureImage from "./VentureImage";
+
+const DEFAULT_HOVER = "#111111";
+
+// The color the card turns on hover, from its loaded image: a vivid color in it, else its
+// darkest or brightest, darkened until white text reads on it.
+function hoverColorOf(image) {
+  try {
+    const canvas = document.createElement("canvas");
+    canvas.width = 32;
+    canvas.height = 32;
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    if (!context) return DEFAULT_HOVER;
+    context.drawImage(image, 0, 0, 32, 32);
+    const pixels = context.getImageData(0, 0, 32, 32).data;
+    let darkest = [255, 255, 255];
+    let brightest = [0, 0, 0];
+    let darkLuminance = 255 * 1000;
+    let brightLuminance = 0;
+    let averageRed = 0;
+    let averageGreen = 0;
+    let averageBlue = 0;
+    let sampleCount = 0;
+    let vividCandidate = null;
+    let vividScore = -1;
+
+    const srgbToLinear = (channel) => {
+      const value = channel / 255;
+      return value <= 0.04045 ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4);
+    };
+    const relativeLuminance = (rgb) =>
+      0.2126 * srgbToLinear(rgb[0]) + 0.7152 * srgbToLinear(rgb[1]) + 0.0722 * srgbToLinear(rgb[2]);
+
+    for (let i = 0; i < pixels.length; i += 4) {
+      if (pixels[i + 3] < 128) continue;
+      const red = pixels[i];
+      const green = pixels[i + 1];
+      const blue = pixels[i + 2];
+      const luminance = red * 299 + green * 587 + blue * 114;
+      averageRed += red;
+      averageGreen += green;
+      averageBlue += blue;
+      sampleCount += 1;
+      if (luminance < darkLuminance) {
+        darkLuminance = luminance;
+        darkest = [red, green, blue];
+      }
+      if (luminance > brightLuminance) {
+        brightLuminance = luminance;
+        brightest = [red, green, blue];
+      }
+
+      const maxChannel = Math.max(red, green, blue);
+      const minChannel = Math.min(red, green, blue);
+      const saturation = maxChannel === 0 ? 0 : (maxChannel - minChannel) / maxChannel;
+      if (saturation < 0.35) continue;
+      const candidate = [red, green, blue];
+      const candidateLuminance = relativeLuminance(candidate);
+      if (candidateLuminance < 0.05 || candidateLuminance > 0.55) continue;
+      const score = saturation * 2 - Math.abs(candidateLuminance - 0.22);
+      if (score <= vividScore) continue;
+      vividScore = score;
+      vividCandidate = candidate;
+    }
+
+    if (sampleCount === 0) return DEFAULT_HOVER;
+
+    const average = [
+      averageRed / sampleCount,
+      averageGreen / sampleCount,
+      averageBlue / sampleCount,
+    ];
+    const averageLuminance = relativeLuminance(average);
+    let chosen = vividCandidate ?? (averageLuminance < 0.5 ? brightest : darkest);
+    let chosenLuminance = relativeLuminance(chosen);
+
+    while (chosenLuminance > 0.175) {
+      chosen = [
+        Math.round(chosen[0] * 0.75),
+        Math.round(chosen[1] * 0.75),
+        Math.round(chosen[2] * 0.75),
+      ];
+      chosenLuminance = relativeLuminance(chosen);
+    }
+    return `rgb(${chosen[0]}, ${chosen[1]}, ${chosen[2]})`;
+  } catch {
+    return DEFAULT_HOVER;
+  }
+}
 
 function VentureCard({ venture, onOpen, cardRef }) {
-  const imageRef = useRef(null);
-  const [hoverColor, setHoverColor] = useState("#111111");
-  const [buttonForeground, setButtonForeground] = useState("#111111");
-  const ventureUrl = venture.link
-    ? venture.link.startsWith("http")
-      ? venture.link
-      : `https://${venture.link}`
-    : "";
-
-  useEffect(() => {
-    const image = imageRef.current;
-    if (!image) return;
-
-    const sampleAverage = () => {
-      try {
-        const canvas = document.createElement("canvas");
-        canvas.width = 32;
-        canvas.height = 32;
-        const context = canvas.getContext("2d", { willReadFrequently: true });
-        if (!context) return;
-        context.drawImage(image, 0, 0, 32, 32);
-        const pixels = context.getImageData(0, 0, 32, 32).data;
-        let darkest = [255, 255, 255];
-        let brightest = [0, 0, 0];
-        let darkLuminance = 255 * 1000;
-        let brightLuminance = 0;
-        let averageRed = 0;
-        let averageGreen = 0;
-        let averageBlue = 0;
-        let sampleCount = 0;
-        let vividCandidate = null;
-        let vividScore = -1;
-
-        const srgbToLinear = (channel) => {
-          const value = channel / 255;
-          return value <= 0.04045 ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4);
-        };
-        const relativeLuminance = (rgb) =>
-          0.2126 * srgbToLinear(rgb[0]) +
-          0.7152 * srgbToLinear(rgb[1]) +
-          0.0722 * srgbToLinear(rgb[2]);
-
-        for (let i = 0; i < pixels.length; i += 4) {
-          if (pixels[i + 3] < 128) continue;
-          const red = pixels[i];
-          const green = pixels[i + 1];
-          const blue = pixels[i + 2];
-          const luminance = red * 299 + green * 587 + blue * 114;
-          averageRed += red;
-          averageGreen += green;
-          averageBlue += blue;
-          sampleCount += 1;
-          if (luminance < darkLuminance) {
-            darkLuminance = luminance;
-            darkest = [red, green, blue];
-          }
-          if (luminance > brightLuminance) {
-            brightLuminance = luminance;
-            brightest = [red, green, blue];
-          }
-
-          const maxChannel = Math.max(red, green, blue);
-          const minChannel = Math.min(red, green, blue);
-          const saturation = maxChannel === 0 ? 0 : (maxChannel - minChannel) / maxChannel;
-          if (saturation < 0.35) continue;
-          const candidate = [red, green, blue];
-          const candidateLuminance = relativeLuminance(candidate);
-          if (candidateLuminance < 0.05 || candidateLuminance > 0.55) continue;
-          const score = saturation * 2 - Math.abs(candidateLuminance - 0.22);
-          if (score <= vividScore) continue;
-          vividScore = score;
-          vividCandidate = candidate;
-        }
-
-        if (sampleCount === 0) return;
-
-        const average = [
-          averageRed / sampleCount,
-          averageGreen / sampleCount,
-          averageBlue / sampleCount,
-        ];
-        const averageLuminance = relativeLuminance(average);
-        let chosen = vividCandidate ?? (averageLuminance < 0.5 ? brightest : darkest);
-        let chosenLuminance = relativeLuminance(chosen);
-
-        while (chosenLuminance > 0.175) {
-          chosen = [
-            Math.round(chosen[0] * 0.75),
-            Math.round(chosen[1] * 0.75),
-            Math.round(chosen[2] * 0.75),
-          ];
-          chosenLuminance = relativeLuminance(chosen);
-        }
-        const chosenColor = `rgb(${chosen[0]}, ${chosen[1]}, ${chosen[2]})`;
-        setHoverColor(chosenColor);
-        setButtonForeground(chosenColor);
-      } catch {
-        setHoverColor("#111111");
-        setButtonForeground("#111111");
-      }
-    };
-
-    if (image.complete) sampleAverage();
-    else image.addEventListener("load", sampleAverage, { once: true });
-
-    return () => image.removeEventListener("load", sampleAverage);
-  }, []);
+  // The hover color of the image it was sampled from, so a new image starts from the default.
+  const [hover, setHover] = useState({ src: null, color: DEFAULT_HOVER });
+  const hoverColor = hover.src === venture.img ? hover.color : DEFAULT_HOVER;
+  const ventureUrl = safeLink(venture.link);
 
   return (
     <article
@@ -120,7 +119,7 @@ function VentureCard({ venture, onOpen, cardRef }) {
         "--venture-average": hoverColor,
         "--venture-foreground": "#ffffff",
         "--venture-button-bg": "#ffffff",
-        "--venture-button-color": buttonForeground,
+        "--venture-button-color": hoverColor,
       }}
     >
       <button
@@ -130,12 +129,17 @@ function VentureCard({ venture, onOpen, cardRef }) {
         onClick={() => onOpen(venture)}
       />
       <div className="venture-img-wrap">
-        <img
-          ref={imageRef}
+        <VentureImage
           src={venture.img}
           alt={venture.title}
           className="venture-img"
           loading="lazy"
+          onLoad={(image) => setHover({ src: venture.img, color: hoverColorOf(image) })}
+          fallback={
+            <span className="venture-img venture-img-name">
+              <span>{venture.title}</span>
+            </span>
+          }
         />
       </div>
       {/* The card's button already names the venture for screen readers. */}
@@ -178,8 +182,23 @@ function VentureCard({ venture, onOpen, cardRef }) {
 
 function VentureModal({ venture, originRect, onClose }) {
   const modalRef = useRef(null);
+  const backRef = useRef(null);
   const [phase, setPhase] = useState("opening"); // "opening" -> "open" -> "closing"
   const closingRef = useRef(false);
+
+  // A modal dialog: the page behind it is inert, focus moves to Back and, once the modal is
+  // gone, back to the card that opened it.
+  useLayoutEffect(() => {
+    const el = modalRef.current;
+    const opener = document.activeElement;
+    if (el && !el.open) el.showModal();
+    backRef.current?.focus();
+    return () => {
+      // Closed before it leaves the page, so the card behind it can take focus again.
+      if (el?.open) el.close?.();
+      if (opener instanceof HTMLElement) opener.focus();
+    };
+  }, []);
 
   // Lock page scroll while the modal is open
   useEffect(() => {
@@ -256,11 +275,20 @@ function VentureModal({ venture, originRect, onClose }) {
   };
 
   useEffect(() => {
+    const el = modalRef.current;
     const onKey = (e) => {
       if (e.key === "Escape") handleClose();
     };
+    // A click outside the modal lands on its ::backdrop, which belongs to the dialog itself.
+    const onBackdrop = (e) => {
+      if (e.target === el) handleClose();
+    };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    el?.addEventListener("click", onBackdrop);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      el?.removeEventListener("click", onBackdrop);
+    };
     // Mount only: handleClose guards itself with closingRef, so the first instance is enough.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -275,18 +303,21 @@ function VentureModal({ venture, originRect, onClose }) {
         tabIndex={-1}
         onClick={handleClose}
       />
+      {/* Escape cancels the dialog: handleClose runs the closing animation instead. */}
       <dialog
-        open
         className="venture-modal"
         ref={modalRef}
-        aria-modal="true"
         aria-label={venture.title}
+        onCancel={(e) => {
+          e.preventDefault();
+          handleClose();
+        }}
       >
-        <img src={venture.img} alt={venture.title} className="venture-modal-img" />
+        <VentureImage src={venture.img} alt={venture.title} className="venture-modal-img" />
 
         <div className={"venture-modal-content" + (phase === "open" ? " visible" : "")}>
           <h2 className="venture-modal-title">{venture.title}</h2>
-          <p className="venture-modal-desc">{venture.desc}</p>
+          <p className="venture-modal-desc">{venture.desc || venture.tagline}</p>
 
           {venture.founder && (
             <p className="venture-modal-founder">
@@ -294,9 +325,9 @@ function VentureModal({ venture, originRect, onClose }) {
             </p>
           )}
 
-          {venture.link && (
+          {safeLink(venture.link) && (
             <a
-              href={venture.link.startsWith("http") ? venture.link : `https://${venture.link}`}
+              href={safeLink(venture.link)}
               className="venture-btn"
               target="_blank"
               rel="noopener noreferrer"
@@ -305,7 +336,7 @@ function VentureModal({ venture, originRect, onClose }) {
             </a>
           )}
 
-          <button type="button" className="venture-modal-back" onClick={handleClose}>
+          <button type="button" ref={backRef} className="venture-modal-back" onClick={handleClose}>
             Back
           </button>
         </div>
@@ -323,23 +354,35 @@ function VentureModal({ venture, originRect, onClose }) {
 /* ============================================================= */
 
 export default function StudentVentures() {
-  const [activeCategory, setActiveCategory] = useState("All");
+  // The static list at once, then the portal's public feed in its place if it lists any.
+  const [ventures, setVentures] = useState(studentventures);
+  const [filters, change] = useVentureFilters(PUBLIC_SORTS);
+  const filtersButton = useRef(null);
   const [expanded, setExpanded] = useState(null); // { venture, originRect }
   const cardRefs = useRef({});
 
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    let live = true;
+    loadVentures(studentventures).then((shown) => live && shown && setVentures(shown));
+    return () => {
+      live = false;
+    };
   }, []);
 
-  const categories = [
-    "All",
-    ...Array.from(new Set(studentventures.map((v) => v.category).filter(Boolean))),
-  ];
-
-  const filtered =
-    activeCategory === "All"
-      ? studentventures
-      : studentventures.filter((v) => v.category === activeCategory);
+  // The popup offers what the ventures carry, and any choice already in the address.
+  const sectors = VENTURE_SECTORS.filter(
+    (sector) =>
+      filters.sectors.includes(sector) || ventures.some((v) => v.sectors?.includes(sector)),
+  );
+  const statuses = VENTURE_STATUSES.filter(
+    ({ value }) => filters.status === value || ventures.some((v) => v.status === value),
+  );
+  const programs = programOptions(
+    filters.program ? [...ventures, { programs: [programName(filters.program)] }] : ventures,
+  );
+  const showHiring = filters.hiring || ventures.some((v) => v.hiring);
+  const filtered = findStudentVentures(ventures, filters);
+  const showLabel = `Show ${filtered.length} ${filtered.length === 1 ? "venture" : "ventures"}`;
 
   const openVenture = (venture) => {
     const el = cardRefs.current[venture.title];
@@ -365,18 +408,44 @@ export default function StudentVentures() {
 
       {/* ===== CONTENT ===== */}
       <main className="student-ventures">
-        {/* ===== FILTER BAR ===== */}
-        <div className="ventures-filter-bar">
-          {categories.map((cat) => (
-            <button
-              key={cat}
-              type="button"
-              className={"ventures-filter-btn" + (activeCategory === cat ? " active" : "")}
-              onClick={() => setActiveCategory(cat)}
-            >
-              {cat}
-            </button>
-          ))}
+        {/* ===== SEARCH AND FILTERS ===== */}
+        <div className="ventures-toolbar">
+          <VentureSearch
+            className="ventures-search"
+            aria-label="Search ventures"
+            placeholder="Search by name, idea or founder"
+            value={filters.q}
+            onSearch={(q) => change({ q })}
+          />
+          <FilterPopover
+            className="ventures-filters"
+            count={filterCount(filters)}
+            showLabel={showLabel}
+            canClear={canClearFilters(filters, PUBLIC_SORTS)}
+            buttonRef={filtersButton}
+            onClear={() => change(clearedFilters(PUBLIC_SORTS))}
+          >
+            <VentureFilterFields
+              filters={filters}
+              change={change}
+              sectors={sectors}
+              statuses={statuses}
+              programs={programs}
+              showHiring={showHiring}
+              sorts={PUBLIC_SORTS}
+            />
+          </FilterPopover>
+        </div>
+        <div className="ventures-status">
+          <ActiveFilters
+            filters={filters}
+            change={change}
+            sorts={PUBLIC_SORTS}
+            buttonRef={filtersButton}
+          />
+          <output className="ventures-count">
+            {filtered.length} {filtered.length === 1 ? "venture" : "ventures"}
+          </output>
         </div>
 
         {/* ===== CARD GRID ===== */}
@@ -392,7 +461,7 @@ export default function StudentVentures() {
         </div>
 
         {filtered.length === 0 && (
-          <p className="ventures-empty">No ventures in this category yet.</p>
+          <p className="ventures-empty">No venture matches these filters.</p>
         )}
       </main>
 

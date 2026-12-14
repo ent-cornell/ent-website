@@ -1,12 +1,8 @@
 // SBC.jsx
-import React, { useEffect } from "react";
+import React from "react";
 import "./SBC.css";
 
 export default function SBC() {
-  useEffect(() => {
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }, []);
-
   return (
     <div className="sbc-page">
       {/* ===== HERO ===== */}

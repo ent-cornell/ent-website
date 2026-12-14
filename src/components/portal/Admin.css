@@ -1,0 +1,201 @@
+/* Admin: accounts, invites, passwords, deleted records, the audit log and the export. */
+.portal-admin-sections {
+  margin-top: 24px;
+}
+.portal-admin-page {
+  margin-top: 32px;
+}
+.portal-admin-page > section > .portal-intro {
+  margin-top: 8px;
+}
+.portal .portal-admin-subtitle {
+  margin: 36px 0 4px;
+}
+
+/* One account, invite or deleted record */
+.portal-admin-item {
+  display: grid;
+  gap: 10px;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--line);
+}
+.portal-admin-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  font-family: "Kaisei Opti", serif;
+  font-size: 1.15rem;
+}
+/* The logo in a 3:2 box, fitted as the venture cards fit it (VentureImage). */
+.portal-admin-logo {
+  --venture-image-pad: 3px;
+  width: 54px;
+  height: 36px;
+  border-radius: 6px;
+  object-fit: cover;
+  background: #f6efe9;
+}
+/* A brother's photo in the shape and crop of the card on /brothers (250 px high). */
+.portal-admin-headshot {
+  width: 120px;
+  height: 100px;
+  border-radius: 6px;
+  object-fit: cover;
+  background: #f6efe9;
+}
+.portal-admin-meta {
+  margin: 0;
+  color: #6e5856;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.portal-admin-note {
+  margin: 0;
+  padding: 10px 14px;
+  border-left: 3px solid #a91c1c;
+  background: #fffdfc;
+  line-height: 1.5;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.portal-admin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+}
+.portal-admin-actions .portal-field {
+  flex: 1 1 220px;
+  font-size: 0.9rem;
+}
+.portal-admin-field-hint {
+  margin: 0;
+  color: #6e5856;
+  font-size: 0.88rem;
+  font-weight: 400;
+  line-height: 1.4;
+}
+/* Moving a profile to an account, with its question before the move. */
+.portal-admin-move {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--ent-radius-card);
+  background: #fffdfc;
+}
+.portal-admin-move p {
+  margin: 0;
+  line-height: 1.5;
+}
+.portal-admin-error,
+.portal-admin-field-error {
+  margin: 0;
+  color: #a91c1c;
+  font-size: 0.92rem;
+  font-weight: 400;
+  line-height: 1.4;
+}
+.portal-admin-error:empty,
+.portal-admin-status:empty {
+  display: none;
+}
+.portal-admin-status {
+  display: block;
+  margin: 0 0 14px;
+  line-height: 1.5;
+}
+
+/* Forms */
+.portal-admin-form,
+.portal-admin-link {
+  display: grid;
+  gap: 16px;
+  box-sizing: border-box;
+  max-width: 640px;
+  margin-top: 24px;
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--ent-radius-card);
+  background: #fff;
+}
+.portal-admin-form .portal-field {
+  max-width: none;
+}
+.portal-admin-form .portal-hint,
+.portal-admin-form .portal-admin-status,
+.portal-admin-link p {
+  margin: 0;
+}
+.portal-admin-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 16px;
+}
+.portal .portal-admin-form input:disabled {
+  background: #f6efed;
+  color: #6e5856;
+}
+.portal-admin-copy {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.portal-admin-copy input {
+  flex: 1 1 240px;
+  font-family: ui-monospace, monospace;
+  font-size: 0.9rem;
+}
+.portal-admin-copy-field {
+  display: grid;
+  gap: 6px;
+}
+.portal-admin-copy-field .portal-admin-status {
+  margin: 0;
+}
+.portal-admin-copy input.is-code {
+  flex: 0 1 200px;
+  font-size: 1.15rem;
+  letter-spacing: 0.12em;
+}
+.portal-admin-link .portal-link {
+  justify-self: start;
+}
+
+/* The audit log: when, who, what */
+.portal-admin-log {
+  margin: 16px 0 20px;
+  padding: 0;
+  list-style: none;
+}
+.portal-admin-log li {
+  display: grid;
+  grid-template-columns: 190px 170px minmax(0, 1fr);
+  gap: 4px 18px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.93rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.portal-admin-log time {
+  color: #6e5856;
+}
+.portal-admin-who {
+  font-weight: 600;
+}
+
+@media (max-width: 768px) {
+  .portal-admin-form,
+  .portal-admin-link {
+    padding: 20px 16px;
+  }
+  .portal-admin-log li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+  .portal-admin-actions .portal-button {
+    flex: 1 1 auto;
+  }
+}

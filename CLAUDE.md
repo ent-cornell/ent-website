@@ -3,9 +3,16 @@
 The public website of Epsilon Nu Tau, Cornell (www.entcornell.com): a static React SPA built
 with Vite and deployed by Vercel.
 
-**It is not:** an application system or a backend. `/portal` is a member directory behind one
-shared password: a courtesy gate, not security, so nothing private goes in it. All content
-lives in `src/components/**/*Data.js` and `recruitmentEvents.js`.
+**It is not:** an application system. The public pages are static: their content lives in
+`src/components/**/*Data.js` and `recruitmentEvents.js`, except `/studentVentures` and
+`/brothers`, which show the portal's public feeds (ventures their founders chose to show, and
+current members who chose to show their card, once an admin approved them) and fall back to
+their static lists when the portal can't be reached or lists none (`/studentVentures` also
+while loading; `/brothers` shows no cards while loading). Each card on `/brothers` opens that
+brother's page, `/brothers/<name>`, from the same list. `/portal` is the
+member portal; its data and sign-in come from the portal API, a separate project in
+`portal-api/` (see its README). Who owns each hosted piece of the portal, how to move it to the
+club and the yearly checklist are in that README's "Keeping it running" section.
 
 Follows `~/.claude/standards/engineering.md`; anything below wins over it.
 

@@ -1,65 +1,90 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useLayoutEffect, useRef } from "react";
+import { useLocation, useNavigationType } from "react-router-dom";
 import "./Brothers.css";
 import ApplyNowButton from "./ApplyNowButton";
-import { brotherhood, eboard } from "./BrothersData";
+import BrotherCard from "./BrotherCard";
+import { useBrothersPage } from "./brothersPage";
 
-const visible = (members) => members.filter((m) => !m.hidden);
+/**
+ * /brothers: the Executive Board, then every pledge class, as a grid of square photos with the
+ * name and one line under each. Each card opens the brother's own page (BrotherProfile.jsx).
+ */
+// Where the visitor was on the page when they opened a brother's page, and which visit to the
+// page that was, so only coming back to that same visit returns there. React Router reports a
+// new visit by address (typed, bookmarked or from another site) as POP too, like Back.
+const SPOT = "brothers-scroll";
 
-function MemberCard({
-  role,
-  name,
-  email,
-  year,
-  major,
-  minors,
-  involvement,
-  hobbies,
-  image,
-  extra,
-  showRole = false,
-  style,
-}) {
-  return (
-    <article className="m-card">
-      <div className="m-card-media">
-        <img src={image} style={style} alt={name} loading="lazy" />
-      </div>
-      <div className="m-card-body">
-        {showRole && (
-          <p className="m-role">
-            <strong>{role}</strong>
-          </p>
-        )}
-        {extra && <p className="member-extra">{extra}</p>}
-        <p className="m-name">
-          <strong>{name}</strong>
-        </p>
-        <p className="m-email-line">{email}</p>
-        <p className="m-line">
-          <span>Year:</span> {year}
-        </p>
-        <p className="m-line">
-          <span>Major/Minor:</span> {major}
-          {minors ? `; ${minors}` : ""}
-        </p>
-        <p className="m-line">
-          <span>Involvements:</span> {involvement}
-        </p>
-        <p className="m-line">
-          <span>Hobbies:</span> {hobbies}
-        </p>
-        <a className="m-btn" href={`mailto:${email}`}>
-          Contact
-        </a>
-      </div>
-    </article>
-  );
+// A visit is its entry in the browser's history, which Back and Forward bring back: React
+// Router's key for it. The first page a tab loads has the key "default" whatever the visit, so
+// that entry gets a mark of its own, written next to React Router's fields, which stay as they
+// are.
+function visitOf(key) {
+  if (key && key !== "default") return key;
+  try {
+    const state = window.history.state;
+    const kept = state && typeof state === "object" ? state : {};
+    if (typeof kept.brothersVisit === "string") return kept.brothersVisit;
+    const mark = Math.random().toString(36).slice(2, 10);
+    window.history.replaceState({ ...kept, brothersVisit: mark }, "");
+    return mark;
+  } catch {
+    return null;
+  }
+}
+
+function remember(visit, spot) {
+  try {
+    if (!visit || !spot) sessionStorage.removeItem(SPOT);
+    else sessionStorage.setItem(SPOT, JSON.stringify({ visit, spot }));
+  } catch {
+    // Storage can be off (a private window): Back then opens the page at its top.
+  }
+}
+
+function remembered(visit) {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(SPOT) ?? "null");
+    const spot = Number(saved?.spot);
+    return visit && saved?.visit === visit && spot > 0 ? spot : 0;
+  } catch {
+    return 0;
+  }
 }
 
 export default function Members() {
+  // The portal's public feed, or the static list when the feed fails or lists nobody
+  // (brothersPage.js). Nothing shows while it loads.
+  const page = useBrothersPage();
+  const arrival = useNavigationType();
+  const { key } = useLocation();
+
+  // A brother's page loads now, so a click on a card shows it at once.
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    import("./BrotherProfile").catch(() => {});
   }, []);
+
+  // Leaving the page keeps the spot, before the next page opens at its top (ScrollToTop in
+  // App.jsx); coming back to the same visit with Back, once the cards are there, returns to it
+  // once.
+  const visit = useRef(null);
+  // Again whenever React Router writes the entry anew while the page stays: a link to /brothers
+  // on /brothers itself (the navbar's, the footer's) gives it a new key.
+  useLayoutEffect(() => {
+    visit.current = visitOf(key);
+  }, [key]);
+  useLayoutEffect(
+    () => () => {
+      if (window.scrollY > 0) remember(visit.current, window.scrollY);
+    },
+    [],
+  );
+  useEffect(() => {
+    if (!page) return;
+    const spot = arrival === "POP" ? remembered(visit.current) : 0;
+    remember(null);
+    if (spot) window.scrollTo(0, spot);
+  }, [page, arrival]);
+
   return (
     <div className="members-page">
       {/* HERO */}
@@ -73,23 +98,33 @@ export default function Members() {
         </div>
       </section>
 
-      <main className="m-container">
-        {/* E-BOARD */}
-        <h2 className="m-section-title">EXECUTIVE BOARD</h2>
-        <div className="m-card-grid">
-          {visible(eboard).map((m, i) => (
-            <MemberCard key={`e-${i}`} {...m} showRole />
-          ))}
-        </div>
+      <main className="m-container" aria-busy={page === null}>
+        {page === null && <p className="m-loading">Loading the brotherhood.</p>}
+        {page?.failed && (
+          <p className="m-loading">
+            The brotherhood didn't load. <a href="/brothers">Reload the page</a> to try again.
+          </p>
+        )}
+        {/* E-BOARD: left out while the portal lists nobody with an e-board role. */}
+        {page && page.eboard.length > 0 && (
+          <>
+            <h2 className="m-section-title">EXECUTIVE BOARD</h2>
+            <div className="m-card-grid">
+              {page.eboard.map((m) => (
+                <BrotherCard key={`e-${m.slug}`} {...m} showRole />
+              ))}
+            </div>
+          </>
+        )}
 
         {/* BROTHERHOOD */}
-        <h2 className="m-section-title">Brotherhood</h2>
-        {brotherhood.map((group, gi) => (
-          <section className="m-class-block" key={gi}>
+        {page && !page.failed && <h2 className="m-section-title">Brotherhood</h2>}
+        {page?.brotherhood.map((group, gi) => (
+          <section className="m-class-block" key={group.className ?? gi}>
             <h3 className="m-class-title">{group.className}</h3>
             <div className="m-card-grid">
-              {visible(group.members).map((m, i) => (
-                <MemberCard key={`${group.className}-${i}`} {...m} />
+              {group.members.map((m) => (
+                <BrotherCard key={m.slug} {...m} />
               ))}
             </div>
           </section>

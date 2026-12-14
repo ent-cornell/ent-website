@@ -55,6 +55,23 @@
   background: #6e1010;
   color: #fff;
 }
+/* How many ventures wait for an admin, next to Admin. */
+.portal-nav-count {
+  display: inline-block;
+  min-width: 1.4em;
+  margin-left: 8px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #a91c1c;
+  color: #fff;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  text-align: center;
+}
+.portal-nav a.active .portal-nav-count {
+  background: #fff;
+  color: #6e1010;
+}
 .portal-main {
   padding: 48px clamp(20px, 4vw, 56px) 96px;
 }
@@ -119,6 +136,42 @@
   font-weight: 600;
 }
 
+/* A password with an eye button that shows it (PasswordInput.jsx) */
+.portal-password-box {
+  position: relative;
+}
+.portal .portal-password-box input {
+  padding-right: 52px;
+}
+/* The browser's own reveal button would sit next to ours. */
+.portal-password-box input::-ms-reveal {
+  display: none;
+}
+.portal-password-toggle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ent-radius-card);
+  background: none;
+  color: #6e5856;
+  font-size: 1rem;
+  cursor: pointer;
+}
+.portal-password-toggle:hover,
+.portal-password-toggle[aria-pressed="true"] {
+  color: #6e1010;
+}
+.portal-password-toggle:focus-visible {
+  outline: 3px solid #d62828;
+  outline-offset: -3px;
+}
+
 /* Sign in */
 .portal-signin {
   display: grid;
@@ -127,13 +180,34 @@
   padding: 40px 20px;
   box-sizing: border-box;
 }
-.portal-signin form {
+.portal-signin form,
+.portal-signin-card {
   box-sizing: border-box;
   width: min(400px, 100%);
+  min-width: 0;
   padding: 40px 32px;
   border: 1px solid var(--line);
   border-radius: var(--ent-radius-card);
   background: #fff;
+}
+/* A long email address breaks where it must instead of pushing the card past a phone's width. */
+.portal-signin-card p {
+  overflow-wrap: anywhere;
+}
+/* The pending screen holds two forms in one card: the code, then the note to the admins. */
+.portal-signin-card form {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.portal-signin .portal-code input {
+  font-family: ui-monospace, monospace;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.portal-signin .portal-code input::placeholder {
+  letter-spacing: 0.08em;
 }
 .portal-signin h1 {
   margin-top: 18px;
@@ -152,6 +226,46 @@
 }
 .portal-signin .portal-button {
   width: 100%;
+}
+.portal-signin textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid #bfa9a4;
+  border-radius: var(--ent-radius-card);
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 400;
+  resize: vertical;
+}
+.portal-signin .portal-notice,
+.portal-signin .portal-invite {
+  margin: 0 0 18px;
+  padding: 12px 14px;
+  border-radius: var(--ent-radius-card);
+  background: #f3e6e2;
+  color: #111;
+  font-size: 0.92rem;
+  line-height: 1.4;
+}
+.portal-google {
+  display: flex;
+  justify-content: center;
+  min-height: 44px;
+}
+.portal-signin .portal-or {
+  margin: 18px 0;
+  color: #666;
+  font-size: 0.88rem;
+  text-align: center;
+}
+.portal-signin .portal-signout {
+  display: block;
+  margin: 16px auto 0;
+}
+.portal-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 /* Page header */
@@ -675,6 +789,300 @@ html:has(.portal-dialog[open]) {
   max-width: 640px;
   margin: 32px 0;
 }
+.portal-bio {
+  margin: 0 0 24px;
+  line-height: 1.6;
+  white-space: pre-line;
+}
+.portal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.portal-box {
+  display: block;
+  max-width: 640px;
+  margin: 24px 0 0;
+  padding: 14px 16px;
+  box-sizing: border-box;
+  border-radius: var(--ent-radius-card);
+  background: #f3e6e2;
+  line-height: 1.5;
+}
+/* An invite link opened while reading with the password, above the page. */
+.portal-reader-invite {
+  margin: 0 0 24px;
+}
+.portal-box p {
+  margin: 0 0 12px;
+}
+.portal-account-google {
+  max-width: 320px;
+  margin-top: 24px;
+}
+.portal-account-signout {
+  margin-top: 36px;
+}
+/* Contact email and Sign-in, under the profile. */
+.portal-account-section {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  max-width: 640px;
+  margin: 36px 0 0;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+}
+.portal-account-section h3 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+.portal-account-section p {
+  margin: 0;
+  line-height: 1.5;
+}
+.portal-account-section .portal-box,
+.portal-account-section .portal-account-google {
+  margin: 0;
+}
+.portal-account-value {
+  overflow-wrap: anywhere;
+}
+.portal-account-email,
+.portal-account-link {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  width: 100%;
+}
+.portal-account-email label {
+  font-weight: 600;
+}
+.portal-account-email input {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 420px;
+  padding: 12px 14px;
+  border: 1px solid #bfa9a4;
+  border-radius: var(--ent-radius-card);
+  background: #fff;
+  font: inherit;
+}
+.portal-account-section .portal-error {
+  margin: 0;
+  color: #a91c1c;
+  font-size: 0.92rem;
+}
+.portal-form {
+  display: grid;
+  gap: 32px;
+  max-width: 640px;
+  margin-top: 30px;
+}
+.portal-form fieldset {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.portal-form legend {
+  margin-bottom: 14px;
+  padding: 0;
+  font-family: "Kaisei Opti", serif;
+  font-size: 1.2rem;
+  font-weight: 800;
+}
+.portal-form .portal-field {
+  max-width: none;
+}
+.portal-form textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid #bfa9a4;
+  border-radius: var(--ent-radius-card);
+  background: #fff;
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 400;
+  resize: vertical;
+}
+.portal-form small {
+  color: #6e5856;
+  font-size: 0.88rem;
+  font-weight: 400;
+}
+.portal-form .portal-error,
+.portal-main > .portal-error {
+  margin: 0;
+  color: #a91c1c;
+  font-size: 0.92rem;
+  font-weight: 400;
+}
+/* An admin's delete under an edit form, and the question it asks first. */
+.portal-delete {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  margin-top: 8px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.portal .portal-delete.is-asking {
+  min-width: 0;
+  margin: 8px 0 0;
+  padding: 18px 0 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+.portal .portal-delete legend {
+  float: left;
+  width: 100%;
+  margin: 0 0 10px;
+  padding: 0;
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.portal-delete p {
+  margin: 0;
+  line-height: 1.5;
+}
+.portal-delete-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.portal-button.portal-delete-button:not(.is-outline) {
+  border-color: #a91c1c;
+  background: #a91c1c;
+}
+.portal-button.portal-delete-button:not(.is-outline):hover {
+  background: #6e1010;
+}
+.portal-delete .portal-delete-error {
+  color: #a91c1c;
+  font-size: 0.92rem;
+}
+.portal-delete-error:empty {
+  display: none;
+}
+/* A member's own photo on the account page. */
+.portal-photo {
+  display: grid;
+  gap: 12px;
+  max-width: 640px;
+  margin: 24px 0;
+}
+.portal-photo h3 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+.portal-photo-preview {
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #f3e6e2;
+}
+.portal-photo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.portal-photo .portal-error {
+  margin: 0;
+  color: #a91c1c;
+  font-size: 0.92rem;
+}
+/* Account: the member's card on entcornell.com, with a preview of it. */
+.portal-site-profile {
+  display: grid;
+  gap: 12px;
+  max-width: 640px;
+  margin: 24px 0;
+}
+.portal-site-profile h3 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+.portal-site-role {
+  display: grid;
+  gap: 10px;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid #eee;
+}
+.portal-site-role h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+.portal-site-profile .portal-check {
+  margin-left: 0;
+}
+.portal-site-status,
+.portal-site-what {
+  margin: 0;
+}
+.portal-site-what {
+  color: #555;
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+.portal-site-profile input[type="range"] {
+  width: 100%;
+  accent-color: #a91c1c;
+  max-width: 320px;
+}
+/* The card as /brothers shows it, and beside it the page it opens. */
+.portal-site-preview {
+  display: grid;
+  grid-template-columns: minmax(0, 220px) minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+  max-width: 680px;
+  margin: 0;
+}
+@media (max-width: 640px) {
+  .portal-site-preview {
+    grid-template-columns: minmax(0, 260px);
+  }
+}
+.portal-site-profile .portal-error {
+  margin: 0;
+  color: #a91c1c;
+  font-size: 0.92rem;
+}
+/* "Open to": the checkboxes wrap, and its legend reads like the other labels. */
+.portal-form .portal-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+}
+.portal-form .portal-checks legend {
+  margin-bottom: 4px;
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+}
+.portal-checks .portal-check {
+  margin-left: 0;
+}
+
+/* History */
+.portal-when {
+  margin-left: 8px;
+  color: #6e5856;
+  font-weight: 400;
+}
+.portal-class {
+  margin: 0;
+  padding: 4px 20px 20px;
+  line-height: 1.7;
+}
 
 @media (max-width: 1100px) {
   .portal-row {
@@ -689,18 +1097,23 @@ html:has(.portal-dialog[open]) {
   .portal-frame {
     display: block;
   }
+  /* One row that scrolls sideways: the portal has more pages than a phone is wide. */
   .portal-nav {
     flex-direction: row;
     gap: 2px;
     padding: 12px 10px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
     border-right: 0;
     border-bottom: 1px solid var(--line);
   }
   .portal-nav a {
-    flex: auto;
-    padding: 12px 4px;
+    flex: none;
+    padding: 12px 14px;
     font-size: 0.9rem;
     text-align: center;
+    white-space: nowrap;
   }
   .portal-main {
     padding: 30px 16px 64px;
@@ -745,6 +1158,15 @@ html:has(.portal-dialog[open]) {
   .portal-positions > div {
     grid-template-columns: 1fr;
     gap: 2px;
+  }
+}
+@media (max-width: 480px) {
+  .portal-signin form,
+  .portal-signin-card {
+    padding: 32px 20px;
+  }
+  .portal-signin-card form {
+    padding: 0;
   }
 }
 @media (hover: none) {

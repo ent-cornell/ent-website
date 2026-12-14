@@ -1,0 +1,364 @@
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { Link, MemoryRouter, Route, Routes, useNavigate } from "react-router-dom";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import BrotherCard from "./BrotherCard";
+import BrotherProfile from "./BrotherProfile";
+import Brothers from "./Brothers";
+import { classTitle, feedBrothers, safePhoto } from "./brothersFeed";
+import { cardLine } from "./brothersPage";
+
+// Made-up people: the repository is public. The page reads this list in place of
+// BrothersData.js when the feed fails or is empty: an e-board member who is also in their
+// class, and an entry the static list hides.
+vi.mock("./BrothersData", () => ({
+  eboard: [
+    {
+      role: "President",
+      name: "Pat Static",
+      email: "ps1@example.com",
+      year: "2027",
+      major: "Economics",
+      involvement: "Debate",
+      hobbies: "Chess",
+      image: "/headshots-fall2026/pat.webp",
+    },
+  ],
+  brotherhood: [
+    {
+      className: "Theta Class",
+      members: [
+        {
+          name: "Pat Static",
+          email: "ps1@example.com",
+          image: "/headshots-fall2026/pat.webp",
+        },
+        { name: "Hid Static", email: "hs1@example.com", hidden: true, image: "/x.webp" },
+      ],
+    },
+  ],
+}));
+
+const FEED = [
+  {
+    id: "p_aaaaaaaaaa",
+    name: "Ada Example",
+    pledgeClass: "Xi",
+    gradYear: 2028,
+    majors: "Computer Science",
+    minors: "Business",
+    involvement: "Robotics",
+    hobbies: "Sailing",
+    siteRole: "VP Finance",
+    siteRoleOrder: 2,
+    photoFocus: 30,
+    photoUrl: "/api/portal/public/people/p_aaaaaaaaaa/photo",
+    email: "ada@example.com",
+  },
+  {
+    id: "p_bbbbbbbbbb",
+    name: "Bo Example",
+    pledgeClass: "Theta",
+    gradYear: 2027,
+    siteRole: "President",
+    siteRoleOrder: 1,
+    photoUrl: "/headshots-fall2026/bo.webp",
+    email: null,
+  },
+  { id: "p_cccccccccc", name: "Cy Example", pledgeClass: "Xi", photoUrl: "javascript:alert(1)" },
+  { id: "p_dddddddddd", name: "Dee Example", pledgeClass: null },
+  { id: "p_eeeeeeeeee", name: "Abe Example", pledgeClass: "Xi" },
+];
+
+const json = (body, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+
+// A brother's page that only goes back, the way the browser's Back button does.
+function BackPage() {
+  const navigate = useNavigate();
+  return (
+    <button type="button" onClick={() => navigate(-1)}>
+      Back
+    </button>
+  );
+}
+
+function open(answer, profile = <BackPage />, navbar = null) {
+  const fetch = vi.fn(async () => (typeof answer === "function" ? answer() : answer));
+  vi.stubGlobal("fetch", fetch);
+  render(
+    <MemoryRouter initialEntries={["/brothers"]}>
+      {navbar}
+      <Routes>
+        <Route path="/brothers" element={<Brothers />} />
+        <Route path="/brothers/:slug" element={profile} />
+      </Routes>
+    </MemoryRouter>,
+  );
+  return fetch;
+}
+
+const names = (container) =>
+  [...container.querySelectorAll(".m-name")].map((element) => element.textContent);
+const section = (title) => screen.getByRole("heading", { name: title }).nextElementSibling;
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  sessionStorage.clear();
+});
+
+describe("Brothers", () => {
+  it("shows the portal's feed: the e-board in order, then each class oldest first", async () => {
+    const fetch = open(json({ people: FEED }));
+    await screen.findByRole("heading", { name: "Xi Class" });
+    const [url, init] = fetch.mock.calls[0];
+    expect(url).toBe("/api/portal/public/people");
+    expect(init.credentials).toBe("omit");
+    expect(screen.queryByText("Pat Static")).not.toBeInTheDocument();
+
+    const eboard = section("EXECUTIVE BOARD");
+    expect(names(eboard)).toEqual(["Bo Example", "Ada Example"]);
+    expect([...eboard.querySelectorAll(".m-role")].map((role) => role.textContent)).toEqual([
+      "President",
+      "VP Finance",
+    ]);
+    const classes = [...document.querySelectorAll(".m-class-title")].map((h) => h.textContent);
+    expect(classes).toEqual(["Theta Class", "Xi Class", "More brothers"]);
+    expect(names(section("Xi Class"))).toEqual(["Abe Example", "Ada Example", "Cy Example"]);
+
+    // Each card opens the brother's own page; the photo sits where they put it. The email is
+    // on that page, not on the card.
+    const ada = section("Xi Class").querySelectorAll(".m-card")[1];
+    expect(ada.querySelector("a")).toHaveAttribute("href", "/brothers/ada-example");
+    expect(ada.querySelector(".m-sub")).toHaveTextContent("Computer Science '28");
+    expect(ada.querySelector("img")).toHaveAttribute(
+      "src",
+      "/api/portal/public/people/p_aaaaaaaaaa/photo",
+    );
+    expect(ada.querySelector("img").style.objectPosition).toBe("center 30%");
+    expect(screen.queryByRole("link", { name: "Contact" })).not.toBeInTheDocument();
+    // An e-board member's card on the board links to the same page as the one in their class.
+    expect(eboard.querySelectorAll("a")[1]).toHaveAttribute("href", "/brothers/ada-example");
+    // A photo the page can't trust shows the emblem.
+    const cy = section("Xi Class").querySelectorAll(".m-card")[2];
+    expect(cy.querySelector("img")).toHaveAttribute("src", "/emblem.svg");
+  });
+
+  it("shows no static card while the feed loads, so a member who turned theirs off stays off", async () => {
+    let answer;
+    open(() => new Promise((resolve) => (answer = resolve)));
+    expect(screen.getByText("Loading the brotherhood.")).toBeInTheDocument();
+    expect(screen.queryByText("Pat Static")).not.toBeInTheDocument();
+    await waitFor(() => expect(answer).toBeTypeOf("function"));
+    answer(json({ people: FEED }));
+    await screen.findByRole("heading", { name: "Xi Class" });
+    expect(screen.queryByText("Loading the brotherhood.")).not.toBeInTheDocument();
+    expect(screen.queryByText("Pat Static")).not.toBeInTheDocument();
+  });
+
+  it("falls back to the static list when the feed fails or lists nobody", async () => {
+    for (const answer of [
+      json({ error: { code: "unavailable" } }, 503),
+      json({ people: [] }),
+      json({ nope: true }),
+      () => Promise.reject(new TypeError("offline")),
+    ]) {
+      const fetch = open(answer);
+      await waitFor(() => expect(fetch).toHaveBeenCalled());
+      expect(names(await waitFor(() => section("EXECUTIVE BOARD")))).toEqual(["Pat Static"]);
+      expect(names(section("Theta Class"))).toEqual(["Pat Static"]);
+      expect(screen.queryByText("Hid Static")).not.toBeInTheDocument();
+      expect(section("Theta Class").querySelector("a")).toHaveAttribute(
+        "href",
+        "/brothers/pat-static",
+      );
+      cleanup();
+    }
+  });
+
+  it("returns to the same spot on the page after Back from a brother's page", async () => {
+    const user = userEvent.setup();
+    const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    // A fresh answer each time: the page reads the feed again when it opens again.
+    open(() => json({ people: FEED }));
+    await screen.findByRole("heading", { name: "Xi Class" });
+    vi.spyOn(window, "scrollY", "get").mockReturnValue(1800);
+    await user.click(section("Xi Class").querySelectorAll(".m-card a")[1]);
+    vi.spyOn(window, "scrollY", "get").mockReturnValue(0);
+    await user.click(await screen.findByRole("button", { name: "Back" }));
+    await screen.findByRole("heading", { name: "Xi Class" });
+    await waitFor(() => expect(scrollTo).toHaveBeenCalledWith(0, 1800));
+    // Only once: the next visit opens at the top.
+    expect(sessionStorage.length).toBe(0);
+  });
+
+  it("returns to the same spot from a brother's page's All brothers link", async () => {
+    const user = userEvent.setup();
+    const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    open(() => json({ people: FEED }), <BrotherProfile />);
+    await screen.findByRole("heading", { name: "Xi Class" });
+    vi.spyOn(window, "scrollY", "get").mockReturnValue(1800);
+    await user.click(section("Xi Class").querySelectorAll(".m-card a")[1]);
+    vi.spyOn(window, "scrollY", "get").mockReturnValue(0);
+    expect(await screen.findByRole("heading", { level: 1, name: "Ada Example" })).toBeVisible();
+    await user.click(screen.getByRole("link", { name: "All brothers" }));
+    await screen.findByRole("heading", { name: "Xi Class" });
+    await waitFor(() => expect(scrollTo).toHaveBeenCalledWith(0, 1800));
+  });
+
+  it("keeps the spot after a link to /brothers on /brothers itself", async () => {
+    const user = userEvent.setup();
+    const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    open(() => json({ people: FEED }), <BackPage />, <Link to="/brothers">Navbar Brothers</Link>);
+    await screen.findByRole("heading", { name: "Xi Class" });
+    // In the browser, the router writes the entry anew without the page's mark, then renders.
+    window.history.replaceState({ idx: 0 }, "");
+    await user.click(screen.getByRole("link", { name: "Navbar Brothers" }));
+    vi.spyOn(window, "scrollY", "get").mockReturnValue(1800);
+    await user.click(section("Xi Class").querySelectorAll(".m-card a")[1]);
+    vi.spyOn(window, "scrollY", "get").mockReturnValue(0);
+    await user.click(await screen.findByRole("button", { name: "Back" }));
+    await screen.findByRole("heading", { name: "Xi Class" });
+    await waitFor(() => expect(scrollTo).toHaveBeenCalledWith(0, 1800));
+  });
+
+  it("opens a new visit at the top, whatever spot an earlier visit kept", async () => {
+    const user = userEvent.setup();
+    const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    open(() => json({ people: FEED }));
+    await screen.findByRole("heading", { name: "Xi Class" });
+    vi.spyOn(window, "scrollY", "get").mockReturnValue(1800);
+    await user.click(section("Xi Class").querySelectorAll(".m-card a")[1]);
+    await screen.findByRole("button", { name: "Back" });
+    expect(sessionStorage.length).toBe(1);
+    // The visitor leaves the site from the brother's page and later types the address: a new
+    // page load, whose history entry has nothing of the first visit, which the router also
+    // reports as POP.
+    cleanup();
+    window.history.replaceState(null, "");
+    vi.spyOn(window, "scrollY", "get").mockReturnValue(0);
+    open(() => json({ people: FEED }));
+    await screen.findByRole("heading", { name: "Xi Class" });
+    await waitFor(() => expect(sessionStorage.length).toBe(0));
+    expect(scrollTo).not.toHaveBeenCalledWith(0, 1800);
+  });
+});
+
+describe("feedBrothers", () => {
+  it("drops entries with no name, repeats and anything not an object", () => {
+    const shown = feedBrothers([
+      null,
+      "x",
+      { id: "p_aaaaaaaaaa", name: " " },
+      { id: "p_bbbbbbbbbb", name: "Bo Example", pledgeClass: "Gamma Class", email: "a?b@x.com" },
+      { id: "p_bbbbbbbbbb", name: "Bo Again" },
+    ]);
+    expect(shown.eboard).toEqual([]);
+    expect(shown.brotherhood).toEqual([
+      {
+        className: "Gamma Class",
+        members: [expect.objectContaining({ name: "Bo Example", email: undefined })],
+      },
+    ]);
+  });
+
+  it("puts a class under one heading however the portal spells it", () => {
+    const { brotherhood } = feedBrothers([
+      { id: "p_aaaaaaaaaa", name: "Ada Example", pledgeClass: "Kappa" },
+      { id: "p_bbbbbbbbbb", name: "Bo Example", pledgeClass: "kappa  class" },
+      { id: "p_cccccccccc", name: "Cy Example", pledgeClass: "KAPPA CLASS" },
+      { id: "p_dddddddddd", name: "Dee Example", pledgeClass: "Iota" },
+    ]);
+    expect(brotherhood.map((group) => group.className)).toEqual(["Iota Class", "Kappa Class"]);
+    expect(brotherhood[1].members.map((person) => person.name)).toEqual([
+      "Ada Example",
+      "Bo Example",
+      "Cy Example",
+    ]);
+    expect(classTitle("alpha beta")).toBe("Alpha Beta Class");
+    expect(classTitle("Founders")).toBe("Founders Class");
+    expect(classTitle("Class")).toBe("Class");
+  });
+
+  it("orders each class by the card's class order, then by name, and shows its note", () => {
+    const { eboard, brotherhood } = feedBrothers([
+      { id: "p_aaaaaaaaaa", name: "Ada Example", pledgeClass: "Xi" },
+      { id: "p_bbbbbbbbbb", name: "Bo Example", pledgeClass: "Xi", siteOrder: 2 },
+      {
+        id: "p_cccccccccc",
+        name: "Cy Example",
+        pledgeClass: "Xi",
+        siteOrder: 1,
+        siteNote: " Currently Away ",
+      },
+      { id: "p_dddddddddd", name: "Dee Example", pledgeClass: "Xi", siteOrder: 2 },
+      { id: "p_eeeeeeeeee", name: "Eve Example", pledgeClass: "Xi", siteOrder: "1" },
+    ]);
+    expect(eboard).toEqual([]);
+    const members = brotherhood[0].members;
+    expect(members.map((m) => m.name)).toEqual([
+      "Cy Example",
+      "Bo Example",
+      "Dee Example",
+      "Ada Example",
+      "Eve Example",
+    ]);
+    expect(members[0].extra).toBe("Currently Away");
+    expect(members[1].extra).toBeUndefined();
+  });
+
+  it("puts the major and year under a name, or what the member gave of them", async () => {
+    open(
+      json({
+        people: [
+          { id: "p_aaaaaaaaaa", name: "Ada Example", pledgeClass: "Xi", gradYear: 2030 },
+          { id: "p_bbbbbbbbbb", name: "Bo Example", pledgeClass: "Xi", minors: "Music" },
+        ],
+      }),
+    );
+    await screen.findByRole("heading", { name: "Xi Class" });
+    const [ada, bo] = section("Xi Class").querySelectorAll(".m-card");
+    expect(ada.querySelector(".m-sub")).toHaveTextContent("Class of 2030");
+    expect(bo.querySelector(".m-sub")).toBeNull();
+  });
+
+  it("shows a card's note on the page", async () => {
+    open(
+      json({
+        people: [{ id: "p_aaaaaaaaaa", name: "Ada Example", pledgeClass: "Xi", siteNote: "Away" }],
+      }),
+    );
+    await screen.findByRole("heading", { name: "Xi Class" });
+    expect(section("Xi Class").querySelector(".member-extra")).toHaveTextContent("Away");
+  });
+
+  it("trusts only site images and the feed's own photo route", () => {
+    expect(safePhoto("/headshots-fall2026/a.webp")).toBe("/headshots-fall2026/a.webp");
+    expect(safePhoto("/api/portal/public/people/p_aaaaaaaaaa/photo")).toBeDefined();
+    for (const bad of ["/api/portal/photos/x", "https://elsewhere.example/a.png", "//x/a.png"]) {
+      expect(safePhoto(bad)).toBeUndefined();
+    }
+  });
+});
+
+describe("BrotherCard", () => {
+  it("writes the line under a name from the major and the graduation year", () => {
+    expect(cardLine("Information Science", "2030")).toBe("Information Science '30");
+    expect(cardLine("Information Science", "")).toBe("Information Science");
+    expect(cardLine(" ", "2030")).toBe("Class of 2030");
+    expect(cardLine(undefined, undefined)).toBe("");
+  });
+
+  it("shows the club's emblem whole on a card with no photo, and crops only a photo", () => {
+    const { container } = render(<BrotherCard name="Nia New" image="/emblem.svg" />);
+    const { container: other } = render(
+      <BrotherCard name="Pat Photo" image="/headshots-fall2026/pat.webp" />,
+    );
+    expect(container.querySelector("img")).toHaveClass("m-card-emblem");
+    expect(other.querySelector("img")).not.toHaveClass("m-card-emblem");
+    // The name is the card's text; with no page to open, the card is not a link.
+    expect(screen.getByText("Nia New")).toBeInTheDocument();
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  });
+});

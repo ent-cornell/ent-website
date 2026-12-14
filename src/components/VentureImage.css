@@ -1,0 +1,26 @@
+/* A venture's image (VentureImage.jsx): hidden until its fit is decided, then faded in. Shown
+   whole, it keeps even padding on every side: 8% of the box's width, or --venture-image-pad,
+   plus --venture-image-pad-bottom at the bottom (room for a caption laid over the box). An image
+   too small for its box is padded to show at twice its size (--venture-image-small-x and -y). */
+.venture-image {
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+.venture-image.is-shown {
+  opacity: 1;
+}
+.venture-image.is-contain {
+  box-sizing: border-box;
+  padding: var(--venture-image-pad, 8%);
+  padding-bottom: calc(var(--venture-image-pad, 8%) + var(--venture-image-pad-bottom, 0px));
+  object-fit: contain;
+}
+.venture-image.is-small {
+  padding: var(--venture-image-small-y) var(--venture-image-small-x);
+  padding-bottom: calc(var(--venture-image-small-y) + var(--venture-image-pad-bottom, 0px));
+}
+@media (prefers-reduced-motion: reduce) {
+  img.venture-image {
+    transition: none;
+  }
+}

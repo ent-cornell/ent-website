@@ -1,0 +1,86 @@
+# Checks the brothers portal API once a day and on demand. When
+# https://www.entcornell.com/api/portal/health does not answer 200 with "db": true, it opens an
+# issue labeled portal-down (or comments on the open one) and the run fails; once the API is
+# healthy again it closes that issue. See "Keeping it running" in portal-api/README.md.
+#
+# Until launch, www.entcornell.com has no rewrite of /api/portal/* and answers the site's page,
+# so the scheduled run does nothing until the repository variable PORTAL_LIVE is "true" (set it
+# when the rewrite lands). A manual run always checks.
+#
+# GitHub pauses scheduled workflows in a public repository after 60 days without activity in
+# it. Re-enable this one from the Actions tab when that happens.
+name: Portal health
+
+on:
+  schedule:
+    - cron: "23 13 * * *"
+  workflow_dispatch:
+
+# Least privilege: no checkout, so the token only writes issues.
+permissions:
+  issues: write
+
+concurrency:
+  group: portal-health
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: github.event_name == 'workflow_dispatch' || vars.PORTAL_LIVE == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      HEALTH_URL: https://www.entcornell.com/api/portal/health
+      LABEL: portal-down
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+    steps:
+      # Three tries a minute apart, so one slow cold start doesn't open an issue.
+      - name: Check the health endpoint
+        id: health
+        run: |
+          healthy=false
+          for attempt in 1 2 3; do
+            rm -f body.json
+            status=$(curl --silent --show-error --max-time 30 --output body.json \
+              --write-out '%{http_code}' "$HEALTH_URL") || status="000"
+            db=$(jq -r 'if type == "object" then (.db | tostring) else "none" end' body.json \
+              2>/dev/null || echo "none")
+            echo "Attempt $attempt: HTTP $status, db $db"
+            if [ "$status" = "200" ] && [ "$db" = "true" ]; then
+              healthy=true
+              break
+            fi
+            if [ "$attempt" -lt 3 ]; then sleep 60; fi
+          done
+          {
+            echo "healthy=$healthy"
+            echo "status=$status"
+            echo "db=$db"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Open or update the portal-down issue
+        if: steps.health.outputs.healthy != 'true'
+        env:
+          STATUS: ${{ steps.health.outputs.status }}
+          DB: ${{ steps.health.outputs.db }}
+        run: |
+          gh label create "$LABEL" --color B60205 \
+            --description "The portal API health check is failing" 2>/dev/null || true
+          message="The health check got HTTP $STATUS with db $DB from $HEALTH_URL ($RUN_URL). See \"When the health check fails\" in portal-api/README.md."
+          issue=$(gh issue list --label "$LABEL" --state open --limit 1 --json number --jq '.[0].number // empty')
+          if [ -n "$issue" ]; then
+            gh issue comment "$issue" --body "Still failing. $message"
+          else
+            gh issue create --label "$LABEL" --title "The portal API is down" --body "$message"
+          fi
+          exit 1
+
+      - name: Close the portal-down issue
+        if: steps.health.outputs.healthy == 'true'
+        run: |
+          for issue in $(gh issue list --label "$LABEL" --state open --json number --jq '.[].number'); do
+            gh issue close "$issue" --comment "Healthy again: HTTP 200 with db true ($RUN_URL)."
+          done

@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React from "react";
 import "./About.css";
 import ApplyNowButton from "./ApplyNowButton";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -13,10 +13,6 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 
 export default function About() {
-  useEffect(() => {
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }, []);
-
   return (
     <div className="about-page">
       {/* ===== HERO ===== */}

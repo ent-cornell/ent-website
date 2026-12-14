@@ -1,9 +1,8 @@
-import { alumni } from "../AlumniData";
-import { brotherhood, eboard } from "../BrothersData";
-import { studentventures } from "../StudentVenturesData";
+import { useMemo } from "react";
+import { PERSON_STATUS, classIndex, optionLabel } from "../../../portal-api/lib/schema.js";
+import { photoUrl } from "./api";
 import { pastEboards } from "./historyData";
-
-const roles = new Map(eboard.map((m) => [m.name, m.role]));
+import { usePortal } from "./PortalContext";
 
 // Majors are written freely ("ORIE, Business", "AEM/Entrepreneurship"), so the filter offers
 // fields of study instead. Someone with a double major appears under both.
@@ -26,7 +25,8 @@ const FIELDS = [
   ],
 ];
 
-// Hobbies are free text too ("Playing Basketball and Spikeball"), so they are grouped here.
+// Hobbies are free text too ("Playing Basketball and Spikeball"), so they are grouped here,
+// and so are the interests members tag themselves with.
 const INTERESTS = [
   [
     "Art & Making",
@@ -70,18 +70,27 @@ const matching = (groups, text) =>
   groups.filter(([, pattern]) => pattern.test(text)).map(([name]) => name);
 
 function fieldsOf(major) {
+  if (!major) return [];
   const fields = matching(FIELDS, major);
   return fields.length ? fields : ["Other"];
 }
 
-// A venture's founders are written "First Last & First Last".
-const venturesOf = (name) =>
-  studentventures.filter((v) => v.founder?.split(" & ").includes(name)).map((v) => v.title);
+// A tag that fits no group, like "Chess" before there was one, still counts on its own.
+function interestsOf({ hobbies, interests = [] }) {
+  const grouped = matching(INTERESTS, [hobbies, ...interests].filter(Boolean).join(". "));
+  const alone = interests.filter((tag) => !INTERESTS.some(([, pattern]) => pattern.test(tag)));
+  return [...new Set([...grouped, ...alone])];
+}
 
-const eboardsOf = (name) =>
-  pastEboards
-    .filter((e) => e.positions.some((p) => p.people.includes(name)))
-    .map((e) => e.semester);
+const SEASONS = ["Spring", "Summer", "Fall"];
+
+/** "Fall 2026" as a number that sorts semesters in order; 0 when it isn't one. */
+export function semesterRank(term) {
+  const match = /^(Spring|Summer|Fall)\s+(\d{4})$/i.exec(String(term ?? "").trim());
+  if (!match) return 0;
+  const season = SEASONS.findIndex((s) => s.toLowerCase() === match[1].toLowerCase());
+  return Number(match[2]) * 3 + season + 1;
+}
 
 // Accents are ignored: typing "jose" also finds the accented spelling.
 const plain = (text) =>
@@ -90,31 +99,69 @@ const plain = (text) =>
     .replace(/\p{Diacritic}/gu, "")
     .toLowerCase();
 
-function toPerson(member, pledgeClass, isAlum) {
-  const major = [member.major, member.minors].filter(Boolean).join("; ");
-  const role = roles.get(member.name);
-  const ventures = venturesOf(member.name);
+const unique = (list) => [...new Set(list.filter(Boolean))];
+
+/**
+ * An API person in the shape the directory shows. `current` is the newest e-board term: a
+ * position held then is the person's role.
+ */
+export function toPerson(person, data, current = currentTerm(data.people)) {
+  const major = [person.majors, person.minors].filter(Boolean).join("; ");
+  const positions = person.positions ?? [];
+  const role = current ? positions.find((p) => p.term === current)?.title : undefined;
+  const ventures = data.ventures
+    .filter((v) => v.founderIds?.includes(person.id))
+    .map((v) => v.name);
+  // E-boards from the profile and from the History page, which may know older ones.
+  const eboards = unique([
+    ...positions.map((p) => p.term),
+    ...pastEboards
+      .filter((e) => e.positions.some((p) => p.people.includes(person.name)))
+      .map((e) => e.semester),
+  ]).sort((a, b) => semesterRank(b) - semesterRank(a));
+  const statusLabel = optionLabel(PERSON_STATUS, person.status);
+  const industries = person.industries ?? [];
   return {
-    ...member,
+    id: person.id,
+    name: person.name,
+    email: person.email ?? null,
+    image: photoUrl(person.photo) ?? "/emblem.svg",
+    status: person.status,
+    statusLabel,
+    isAlum: person.status === "alumni",
+    hidden: Boolean(person.hidden),
+    year: person.gradYear ? String(person.gradYear) : null,
     major,
     role,
-    pledgeClass,
-    isAlum,
+    extra: [person.currentTitle, person.currentCompany].filter(Boolean).join(", ") || null,
+    pledgeClass: person.pledgeClass ?? null,
+    location: person.location ?? null,
+    involvement: person.involvement ?? null,
+    hobbies: person.hobbies ?? null,
+    industries,
     fields: fieldsOf(major),
-    interests: matching(INTERESTS, member.hobbies),
+    interests: interestsOf(person),
     ventures,
-    eboards: eboardsOf(member.name),
+    eboards,
     searchText: plain(
       [
-        member.name,
-        member.year,
+        person.name,
+        person.gradYear,
         major,
+        person.college,
         role,
-        pledgeClass,
-        isAlum && "alumni",
-        member.location,
-        member.involvement,
-        member.hobbies,
+        person.pledgeClass,
+        statusLabel,
+        person.location,
+        person.hometown,
+        person.headline,
+        person.currentTitle,
+        person.currentCompany,
+        person.involvement,
+        person.hobbies,
+        ...(person.interests ?? []),
+        ...industries,
+        ...(person.skills ?? []),
         ...ventures,
       ]
         .filter(Boolean)
@@ -123,80 +170,22 @@ function toPerson(member, pledgeClass, isAlum) {
   };
 }
 
-/** Everyone: active brothers and alumni, by name. */
-export const people = [
-  ...brotherhood.flatMap((group) =>
-    group.members.map((m) => toPerson(m, group.className.replace(/ Class$/, ""), false)),
-  ),
-  ...alumni.map((m) => toPerson(m, m.pledgeClass, true)),
-].sort((a, b) => a.name.localeCompare(b.name));
-
-const valuesOf = (get) => [...new Set(people.flatMap(get).filter(Boolean))];
-
-const CLASS_ORDER = ["Zeta", "Eta", "Theta", "Iota", "Kappa", "Lambda", "Mu", "Nu"];
-const classRank = (name) => (CLASS_ORDER.includes(name) ? CLASS_ORDER.indexOf(name) : Infinity);
-
-// Each filter's options come from the data. One with no data yet (location) isn't shown.
-export const FILTERS = [
-  {
-    id: "status",
-    label: "Status",
-    options: ["Active", "Alumni"],
-    get: (p) => [p.isAlum ? "Alumni" : "Active"],
-  },
-  { id: "year", label: "Year", options: valuesOf((p) => p.year).sort(), get: (p) => [p.year] },
-  {
-    id: "pledgeClass",
-    label: "Class",
-    options: valuesOf((p) => p.pledgeClass).sort((a, b) => classRank(a) - classRank(b)),
-    get: (p) => [p.pledgeClass],
-  },
-  { id: "field", label: "Major", options: valuesOf((p) => p.fields).sort(), get: (p) => p.fields },
-  {
-    id: "interest",
-    label: "Interest",
-    options: valuesOf((p) => p.interests).sort(),
-    get: (p) => p.interests,
-  },
-  {
-    id: "location",
-    label: "Location",
-    options: valuesOf((p) => p.location).sort(),
-    get: (p) => [p.location],
-  },
-].filter((filter) => filter.options.length > 0);
-
-/** People matching every word of `query` and every chosen filter. */
-export function findPeople(query, chosen) {
-  const words = plain(query).split(/\s+/).filter(Boolean);
-  return people.filter(
-    (p) =>
-      words.every((word) => p.searchText.includes(word)) &&
-      FILTERS.every(({ id, get }) => !chosen[id] || get(p).includes(chosen[id])),
-  );
+/** The newest term anyone held a position in, like "Fall 2026". */
+function currentTerm(people) {
+  const terms = people.flatMap((p) => (p.positions ?? []).map((pos) => pos.term));
+  return terms.filter(semesterRank).sort((a, b) => semesterRank(b) - semesterRank(a))[0] ?? null;
 }
 
-export const personNamed = (name) => people.find((p) => p.name === name);
-
-/** The people who share the most interests with `person`, best match first. */
-export function inCommonWith(person, limit = 4) {
-  return people
-    .filter((p) => p !== person)
-    .map((p) => ({ person: p, shared: p.interests.filter((i) => person.interests.includes(i)) }))
-    .filter(({ shared }) => shared.length > 1)
-    .sort((a, b) => b.shared.length - a.shared.length)
-    .slice(0, limit);
+// Classes go in Greek order; a name that isn't Greek letters goes after, by its own order.
+export function classRanker(classes) {
+  const order = new Map(classes.map((c) => [c.name, c.order]));
+  return (name) => {
+    if (!name) return Infinity;
+    const index = classIndex(name);
+    if (index >= 0) return index;
+    return 1000 + (order.get(name) ?? 999);
+  };
 }
-
-/** What the Connections graph can group people by. */
-export const CONNECTIONS = [
-  { id: "interests", label: "Interests", get: (p) => p.interests },
-  { id: "ventures", label: "Ventures", get: (p) => p.ventures },
-  { id: "majors", label: "Majors", get: (p) => p.fields },
-  { id: "classes", label: "Pledge class", get: (p) => (p.pledgeClass ? [p.pledgeClass] : []) },
-  { id: "years", label: "Class year", get: (p) => [p.year] },
-  { id: "eboards", label: "E-boards", get: (p) => p.eboards },
-];
 
 function inSections(list, keyOf, titleOf, compare) {
   const keys = [...new Set(list.map(keyOf))].sort(compare);
@@ -206,32 +195,126 @@ function inSections(list, keyOf, titleOf, compare) {
   }));
 }
 
-/** The ways to order the directory. Each one splits a list into titled sections. */
-export const SORTS = [
-  {
-    id: "year",
-    label: "Year",
-    sections: (list) =>
-      inSections(
-        list,
-        (p) => p.year,
-        (year) => `Class of ${year}`,
+// People without a year go last.
+const byYear = (a, b) => (a ?? "9999").localeCompare(b ?? "9999");
+
+/**
+ * The directory, built from the portal's data: everyone by name, the filters and the ways to
+ * order them. Filters only offer what the data has; one with nothing in it isn't shown.
+ */
+export function directoryFrom(data) {
+  const current = currentTerm(data.people);
+  const people = data.people
+    .map((p) => toPerson(p, data, current))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const classRank = classRanker(data.classes ?? []);
+  const valuesOf = (get) => unique(people.flatMap(get));
+  const statusOrder = PERSON_STATUS.map((s) => s.label);
+
+  const filters = [
+    {
+      id: "status",
+      label: "Status",
+      options: valuesOf((p) => p.statusLabel).sort(
+        (a, b) => statusOrder.indexOf(a) - statusOrder.indexOf(b),
       ),
-  },
-  {
-    id: "class",
-    label: "Class",
-    sections: (list) =>
-      inSections(
-        list,
-        (p) => p.pledgeClass ?? "",
-        (name) => (name ? `${name} Class` : "Class not recorded"),
-        (a, b) => classRank(a) - classRank(b),
-      ),
-  },
-  {
-    id: "name",
-    label: "Name",
-    sections: (list) => (list.length ? [{ title: "Everyone", people: list }] : []),
-  },
+      get: (p) => [p.statusLabel],
+    },
+    { id: "year", label: "Year", options: valuesOf((p) => p.year).sort(), get: (p) => [p.year] },
+    {
+      id: "pledgeClass",
+      label: "Class",
+      options: valuesOf((p) => p.pledgeClass).sort((a, b) => classRank(a) - classRank(b)),
+      get: (p) => [p.pledgeClass],
+    },
+    {
+      id: "field",
+      label: "Major",
+      options: valuesOf((p) => p.fields).sort(),
+      get: (p) => p.fields,
+    },
+    {
+      id: "industry",
+      label: "Industry",
+      options: valuesOf((p) => p.industries).sort(),
+      get: (p) => p.industries,
+    },
+    {
+      id: "interest",
+      label: "Interest",
+      options: valuesOf((p) => p.interests).sort(),
+      get: (p) => p.interests,
+    },
+    {
+      id: "location",
+      label: "Location",
+      options: valuesOf((p) => p.location).sort(),
+      get: (p) => [p.location],
+    },
+  ].filter((filter) => filter.options.length > 0);
+
+  const sorts = [
+    {
+      id: "year",
+      label: "Year",
+      sections: (list) =>
+        inSections(
+          list,
+          (p) => p.year,
+          (year) => (year ? `Class of ${year}` : "Year not recorded"),
+          byYear,
+        ),
+    },
+    {
+      id: "class",
+      label: "Class",
+      sections: (list) =>
+        inSections(
+          list,
+          (p) => p.pledgeClass ?? "",
+          (name) => (name ? `${name} Class` : "Class not recorded"),
+          (a, b) => classRank(a) - classRank(b),
+        ),
+    },
+    {
+      id: "name",
+      label: "Name",
+      sections: (list) => (list.length ? [{ title: "Everyone", people: list }] : []),
+    },
+  ];
+
+  /** People matching every word of `query` and every chosen filter. */
+  const find = (query, chosen) => {
+    const words = plain(query).split(/\s+/).filter(Boolean);
+    return people.filter(
+      (p) =>
+        words.every((word) => p.searchText.includes(word)) &&
+        filters.every(({ id, get }) => !chosen[id] || get(p).includes(chosen[id])),
+    );
+  };
+
+  return {
+    people,
+    filters,
+    sorts,
+    find,
+    named: (name) => people.find((p) => p.name === name),
+  };
+}
+
+/** The directory for the portal's current data. */
+export function useDirectory() {
+  const { data } = usePortal();
+  return useMemo(() => directoryFrom(data), [data]);
+}
+
+/** What the Connections graph can group people by. */
+export const CONNECTIONS = [
+  { id: "interests", label: "Interests", get: (p) => p.interests },
+  { id: "ventures", label: "Ventures", get: (p) => p.ventures },
+  { id: "majors", label: "Majors", get: (p) => p.fields },
+  { id: "industries", label: "Industries", get: (p) => p.industries },
+  { id: "classes", label: "Pledge class", get: (p) => (p.pledgeClass ? [p.pledgeClass] : []) },
+  { id: "years", label: "Class year", get: (p) => (p.year ? [p.year] : []) },
+  { id: "eboards", label: "E-boards", get: (p) => p.eboards },
 ];

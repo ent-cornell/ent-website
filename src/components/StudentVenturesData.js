@@ -1,6 +1,13 @@
-// Every venture founded by ENT members: the one list behind the Ventures page, the wall of
-// ventures on the home page and the member portal. Join founders with " & ", written as in
-// BrothersData.js or AlumniData.js. `category` and `link` are optional.
+// The ventures founded by ENT members that the site lists by hand: the wall of ventures on the
+// home page, and the Ventures page's fallback. That page shows the portal's public feed, where a
+// venture's founders choose to show it, an admin approves it before it first shows, and
+// unticking takes it off within a few minutes; this
+// list shows there only while the feed loads or when the portal can't be reached or lists none.
+// Its order also sets the page's: feed ventures named here come first, in this order (see
+// studentVenturesFeed.js). Join founders with " & ", written as in BrothersData.js. `link` and
+// `sectors` are optional. `sectors` takes up to three, most important first, from
+// VENTURE_SECTORS in portal-api/lib/schema.js (portal/ventureOptions.js explains each one);
+// the page's filters show a venture under each of its sectors.
 export const studentventures = [
   {
     title: "Sadie Bea Cakes",
@@ -9,7 +16,7 @@ export const studentventures = [
     img: "/studentbusinesses/SadieBeaCakes.webp",
     link: "https://www.instagram.com/sadiebeacakes?igsh=MXhlbGZhbTRka3pjOQ==",
     founder: "Sadie Schnierow",
-    category: "Food & Beverage",
+    sectors: ["Consumer goods"],
   },
   {
     title: "Clark",
@@ -18,7 +25,7 @@ export const studentventures = [
     img: "/studentbusinesses/Clark.webp",
     link: "https://monitoringthesituation.ai/accounts/login/?next=/home/new_conversation",
     founder: "Julius Behner",
-    category: "Tech",
+    sectors: ["AI", "Consumer apps", "Media"],
   },
   {
     title: "TalentTap",
@@ -27,7 +34,7 @@ export const studentventures = [
     img: "/studentbusinesses/TalentTap.webp",
     link: "http://www.talenttapcornell.com",
     founder: "Katie Perlitz",
-    category: "Tech",
+    sectors: ["Marketplaces", "Consumer apps"],
   },
   {
     title: "Stride",
@@ -36,16 +43,16 @@ export const studentventures = [
     img: "/studentbusinesses/StrideRunningCompany.webp",
     link: "https://www.instagram.com/striderunningcompany?igsh=MXFpY2p5aG0yb2x2NQ==",
     founder: "Brooke Wilcox & Kate Stiens",
-    category: "Fashion",
+    sectors: ["Consumer goods"],
   },
   {
     title: "Nishijin-Ori Mari",
     tagline: "Traditional Nishijin-ori textiles from Kyoto, modernized.",
     desc: "Nishijin-Ori Mari is a small entrepreneurial venture I started 6 years ago that modernized traditional Japanese textiles. It uses authentic Nishijin-ori fabric from Kyoto to create contemporary, travel-friendly accessories and souvenirs. The goal is to preserve cultural craftsmanship while making it accessible to a global audience through tourism-focused retail.",
-    img: "/studentbusinesses/Nishijin-Ori Mari.webp",
+    img: "/studentbusinesses/NishijinOriMari.webp",
     link: "https://rinn-premium.com/nishijinorikomono-mari/",
     founder: "Mariko Mita",
-    category: "Fashion",
+    sectors: ["Consumer goods"],
   },
   {
     title: "BUZZ",
@@ -54,7 +61,7 @@ export const studentventures = [
     img: "/studentbusinesses/Buzz.webp",
     link: "https://www.bringthebuzzover.com/",
     founder: "Melissa Chowdhury",
-    category: "Tech",
+    sectors: ["Marketplaces", "B2B", "Media"],
   },
   {
     title: "Pitch",
@@ -63,7 +70,7 @@ export const studentventures = [
     img: "/studentbusinesses/Pitch.webp",
     link: "https://pitch-your-sound.lovable.app/",
     founder: "Shannon Lin & Ewan Moss",
-    category: "Tech",
+    sectors: ["Media", "Consumer apps"],
   },
   {
     title: "DishPlay",
@@ -72,7 +79,7 @@ export const studentventures = [
     img: "/studentbusinesses/DishPlay.webp",
     link: "http://www.dishplay.ai",
     founder: "Sebastian Dominguez",
-    category: "Tech",
+    sectors: ["B2B", "AI"],
   },
   {
     title: "SmartSip",
@@ -81,7 +88,7 @@ export const studentventures = [
     img: "/studentbusinesses/SmartSip.webp",
     link: "",
     founder: "Diya Sheth",
-    category: "Tech",
+    sectors: ["Healthcare", "Deeptech"],
   },
   {
     title: "Ava Grace Sannino Jazz Bar",
@@ -90,7 +97,7 @@ export const studentventures = [
     img: "/studentbusinesses/AvaSanninoVineyard.webp",
     link: "SanninoVineyard.com",
     founder: "Ava Grace Sannino",
-    category: "Food & Beverage",
+    sectors: ["Hospitality"],
   },
   {
     title: "AnchorSmart",
@@ -99,7 +106,7 @@ export const studentventures = [
     img: "/studentbusinesses/AnchorSmart.webp",
     link: "https://anchor-smart-sea.lovable.app/",
     founder: "Alix Martini",
-    category: "Tech",
+    sectors: ["Marketplaces", "B2B"],
   },
   {
     title: "Ellie Grace",
@@ -108,7 +115,7 @@ export const studentventures = [
     img: "/studentbusinesses/EllieGrace.webp",
     link: "https://www.instagram.com/elliegrace.co/",
     founder: "Ellie Park",
-    category: "Fashion",
+    sectors: ["Consumer goods"],
   },
   {
     title: "Oatful",
@@ -117,7 +124,7 @@ export const studentventures = [
     img: "/studentbusinesses/Oatful.webp",
     link: "https://shopoatful.com/",
     founder: "Yara Mersi",
-    category: "Food & Beverage",
+    sectors: ["Consumer goods"],
   },
   {
     title: "Discount City Fireworks",
@@ -126,7 +133,7 @@ export const studentventures = [
     img: "/studentbusinesses/DiscountCityFireworks.webp",
     link: "https://discount-city-fireworks.business.site/",
     founder: "Conrad Hamilton",
-    category: "Retail",
+    sectors: ["Consumer goods"],
   },
   {
     title: "Afritrip Advisors",
@@ -135,7 +142,7 @@ export const studentventures = [
     img: "/studentbusinesses/AfritripAdvisors.webp",
     link: "https://www.afritripmorocco.com/",
     founder: "Ghali Jorio",
-    category: "Travel",
+    sectors: ["Hospitality"],
   },
   {
     title: "Collegetown Jazz Club",
@@ -144,7 +151,7 @@ export const studentventures = [
     img: "/studentbusinesses/CollegetownJazzClub.webp",
     link: "https://www.instagram.com/collegetownjazzclub/",
     founder: "Kaitlyn Clarke",
-    category: "Food & Beverage",
+    sectors: ["Hospitality"],
   },
   {
     title: "Jaden",
@@ -153,7 +160,7 @@ export const studentventures = [
     img: "/studentbusinesses/Jaden.webp",
     link: "https://jaden-technology.com/",
     founder: "Kaitlyn Clarke",
-    category: "Tech",
+    sectors: ["Consumer goods", "Deeptech"],
   },
   {
     title: "Crescendo",
@@ -162,7 +169,7 @@ export const studentventures = [
     img: "/studentbusinesses/Crescendo.webp",
     link: "",
     founder: "Olivia Buvanova",
-    category: "Tech",
+    sectors: ["Education", "Consumer apps"],
   },
   {
     title: "TennisB&B",
@@ -171,7 +178,7 @@ export const studentventures = [
     img: "/studentbusinesses/TennisBnB.webp",
     link: "",
     founder: "Finn Clancy",
-    category: "Travel",
+    sectors: ["Marketplaces", "Hospitality"],
   },
   {
     title: "Syndeo",
@@ -180,7 +187,7 @@ export const studentventures = [
     img: "/studentbusinesses/Syndeo.webp",
     link: "https://www.linkedin.com/in/jackson-hutchison-564641312",
     founder: "Jackson Hutchison",
-    category: "Tech",
+    sectors: ["B2B", "Consumer apps"],
   },
   {
     title: "The Outdoor Wholesaler",
@@ -189,7 +196,7 @@ export const studentventures = [
     img: "/studentbusinesses/TheOutdoorWholesaler.webp",
     link: "https://www.instagram.com/theoutdoorwholesaler/",
     founder: "Dylan Seale",
-    category: "Tech",
+    sectors: ["Marketplaces", "B2B"],
   },
   {
     title: "spekld",
@@ -198,7 +205,7 @@ export const studentventures = [
     img: "/studentbusinesses/Spekld.webp",
     link: "https://www.instagram.com/spekldbutter/",
     founder: "Jonah Gershon",
-    category: "Food & Beverage",
+    sectors: ["Consumer goods"],
   },
   {
     title: "Teks",
@@ -207,7 +214,7 @@ export const studentventures = [
     img: "/studentbusinesses/Teks.webp",
     link: "https://trackteks.com/products/teks-spike-covers-v0",
     founder: "Rachel Bonnet",
-    category: "Fashion",
+    sectors: ["Consumer goods"],
   },
   {
     title: "N1X",
@@ -216,7 +223,7 @@ export const studentventures = [
     img: "/studentbusinesses/N1X.webp",
     link: "https://www.n1x.ai",
     founder: "Sebastian Dominguez",
-    category: "Tech",
+    sectors: ["AI", "B2B"],
   },
   {
     title: "Hotake",
@@ -225,7 +232,7 @@ export const studentventures = [
     img: "/studentbusinesses/Hotake.webp",
     link: "https://www.hotake.tech",
     founder: "Kate Sahin",
-    category: "Tech",
+    sectors: ["AI", "B2B", "Healthcare"],
   },
   {
     title: "Tempest",

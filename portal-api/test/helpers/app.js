@@ -1,0 +1,151 @@
+// The portal API wired to the in-memory store, a clock the test controls and a local Google key,
+// with helpers that call it the way the site does (X-ENT-Portal: 1, JSON bodies, the session
+// cookie). No database and no network.
+import { createHandler } from "../../lib/app.js";
+import { hashPassword } from "../../lib/auth/password.js";
+import {
+  SESSION_COOKIE,
+  activePasswordHash,
+  createSessionPayload,
+  passwordStamp,
+  signSession,
+} from "../../lib/auth/session.js";
+import { loadConfig } from "../../lib/config.js";
+import { newRecordId, randomChars } from "../../lib/ids.js";
+import { createGoogle } from "./google.js";
+import { createCaller } from "./http.js";
+import { createMemoryStore } from "./memoryStore.js";
+
+export const BROTHER_PASSWORD = "brother-password-for-tests";
+export const ADMIN_PASSWORD = "admin-password-for-tests";
+export const SESSION_SECRET = "a-session-secret-for-tests-only-0123456789";
+export const GOOGLE_CLIENT_ID = "test-client.apps.googleusercontent.com";
+export const SITE_ORIGIN = "https://www.entcornell.com";
+const START = new Date("2026-12-13T15:00:00.000Z");
+
+// Cheap scrypt parameters so tests stay fast; production uses DEFAULT_SCRYPT.
+export const TEST_SCRYPT = { N: 1024, r: 8, p: 1 };
+
+let hashes = null;
+
+function testHashes() {
+  hashes ??= Promise.all([
+    hashPassword(BROTHER_PASSWORD, TEST_SCRYPT),
+    hashPassword(ADMIN_PASSWORD, TEST_SCRYPT),
+  ]).then(([brother, admin]) => ({ brother, admin }));
+  return hashes;
+}
+
+export async function testEnv(overrides = {}) {
+  const { brother, admin } = await testHashes();
+  const env = {
+    DATABASE_URL: "postgres://test:test@127.0.0.1:5999/unused",
+    PORTAL_SESSION_SECRET: SESSION_SECRET,
+    PORTAL_PASSWORD_HASH: brother,
+    PORTAL_ADMIN_PASSWORD_HASH: admin,
+    GOOGLE_CLIENT_ID,
+    ...overrides,
+  };
+  return Object.fromEntries(Object.entries(env).filter(([, value]) => value !== undefined));
+}
+
+// `store` shares another test app's store, as two deployments share one database. `blob` is
+// the backups' blob client (test/helpers/blob.js).
+export async function createTestApp({
+  env = {},
+  getStore,
+  store: shared,
+  now: start = START,
+  blob,
+} = {}) {
+  const clock = { now: new Date(start) };
+  const now = () => new Date(clock.now);
+  const store = shared ?? createMemoryStore({ now });
+  const config = loadConfig(await testEnv(env));
+  const google = await createGoogle({ audience: GOOGLE_CLIENT_ID, now });
+  const handle = createHandler({
+    getStore: getStore ?? (async () => store),
+    getConfig: () => config,
+    now,
+    google: { jwks: google.jwks, issuer: google.issuer },
+    getBlob: async () => blob,
+  });
+
+  const { call, login } = createCaller(handle);
+
+  // A password or admin session is stamped with the password hash in force, as at login.
+  async function sessionCookie({ kind = "account", accountId, inviteId } = {}) {
+    const settings = await store.settings.get();
+    const hash = kind === "account" ? null : activePasswordHash(kind, settings, config);
+    const payload = createSessionPayload({
+      kind,
+      accountId,
+      inviteId,
+      pw: hash ? passwordStamp(SESSION_SECRET, hash) : undefined,
+      epoch: settings.sessionEpoch,
+      now: now(),
+    });
+    return `${SESSION_COOKIE}=${signSession(payload, SESSION_SECRET)}`;
+  }
+
+  function addPerson(fields = {}) {
+    const record = { id: newRecordId("people"), name: "Test Brother", status: "active", ...fields };
+    return store.create("people", record, { actor: "Seed" });
+  }
+
+  function addRecord(collection, fields) {
+    return store.create(collection, { id: newRecordId(collection), ...fields }, { actor: "Seed" });
+  }
+
+  function addAccount(fields = {}) {
+    const id = randomChars(8);
+    return store.accounts.create({
+      googleSub: `google-${id}`,
+      email: `${id}@example.com`,
+      emailVerified: true,
+      name: `Member ${id}`,
+      pictureUrl: null,
+      personId: null,
+      role: "member",
+      status: "active",
+      verifiedVia: "admin",
+      requestNote: null,
+      ...fields,
+    });
+  }
+
+  // An active account linked to a new person, and a cookie for it.
+  async function member({ person = {}, account = {} } = {}) {
+    const record = await addPerson(person);
+    const created = await addAccount({ personId: record.id, ...account });
+    return {
+      person: record,
+      account: created,
+      cookie: await sessionCookie({ accountId: created.id }),
+    };
+  }
+
+  async function adminAccount(options = {}) {
+    return member({ ...options, account: { role: "admin", ...options.account } });
+  }
+
+  function advance(seconds) {
+    clock.now = new Date(clock.now.getTime() + seconds * 1000);
+  }
+
+  return {
+    call,
+    login,
+    sessionCookie,
+    addPerson,
+    addRecord,
+    addAccount,
+    member,
+    adminAccount,
+    advance,
+    now,
+    store,
+    config,
+    google,
+  };
+}

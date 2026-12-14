@@ -1,0 +1,11 @@
+# What `vercel deploy` uploads from this folder: only what the function runs. Everything else
+# stays local, in particular .env.local (secrets), node_modules, tests and the dev scripts.
+# public/ holds only robots.txt: when a project has a public folder, Vercel serves that folder as
+# its static files instead of everything uploaded, so the function's source is never served.
+/*
+!/api
+!/lib
+!/public
+!/package.json
+!/package-lock.json
+!/vercel.json
