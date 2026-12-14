@@ -7,6 +7,7 @@ import { SESSION_COOKIE, createSessionPayload, signSession } from "../../lib/aut
 import { loadConfig } from "../../lib/config.js";
 import { newRecordId, randomChars } from "../../lib/ids.js";
 import { createGoogle } from "./google.js";
+import { createCaller } from "./http.js";
 import { createMemoryStore } from "./memoryStore.js";
 
 export const BROTHER_PASSWORD = "brother-password-for-tests";
@@ -42,12 +43,6 @@ export async function testEnv(overrides = {}) {
   return Object.fromEntries(Object.entries(env).filter(([, value]) => value !== undefined));
 }
 
-// The value of the session cookie a response sets ("ent_portal=…" for a Cookie header), or null.
-function sessionCookieFrom(headers) {
-  const cookie = headers.getSetCookie().find((line) => line.startsWith(`${SESSION_COOKIE}=`));
-  return cookie ? cookie.split(";")[0] : null;
-}
-
 export async function createTestApp({ env = {}, getStore, now: start = START } = {}) {
   const clock = { now: new Date(start) };
   const now = () => new Date(clock.now);
@@ -61,44 +56,7 @@ export async function createTestApp({ env = {}, getStore, now: start = START } =
     google: { jwks: google.jwks, issuer: google.issuer },
   });
 
-  // Calls the API. `headers` entries set to null are removed (to drop X-ENT-Portal); `raw` sends
-  // bytes or text as is; `url` replaces the request URL entirely.
-  async function call(method, route, options = {}) {
-    const { body, raw, headers = {}, cookie, url } = options;
-    const sent = new Headers({ "X-ENT-Portal": "1" });
-    for (const [name, value] of Object.entries(headers)) {
-      if (value === null) sent.delete(name);
-      else sent.set(name, value);
-    }
-    if (cookie) sent.set("Cookie", cookie);
-    let payload;
-    if (raw !== undefined) {
-      payload = raw;
-    } else if (body !== undefined) {
-      payload = JSON.stringify(body);
-      if (!sent.has("content-type")) sent.set("Content-Type", "application/json");
-    }
-    const target = url ?? `https://portal.test/api/portal/${route}`;
-    const response = await handle(new Request(target, { method, headers: sent, body: payload }));
-    const bytes = Buffer.from(await response.arrayBuffer());
-    const text = bytes.toString("utf8");
-    let json = null;
-    if ((response.headers.get("content-type") ?? "").includes("application/json")) {
-      json = JSON.parse(text);
-    }
-    return {
-      status: response.status,
-      headers: response.headers,
-      json,
-      bytes,
-      cookie: sessionCookieFrom(response.headers),
-    };
-  }
-
-  async function login(password) {
-    const result = await call("POST", "auth/login", { body: { password } });
-    return result.cookie;
-  }
+  const { call, login } = createCaller(handle);
 
   async function sessionCookie({ kind = "account", accountId, inviteId } = {}) {
     const { sessionEpoch } = await store.settings.get();
