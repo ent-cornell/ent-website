@@ -25,9 +25,11 @@ export class PortalError extends Error {
   }
 }
 
-async function request(method, path, { body, version } = {}) {
+async function request(method, path, { body, file, version } = {}) {
   const headers = { "X-ENT-Portal": "1", Accept: "application/json" };
-  if (body !== undefined) headers["Content-Type"] = "application/json";
+  // A file goes as its own bytes (POST /photos), anything else as JSON.
+  if (file !== undefined) headers["Content-Type"] = file.type || "application/octet-stream";
+  else if (body !== undefined) headers["Content-Type"] = "application/json";
   if (version !== undefined && version !== null) headers["If-Match"] = String(version);
 
   let response;
@@ -36,7 +38,7 @@ async function request(method, path, { body, version } = {}) {
       method,
       headers,
       credentials: "same-origin",
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: file ?? (body === undefined ? undefined : JSON.stringify(body)),
     });
   } catch {
     throw new PortalError("Can't reach the portal. Check your connection and try again.");
@@ -65,6 +67,8 @@ export const api = {
   patch: (path, body, { version } = {}) => request("PATCH", path, { body, version }),
   put: (path, body) => request("PUT", path, { body }),
   del: (path) => request("DELETE", path),
+  // Sends an image as the body: `const { photo } = await api.upload("photos", file)`.
+  upload: (path, file) => request("POST", path, { file }),
 };
 
 /** The address of a person's photo or a venture's logo: a site image or an upload. */

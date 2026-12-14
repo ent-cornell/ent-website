@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { PortalError, api, photoUrl } from "./api";
+import { api, photoUrl } from "./api";
 import { usePortal } from "./PortalContext";
 import { programName, sectorsOf, statusOf } from "./ventureFilters";
 import {
@@ -80,23 +80,8 @@ function changes(values, original) {
 
 // api.js only sends JSON, and POST /photos takes the image itself as the body.
 async function uploadLogo(file) {
-  let response;
-  try {
-    response = await fetch("/api/portal/photos", {
-      method: "POST",
-      headers: { "X-ENT-Portal": "1", "Content-Type": file.type, Accept: "application/json" },
-      credentials: "same-origin",
-      body: file,
-    });
-  } catch {
-    throw new PortalError("Can't reach the portal. Check your connection and try again.");
-  }
-  const payload = await response.json().catch(() => null);
-  if (response.ok) return payload.photo;
-  throw new PortalError(payload?.error?.message || "That logo didn't upload. Try again.", {
-    status: response.status,
-    code: payload?.error?.code || "server_error",
-  });
+  const { photo } = await api.upload("photos", file);
+  return photo;
 }
 
 function FieldError({ id, error }) {

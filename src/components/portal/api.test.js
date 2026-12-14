@@ -43,6 +43,18 @@ describe("api", () => {
     expect(del.method).toBe("DELETE");
   });
 
+  it("uploads a file as its own bytes with its type", async () => {
+    const fetch = stubFetch(json({ photo: "upload:abcdefghijklmnopqrstuv" }, 201));
+    const file = new File(["fake"], "logo.png", { type: "image/png" });
+    expect(await api.upload("photos", file)).toEqual({ photo: "upload:abcdefghijklmnopqrstuv" });
+    const [url, init] = fetch.mock.calls[0];
+    expect(url).toBe("/api/portal/photos");
+    expect(init.method).toBe("POST");
+    expect(init.headers["X-ENT-Portal"]).toBe("1");
+    expect(init.headers["Content-Type"]).toBe("image/png");
+    expect(init.body).toBe(file);
+  });
+
   it("throws the API's error with its code, fields and wait", async () => {
     stubFetch(
       json(
