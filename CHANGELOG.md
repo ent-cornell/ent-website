@@ -495,6 +495,10 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 
 ### Fixed
 
+- A tab opened before a deploy went blank when it then opened a page that loads on demand (a
+  brother's page, the portal), because that page's file from the old build was gone. It now
+  reloads once and gets the new build (`src/reloadAfterDeploy.js`).
+- Three newsletter article links in `NewsletterData.js` started with a space.
 - A card on `/brothers` with no photo shows the club's emblem whole and centered, instead of
   cropped to fill the box like a photo. The Account page's card preview does the same.
 - A pledge class shows under one heading on `/brothers` however the portal spells it ("Kappa",

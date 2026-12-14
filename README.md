@@ -596,6 +596,10 @@ flowchart LR
    and check the pages you changed.
 5. **Squash merge.** `main` is production: the merge publishes the site.
 
+A tab that was open before the deploy keeps the old build. When it opens a page that loads on
+demand (a brother's page, the portal), that page's file from the old build is gone, so
+`src/reloadAfterDeploy.js` reloads the tab once to get the new build.
+
 `vercel.json` tells Vercel to build with `npm run build` into `dist/` and to send every route
 but `/api/…` to `index.html`, so links like `/brothers` work when opened directly (files in
 `public/` are served first). Before that, it sends every path under `/api/portal/`, with or
