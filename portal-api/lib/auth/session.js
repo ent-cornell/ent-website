@@ -4,6 +4,7 @@
 // can take the invite's pledge class. Bumping settings.sessionEpoch signs everyone out.
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { serializeCookie } from "../http/cookies.js";
+import { ACCOUNT_ID, INVITE_ID } from "../ids.js";
 
 export const SESSION_COOKIE = "ent_portal";
 const SESSION_PATH = "/api/portal";
@@ -16,8 +17,6 @@ export const SESSION_TTL = {
 };
 
 const TOKEN = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
-const ACCOUNT_ID = /^a_[a-z0-9]{10}$/;
-const INVITE_ID = /^inv_[a-z0-9]{10}$/;
 const MAX_TOKEN_LENGTH = 1024;
 const CLOCK_SKEW_SECONDS = 60;
 

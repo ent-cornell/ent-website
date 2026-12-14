@@ -1,7 +1,7 @@
 // Google sign-in accounts. An account may link to one person; "claimed" on a person means
 // an active account links to them.
+import { prefixedId } from "../ids.js";
 import { StoreError, invalid, notFound, versionConflict } from "./errors.js";
-import { randomId } from "./ids.js";
 import { checkRefs } from "./records.js";
 import { insertRow, isPlainObject, iso, unknownKeys, updateRow } from "./sql.js";
 
@@ -85,7 +85,7 @@ export function accountMethods(ctx) {
       (key) => input[key] === undefined || input[key] === null || input[key] === "",
     );
     if (missing.length > 0) throw invalid("Required fields are empty.", { fields: missing });
-    const id = input.id ?? randomId("a");
+    const id = input.id ?? prefixedId("a");
     const columns = [{ column: "id", type: "text", value: id }, ...toColumns(input)];
     return ctx.transaction(async (db) => {
       await checkPerson(db, input.personId);

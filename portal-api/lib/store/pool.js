@@ -4,7 +4,7 @@ import { attachDatabasePool } from "@vercel/functions";
 import pg from "pg";
 
 // The local container from compose.yaml (dev-only credentials, bound to 127.0.0.1).
-const DEFAULT_DATABASE_URL = "postgres://ent:ent@127.0.0.1:5433/ent_portal";
+export const DEFAULT_DATABASE_URL = "postgres://ent:ent@127.0.0.1:5433/ent_portal";
 
 // An explicit URL wins, then DATABASE_URL. The local default never applies on Vercel, where
 // a missing DATABASE_URL is a configuration error.

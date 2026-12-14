@@ -11,8 +11,8 @@
 //   DATABASE_URL                Postgres (required on Vercel; local default otherwise)
 import { randomBytes } from "node:crypto";
 import { parsePasswordHash } from "./auth/password.js";
+import { DEFAULT_DATABASE_URL } from "./store/pool.js";
 
-export const DEFAULT_DATABASE_URL = "postgres://ent:ent@127.0.0.1:5433/ent_portal";
 const DEFAULT_PUBLIC_URL = "https://www.entcornell.com";
 const DEFAULT_ORIGINS = ["https://www.entcornell.com", "https://entcornell.com"];
 const LOCAL_ORIGINS = ["http://localhost:3000", "http://127.0.0.1:3000"];

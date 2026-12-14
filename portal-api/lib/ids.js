@@ -1,5 +1,6 @@
-// Ids and tokens. Record ids follow schema.js (`p_k3x9m2q7wd`): the collection's prefix and 10
-// characters from [a-z0-9], each drawn with randomInt so every character is equally likely.
+// Ids and tokens, shared by the API and the store. Record ids follow schema.js (`p_k3x9m2q7wd`):
+// the collection's prefix and 10 characters from [a-z0-9], each drawn with randomInt so every
+// character is equally likely. Accounts (`a_`) and invites (`inv_`) use the same shape.
 import { createHash, randomBytes, randomInt } from "node:crypto";
 import { ID_PREFIX } from "./schema.js";
 
@@ -17,8 +18,12 @@ export function randomChars(length = 10) {
   return out;
 }
 
+export function prefixedId(prefix) {
+  return `${prefix}_${randomChars()}`;
+}
+
 export function newRecordId(collection) {
-  return `${ID_PREFIX[collection]}_${randomChars()}`;
+  return prefixedId(ID_PREFIX[collection]);
 }
 
 // One collection's id pattern, so a people ref can't hold a venture id.

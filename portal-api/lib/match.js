@@ -10,7 +10,7 @@
 // Hidden and deleted people, the person themselves and contacts marked doNotContact never
 // appear, and nobody with a score of 0 does.
 import { CONTACT_CATEGORIES, OPEN_TO, optionLabel } from "./schema.js";
-import { effectiveFamilies } from "./lineage.js";
+import { byText, effectiveFamilies } from "./lineage.js";
 
 export const WEIGHTS = {
   industry: 3,
@@ -91,8 +91,6 @@ const norm = (value) =>
     .trim()
     .toLowerCase()
     .replace(/\s+/g, " ");
-
-const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
 function words(text) {
   return new Set(

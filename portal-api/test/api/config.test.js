@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_DATABASE_URL, loadConfig } from "../../lib/config.js";
+import { loadConfig } from "../../lib/config.js";
+import { DEFAULT_DATABASE_URL } from "../../lib/store/pool.js";
 import { testEnv } from "../helpers/app.js";
 
 describe("loadConfig", () => {

@@ -1,7 +1,8 @@
 // Where each collection lives in Postgres, derived from the field specs in lib/schema.js.
 // A new schema field needs a migration (its column is the snake_case of the field name) and,
 // at most, one line in the maps below. The tests compare this mapping with the database.
-import { COLLECTIONS, ID_PREFIX, SCHEMA } from "../schema.js";
+import { recordIdPattern } from "../ids.js";
+import { COLLECTIONS, SCHEMA } from "../schema.js";
 
 // Tables named differently from their collection.
 const TABLE_NAMES = { classes: "pledge_classes" };
@@ -104,7 +105,7 @@ function buildCollection(collection) {
   return {
     collection,
     table,
-    idPattern: new RegExp(`^${ID_PREFIX[collection]}_[a-z0-9]{10}$`),
+    idPattern: recordIdPattern(collection),
     fields,
     byName: new Map(fields.map((field) => [field.name, field])),
   };

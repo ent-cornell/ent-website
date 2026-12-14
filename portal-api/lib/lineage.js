@@ -6,7 +6,8 @@ const norm = (value) =>
     .trim()
     .replace(/\s+/g, " ");
 
-const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+// Plain code-point order: the same on every machine, unlike localeCompare.
+export const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
 // The family each person belongs to: their own family name, else their big's, up the line.
 // Returns a Map of id → name or null. A loop (which the database prevents) just ends the walk.

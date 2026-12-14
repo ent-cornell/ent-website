@@ -1,6 +1,6 @@
 // Invite links. Only the sha256 of a token is stored, and no method ever returns it.
+import { prefixedId } from "../ids.js";
 import { invalid, notFound } from "./errors.js";
-import { randomId } from "./ids.js";
 import { checkRefs } from "./records.js";
 import { insertRow, isPlainObject, iso, optionalString, toDate, unknownKeys } from "./sql.js";
 
@@ -65,7 +65,7 @@ export function inviteMethods(ctx) {
     if (!isPlainObject(fields)) throw invalid("Expected invite fields.", {});
     const unknown = unknownKeys(fields, CREATABLE);
     if (unknown.length > 0) throw invalid("Unknown fields.", { fields: unknown });
-    const id = randomId("inv");
+    const id = prefixedId("inv");
     const columns = [{ column: "id", type: "text", value: id }, ...inviteColumns(fields)];
     return ctx.transaction(async (db) => {
       if (fields.personId) {

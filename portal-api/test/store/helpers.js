@@ -2,8 +2,7 @@
 // store does not offer, and empty tables before every case. All data here is made up.
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach } from "vitest";
-import { ID_PREFIX } from "../../lib/schema.js";
-import { randomId } from "../../lib/store/ids.js";
+import { newRecordId } from "../../lib/ids.js";
 import { createStore } from "../../lib/store/index.js";
 import { assertTestDatabase } from "../test-database.js";
 
@@ -32,7 +31,7 @@ export function testDatabase() {
 }
 
 export function newId(collection) {
-  return randomId(ID_PREFIX[collection]);
+  return newRecordId(collection);
 }
 
 // The smallest valid record of each collection.
