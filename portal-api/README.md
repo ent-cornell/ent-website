@@ -908,6 +908,53 @@ To restore it:
   database are skipped, so restore a deleted record from the admin page first if it should come
   back. Take an export first.
 
+### Semester update
+
+Member statuses move on their own as semesters end, with nobody running anything
+(`lib/semester.js`, run by `lib/store/semester.js` on Postgres). Two rules, with dates in
+America/New_York:
+
+1. **End of the new member semester.** When a pledge class's semester ends, that class's new
+   members (status `new_member`, pledge class equal to the class's name in any case) become
+   active brothers. The semester comes from the class in the pledge classes collection (Admin,
+   Pledge classes): Fall YYYY ends on January 1 of YYYY+1, Spring YYYY on June 1 of YYYY and
+   Summer YYYY on September 1 of YYYY. A class with no semester, or one that does not read as a
+   season and a year, is skipped.
+2. **Graduation.** On June 1 of a person's graduation year (`gradYear`), a current member (new
+   member, active or away) becomes alumni. People with no graduation year never change. This
+   rule applies after the first in the same run, so a new member who graduates that day ends up
+   alumni. Alumni leave the Brothers page, and their card's approval goes with the move, so if
+   an admin moves someone back their card waits for approval again.
+
+When it runs: before the first API request of each day that uses the database. There is no
+cron and no setting for it. The day the rules last ran is the `semester_last_run` row in
+`settings`; a run applies only the rule dates after that day, up to and including today, so
+each date applies once and a missed week or year catches up on the next request. One
+transaction locks that row and updates it only while it still holds the day just read, so with
+several instances at once only one applies a day. Each instance also remembers the day it
+checked, so the day's other requests never ask the database. A failed run is logged
+(`portal: semester update failed`) and the request is served anyway; the next request tries
+again. A move changes only the status (and the author, `semester update`), and only for people
+still in a status the rule moves, so an admin's later change stays: a fifth-year senior an admin
+moves back to active after June 1 stays active.
+
+The very first run, on a database that never ran it, stores today and changes nobody. Statuses
+before that day are the admins' to set.
+
+Every run that moves someone writes one audit entry, action `people.semester`, actor
+`semester update`, with the ids moved to alumni (`details.alumni`) and to active
+(`details.active`) and the dates applied (`details.dates`). The Admin page's audit log names it
+"Semester update".
+
+For it to work, people need a graduation year, and each pledge class needs a row in Admin,
+Pledge classes with its semester. That section lists the class names people carry that have no
+row yet, and warns about a class whose semester it can't read.
+
+After each January 1 and June 1 (and September 1 when there was a summer class), an admin
+checks the audit log's "Semester update" entry: the right new members are active, the
+graduating class is alumni, and anyone staying on (a fifth year, someone graduating late) is
+moved back by hand, which then sticks.
+
 ### Brothers page
 
 The public Brothers page showed `src/components/BrothersData.js` until the portal could list
@@ -1090,3 +1137,6 @@ what it answers:
       after 60 days without activity, so re-enable it from the Actions tab when it shows as
       disabled.
 - [ ] Dependabot pull requests are merged, not left open.
+- [ ] After each January 1 and June 1, the audit log has a "Semester update" entry that moved
+      the right people, every pledge class in Admin, Pledge classes has its semester, and the
+      new class is added with its semester ([Semester update](#semester-update)).

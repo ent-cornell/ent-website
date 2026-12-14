@@ -454,6 +454,65 @@ describe("Admin tools", () => {
     expect(screen.queryByRole("button", { name: "Show older" })).toBeNull();
   });
 
+  it("names the semester update in the audit log", async () => {
+    openAdmin("audit", {
+      "GET admin/audit": {
+        entries: [
+          {
+            id: 7,
+            at: "2027-06-01T04:00:00.000Z",
+            actor: "semester update",
+            action: "people.semester",
+            collection: "people",
+            recordId: null,
+            details: { alumni: ["p_patexample", "p_samexample"], active: ["p_alexadmin"] },
+          },
+        ],
+      },
+    });
+    expect(await screen.findByText("Semester update")).toBeInTheDocument();
+    expect(
+      screen.getByText("Moved 2 people to alumni and 1 new member to active"),
+    ).toBeInTheDocument();
+  });
+
+  it("adds a pledge class with its semester and saves a class's semester", async () => {
+    const { fetch, user } = openAdmin("classes", {
+      "GET bootstrap": {
+        ...BOOTSTRAP,
+        people: [...BOOTSTRAP.people, { ...person("p_newone0000", "New One"), pledgeClass: "Pi" }],
+        classes: [{ id: "k_omicron000", name: "Omicron", version: 2 }],
+        suggestedNextClass: "Pi",
+      },
+      "POST classes": (init) =>
+        json({ item: { id: "k_pi00000000", ...JSON.parse(init.body) } }, 201),
+      "PATCH classes/k_omicron000": (init) => json({ item: JSON.parse(init.body) }),
+    });
+    expect(await screen.findByRole("heading", { name: "Pledge classes" })).toBeInTheDocument();
+    expect(screen.getByText(/Named on people but not added yet: Pi\./)).toBeInTheDocument();
+    expect(screen.getByText(/stay new members/)).toBeInTheDocument();
+    const form = screen.getByRole("heading", { name: "Add a class" }).closest("form");
+    expect(within(form).getByLabelText("Name")).toHaveValue("Pi");
+    const semester = within(form).getByLabelText("Semester");
+    await user.clear(semester);
+    await user.type(semester, "Spring 2027");
+    await user.click(within(form).getByRole("button", { name: "Add class" }));
+    await waitFor(() =>
+      expect(calls(fetch, "POST classes")[0]?.body).toEqual({
+        name: "Pi",
+        semester: "Spring 2027",
+      }),
+    );
+    const row = screen.getByRole("list", { name: "Pledge classes" });
+    await user.type(within(row).getByLabelText("Semester"), "Fall 2026");
+    await user.click(within(row).getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(calls(fetch, "PATCH classes/k_omicron000")[0]?.body).toEqual({
+        semester: "Fall 2026",
+      }),
+    );
+  });
+
   it("saves the export as a JSON file", async () => {
     // jsdom has no object URLs.
     const createObjectURL = vi.fn(() => "blob:made-up");
