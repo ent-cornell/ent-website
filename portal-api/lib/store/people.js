@@ -50,12 +50,13 @@ export function peopleMethods(ctx) {
   }
 
   // The member confirmed their profile: nothing on it is unconfirmed enrichment any more.
-  async function setReviewed(personId, { actor } = {}) {
+  async function setReviewed(personId, { actor, actorPersonId, actorAccountId } = {}) {
     return ctx.transaction(async (db) => {
       const { rowCount } = await db.query(
-        "update people set reviewed_at = now(), enriched_fields = '{}', updated_by = $2 " +
+        "update people set reviewed_at = now(), enriched_fields = '{}', updated_by = $2, " +
+          "updated_by_person_id = $3, updated_by_account_id = $4 " +
           "where id = $1 and deleted_at is null",
-        [personId, actor ?? null],
+        [personId, actor ?? null, actorPersonId ?? null, actorAccountId ?? null],
       );
       if (rowCount === 0) throw recordNotFound("people", personId);
       return readOne(db, people, personId);
@@ -67,5 +68,14 @@ export function peopleMethods(ctx) {
     return rows;
   }
 
-  return { findForSignIn, setReviewed, lineage };
+  // Every live person's id and hidden flag, oldest first: enough to tell whom a viewer may
+  // see (viewFor in lib/serialize.js) without reading whole records.
+  async function visibility() {
+    const { rows } = await ctx.query(
+      "select id, hidden from people where deleted_at is null order by created_at, id",
+    );
+    return rows;
+  }
+
+  return { findForSignIn, setReviewed, lineage, visibility };
 }

@@ -16,6 +16,8 @@ const SERVER_FIELDS = new Set([
   "updatedAt",
   "createdBy",
   "updatedBy",
+  "createdByPersonId",
+  "updatedByPersonId",
   "deletedAt",
   "version",
   "claimed",
@@ -230,10 +232,19 @@ function normalizeEnumList(value, spec, path, errors) {
   );
 }
 
+// Tags with `options` (a list of strings) take only those, matched without regard to case and
+// stored as the list spells them, in the order sent.
+function tagOption(spec, tag, path, errors) {
+  const option = spec.options.find((item) => item.toLowerCase() === tag.toLowerCase());
+  return option ?? fail(errors, path, "not one of the options");
+}
+
 function normalizeTags(value, spec, path, errors) {
   const normalizeTag = (item) => {
     const tag = normalizeText(item, spec, path, errors, false);
-    return typeof tag === "string" ? tag.replace(/\s+/g, " ") : tag;
+    if (typeof tag !== "string") return tag;
+    const text = tag.replace(/\s+/g, " ");
+    return spec.options ? tagOption(spec, text, path, errors) : text;
   };
   return normalizeList(value, spec, path, errors, normalizeTag, (tag) => tag.toLowerCase());
 }
@@ -249,8 +260,14 @@ function normalizeRef(value, spec, path, errors) {
     : fail(errors, path, "not a valid id");
 }
 
-function normalizeRefs(value, spec, path, errors) {
-  return normalizeList(value, spec, path, errors, (item) => normalizeRef(item, spec, path, errors));
+// An admin's list of people may run past maxItems: a member's edit keeps the people that member
+// can't see next to the ones they send (keepUnseenLinks in lib/store/records.js), which can
+// take a list past the limit, and admins still have to be able to save and import it.
+function normalizeRefs(value, spec, path, errors, options = {}) {
+  const limits = spec.of === "people" && options.isAdmin ? { ...spec, maxItems: null } : spec;
+  return normalizeList(value, limits, path, errors, (item) =>
+    normalizeRef(item, spec, path, errors),
+  );
 }
 
 // A site image path ("/headshots/x.webp") or an uploaded photo ("upload:<22 characters>").
@@ -444,17 +461,25 @@ export function validateBody(fields, input, { mode = "create", isAdmin = false }
 }
 
 // The history an export carries. A record the import inserts keeps when and by whom it was
-// created and, for people, when the profile was last reviewed; the store never applies them to
-// a record that already exists, so an old file can't undo a newer review. deletedAt is kept
-// only by db:seed (keepDeleted), which restores a backup's deletions too.
+// created (the name, and the member's person with it) and, for people, when the profile was
+// last reviewed; the store never applies them to a record that already exists, so an old file
+// can't undo a newer review. deletedAt is kept only by db:seed (keepDeleted), which restores a
+// backup's deletions too.
 const HISTORY_FIELDS = {
   createdAt: { type: "timestamp" },
   createdBy: { type: "string", max: MAX_ACTOR },
+  createdByPersonId: { type: "ref", of: "people" },
   reviewedAt: { type: "timestamp" },
   deletedAt: { type: "timestamp" },
 };
 // What the database owns or derives: dropped.
-const DROPPED_FIELDS = new Set(["updatedAt", "updatedBy", "version", "claimed"]);
+const DROPPED_FIELDS = new Set([
+  "updatedAt",
+  "updatedBy",
+  "updatedByPersonId",
+  "version",
+  "claimed",
+]);
 const PEOPLE_FIELDS = new Set(Object.keys(SCHEMA.people.fields));
 // The fields that sign someone in never come from public sources: a guessed email or NetID
 // marked enriched would still let its owner in, so a batch can't mark one.
@@ -482,7 +507,7 @@ function keepsHistory(collection, key, keepDeleted) {
 }
 
 // The record's history fields, checked. A missing createdAt or createdBy means "now, by
-// whoever imports", so a null one is dropped.
+// whoever imports", so a null one is dropped, and the author's person goes with the name.
 function importHistory(collection, record, prefix, errors, keepDeleted) {
   const given = Object.fromEntries(
     Object.entries(record).filter(
@@ -492,7 +517,47 @@ function importHistory(collection, record, prefix, errors, keepDeleted) {
   const history = normalizeFields(HISTORY_FIELDS, given, { mode: "patch", prefix, errors });
   if (history.createdAt === null) delete history.createdAt;
   if (history.createdBy === null) delete history.createdBy;
+  if (history.createdBy === undefined || history.createdByPersonId === null) {
+    delete history.createdByPersonId;
+  }
   return history;
+}
+
+// Ventures had one `category` until migration 0005 put up to three `sectors` in its place. A
+// file from before still imports: its category becomes the sector the migration gives it, or
+// none (Tech and Other). A record that carries sectors too keeps those.
+const LEGACY_VENTURE_SECTORS = {
+  Tech: null,
+  AI: "AI",
+  Fintech: "Fintech",
+  Consumer: "Consumer apps",
+  "Food & Beverage": "Consumer goods",
+  Fashion: "Consumer goods",
+  Retail: "Consumer goods",
+  Travel: "Consumer apps",
+  Health: "Healthcare",
+  "Climate & Energy": "Climate",
+  Education: "Education",
+  "Media & Creative": "Media",
+  Marketplace: "Marketplaces",
+  Hardware: "Deeptech",
+  Services: "B2B",
+  "Social Impact": "Social impact",
+  Other: null,
+};
+
+function translateLegacy(collection, fields, prefix, errors) {
+  if (collection !== "ventures" || !Object.hasOwn(fields, "category")) return fields;
+  const { category, ...rest } = fields;
+  const empty = category === null || category === undefined || category === "";
+  const known = typeof category === "string" && Object.hasOwn(LEGACY_VENTURE_SECTORS, category);
+  if (!empty && !known) {
+    fail(errors, `${prefix}.category`, "not one of the options");
+    return rest;
+  }
+  if (Object.hasOwn(rest, "sectors")) return rest;
+  const sector = known ? LEGACY_VENTURE_SECTORS[category] : null;
+  return { ...rest, sectors: sector ? [sector] : [] };
 }
 
 // One imported record in the shape the store takes: its id and the fields it carries, checked
@@ -511,7 +576,7 @@ function importRecord(collection, record, prefix, errors, keepDeleted) {
         !Object.hasOwn(HISTORY_FIELDS, key),
     ),
   );
-  const { values } = checkRecord(collection, fields, {
+  const { values } = checkRecord(collection, translateLegacy(collection, fields, prefix, errors), {
     mode: "patch",
     isAdmin: true,
     prefix,

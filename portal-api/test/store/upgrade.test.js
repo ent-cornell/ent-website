@@ -1,0 +1,332 @@
+// Migrations on a database written before them. A schema of its own in the test database is
+// migrated to just before the migration under test, gets the rows the code of that time wrote,
+// and is then migrated on. All names here are made up.
+//
+// 0004: the rows find their authors' accounts, or the one person with their name, without a
+// version or updatedAt changing.
+// 0005: each venture's category becomes its sectors, again without a version or updatedAt
+// changing, and the category column goes.
+import { copyFile, mkdtemp, readdir, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+// helpers.js comes first: its guard stops a run that is not on a *_test database.
+import { testDatabase } from "./helpers.js";
+import { migrate } from "../../db/migrate.js";
+import { createStore } from "../../lib/store/index.js";
+
+const db = testDatabase();
+const MIGRATIONS = fileURLToPath(new URL("../../db/migrations/", import.meta.url));
+
+function scopedUrl(schema) {
+  const url = new URL(process.env.DATABASE_URL);
+  url.searchParams.set("options", `-c search_path=${schema}`);
+  return url.toString();
+}
+
+// A schema of its own, migrated up to (not including) migration `before`. `upTo(version)`
+// applies the migrations up to and including that one and returns what it applied.
+function upgradeSchema(schema, before) {
+  const state = { directory: null, store: null };
+  // Copies the migrations whose number is at most `last` (four digits) into the directory.
+  const copyUpTo = async (last) => {
+    const files = (await readdir(MIGRATIONS)).filter((name) => name.endsWith(".sql"));
+    for (const name of files.filter((file) => file.slice(0, 4) <= last)) {
+      await copyFile(join(MIGRATIONS, name), join(state.directory, name));
+    }
+  };
+
+  beforeAll(async () => {
+    state.directory = await mkdtemp(join(tmpdir(), "portal-upgrade-"));
+    await db.sql.query(`drop schema if exists ${schema} cascade; create schema ${schema}`);
+    await copyUpTo(String(Number(before) - 1).padStart(4, "0"));
+    await migrate({ connectionString: scopedUrl(schema), directory: state.directory });
+  });
+
+  afterAll(async () => {
+    await state.store?.close();
+    await db.sql.query(`drop schema if exists ${schema} cascade`);
+    await rm(state.directory, { recursive: true, force: true });
+  });
+
+  return {
+    // The test database's client, with inserts and updates sent to the schema.
+    query: (text, params) =>
+      db.sql.query(text.replace(/\b(insert into|update) (\w+)/g, `$1 ${schema}.$2`), params),
+    async upTo(last) {
+      await copyUpTo(last);
+      return migrate({ connectionString: scopedUrl(schema), directory: state.directory });
+    },
+    // The store on the schema, once every migration has run.
+    async store() {
+      await migrate({ connectionString: scopedUrl(schema) });
+      state.store ??= createStore({ connectionString: scopedUrl(schema) });
+      return state.store;
+    },
+  };
+}
+
+const ids = {
+  sam: "p_sam0000001",
+  vera: "p_vera000001",
+  nia: "p_nia0000001",
+  iris: "p_iris000001",
+  twinA: "p_twin000001",
+  twinB: "p_twin000002",
+  samAccount: "a_sam0000001",
+  veraAccount: "a_vera000001",
+  niaAccount: "a_nia0000001",
+  venture: "v_venture001",
+  contact: "c_contact001",
+  interaction: "i_interact01",
+  imported: "r_imported01",
+  seeded: "r_seeded0001",
+  twins: "r_twins00001",
+};
+
+// Rows as the code before 0004 wrote them, with the audit entries it logged.
+async function writeOldRows(query) {
+  const people = [
+    [ids.sam, "Sam Secret"],
+    [ids.vera, "Vera Viewer"],
+    [ids.nia, "Nia New"],
+    [ids.iris, "Iris Example"],
+    [ids.twinA, "Twin Example"],
+    [ids.twinB, "Twin Example"],
+  ];
+  for (const [id, name] of people) {
+    await query("insert into people (id, name, status) values ($1, $2, 'active')", [id, name]);
+  }
+  for (const [id, personId] of [
+    [ids.samAccount, ids.sam],
+    [ids.veraAccount, ids.vera],
+    [ids.niaAccount, null],
+  ]) {
+    await query(
+      `insert into accounts (id, google_sub, email, email_verified, person_id, role, status)
+       values ($1, $1, $1 || '@example.com', true, $2, 'member', 'active')`,
+      [id, personId],
+    );
+  }
+  const record = (table, id, createdBy, updatedBy, extra = {}) =>
+    query(
+      `insert into ${table} (id, created_by, updated_by, ${Object.keys(extra).join(", ")})
+       values ($1, $2, $3, ${Object.keys(extra).map((_, index) => `$${index + 4}`)})`,
+      [id, createdBy, updatedBy, ...Object.values(extra)],
+    );
+  const entry = (minutes, actor, accountId, action, collection, recordId) =>
+    query(
+      `insert into audit_log (at, actor, account_id, action, collection, record_id)
+       values (now() - make_interval(mins => $1), $2, $3, $4, $5, $6)`,
+      [minutes, actor, accountId, action, collection, recordId],
+    );
+
+  // Sam wrote the venture; the admin password changed it last.
+  await record("ventures", ids.venture, "Sam Secret", "Admin", { name: "Example Labs" });
+  await entry(30, "Sam Secret", ids.samAccount, "record.create", "ventures", ids.venture);
+  await entry(20, "Admin", null, "record.update", "ventures", ids.venture);
+  // Nia wrote the contact before having a profile, then made one.
+  await record("contacts", ids.contact, "Nia Google", "Nia Google", { name: "Casey Sample" });
+  await entry(30, "Nia Google", ids.niaAccount, "record.create", "contacts", ids.contact);
+  await query("update accounts set person_id = $1 where id = $2", [ids.nia, ids.niaAccount]);
+  // Vera wrote the interaction; db:seed changed it last and logged no record.
+  await record("interactions", ids.interaction, "Vera Viewer", "db:seed", {
+    date: "2026-11-02",
+    type: "speaker",
+    title: "Founder talk",
+  });
+  await entry(30, "Vera Viewer", ids.veraAccount, "record.create", "interactions", ids.interaction);
+  // Imports: createdBy from their files, logged without record ids.
+  const resource = (id, createdBy) =>
+    record("resources", id, createdBy, "Ada Admin", { title: "Deck", category: "templates" });
+  await resource(ids.imported, "Sam Secret");
+  await resource(ids.seeded, "Iris Example");
+  await resource(ids.twins, "Twin Example");
+  await entry(10, "Ada Admin", null, "admin.import", null, null);
+}
+
+describe("migration 0004 on rows written before it", () => {
+  const schema = upgradeSchema("upgrade_0004_test", "0004");
+
+  it("finds each author's account, or the one person with their name", async () => {
+    await writeOldRows(schema.query);
+    const tables = ["ventures", "contacts", "interactions", "resources"];
+    const versions = async () => {
+      const rows = [];
+      for (const table of tables) {
+        const result = await db.sql.query(
+          `select id, version, updated_at from upgrade_0004_test.${table} order by id`,
+        );
+        rows.push(...result.rows);
+      }
+      return rows;
+    };
+    const before = await versions();
+
+    expect(await schema.upTo("0004")).toEqual(["0004_author_accounts"]);
+    expect(await versions()).toEqual(before);
+
+    const authors = {};
+    for (const table of tables) {
+      const { rows } = await db.sql.query(
+        `select id, created_by_account_id, created_by_person_id, updated_by_account_id,
+           updated_by_person_id from upgrade_0004_test.${table}`,
+      );
+      for (const row of rows) authors[row.id] = row;
+    }
+    expect(authors).toEqual({
+      [ids.venture]: {
+        id: ids.venture,
+        created_by_account_id: ids.samAccount,
+        created_by_person_id: null,
+        updated_by_account_id: null,
+        updated_by_person_id: null,
+      },
+      [ids.contact]: {
+        id: ids.contact,
+        created_by_account_id: ids.niaAccount,
+        created_by_person_id: null,
+        updated_by_account_id: ids.niaAccount,
+        updated_by_person_id: null,
+      },
+      [ids.interaction]: {
+        id: ids.interaction,
+        created_by_account_id: ids.veraAccount,
+        created_by_person_id: null,
+        updated_by_account_id: null,
+        updated_by_person_id: null,
+      },
+      [ids.imported]: {
+        id: ids.imported,
+        created_by_account_id: ids.samAccount,
+        created_by_person_id: null,
+        updated_by_account_id: null,
+        updated_by_person_id: null,
+      },
+      [ids.seeded]: {
+        id: ids.seeded,
+        created_by_account_id: null,
+        created_by_person_id: ids.iris,
+        updated_by_account_id: null,
+        updated_by_person_id: null,
+      },
+      [ids.twins]: {
+        id: ids.twins,
+        created_by_account_id: null,
+        created_by_person_id: null,
+        updated_by_account_id: null,
+        updated_by_person_id: null,
+      },
+    });
+
+    // The API reads each author's person through the account.
+    const store = await schema.store();
+    const read = async (collection, id) => {
+      const { createdByPersonId, updatedByPersonId } = await store.get(collection, id);
+      return [createdByPersonId, updatedByPersonId];
+    };
+    expect(await read("ventures", ids.venture)).toEqual([ids.sam, null]);
+    expect(await read("contacts", ids.contact)).toEqual([ids.nia, ids.nia]);
+    expect(await read("interactions", ids.interaction)).toEqual([ids.vera, null]);
+    expect(await read("resources", ids.imported)).toEqual([ids.sam, null]);
+    expect(await read("resources", ids.seeded)).toEqual([ids.iris, null]);
+    expect(await read("resources", ids.twins)).toEqual([null, null]);
+  });
+});
+
+// Every category a venture could have before 0005, and the sectors it gets.
+const OLD_CATEGORIES = [
+  ["Tech", []],
+  ["AI", ["AI"]],
+  ["Fintech", ["Fintech"]],
+  ["Consumer", ["Consumer apps"]],
+  ["Food & Beverage", ["Consumer goods"]],
+  ["Fashion", ["Consumer goods"]],
+  ["Retail", ["Consumer goods"]],
+  ["Travel", ["Consumer apps"]],
+  ["Health", ["Healthcare"]],
+  ["Climate & Energy", ["Climate"]],
+  ["Education", ["Education"]],
+  ["Media & Creative", ["Media"]],
+  ["Marketplace", ["Marketplaces"]],
+  ["Hardware", ["Deeptech"]],
+  ["Services", ["B2B"]],
+  ["Social Impact", ["Social impact"]],
+  ["Other", []],
+  [null, []],
+];
+
+const ventureId = (index) => `v_old${String(index).padStart(7, "0")}`;
+
+describe("migration 0005 on ventures written before it", () => {
+  const schema = upgradeSchema("upgrade_0005_test", "0005");
+
+  it("turns each category into sectors and leaves versions alone", async () => {
+    await schema.query(
+      "insert into people (id, name, status) values ('p_founder001', 'Fran Founder', 'active')",
+    );
+    for (const [index, [category]] of OLD_CATEGORIES.entries()) {
+      await schema.query(
+        `insert into ventures (id, name, category, stage, hiring, created_by, updated_by)
+         values ($1, $2, $3, 'launched', true, 'db:seed', 'db:seed')`,
+        [ventureId(index), `Example ${index}`, category],
+      );
+    }
+    // A venture edited since it was created, so its version is past 1.
+    await schema.query("update ventures set tagline = 'Edited' where id = $1", [ventureId(1)]);
+    await schema.query(
+      "insert into venture_founders (venture_id, person_id, position) values ($1, $2, 0)",
+      [ventureId(1), "p_founder001"],
+    );
+    const versions = async () =>
+      (
+        await db.sql.query(
+          "select id, version, updated_at from upgrade_0005_test.ventures order by id",
+        )
+      ).rows;
+    const before = await versions();
+    expect(before.find((row) => row.id === ventureId(1)).version).toBe(2);
+
+    expect(await schema.upTo("0005")).toEqual(["0005_venture_sectors"]);
+    expect(await versions()).toEqual(before);
+
+    const { rows } = await db.sql.query(
+      `select id, sectors, status, show_on_site from upgrade_0005_test.ventures order by id`,
+    );
+    expect(rows).toEqual(
+      OLD_CATEGORIES.map(([, sectors], index) => ({
+        id: ventureId(index),
+        sectors,
+        status: null,
+        show_on_site: false,
+      })),
+    );
+    const { rows: columns } = await db.sql.query(
+      `select column_name from information_schema.columns
+       where table_schema = 'upgrade_0005_test' and table_name = 'ventures'
+         and column_name = 'category'`,
+    );
+    expect(columns).toEqual([]);
+
+    // The API reads the moved values, and the rest of the record as it was.
+    const store = await schema.store();
+    const venture = await store.get("ventures", ventureId(4));
+    expect(venture).toMatchObject({
+      name: "Example 4",
+      sectors: ["Consumer goods"],
+      status: null,
+      showOnSite: false,
+      stage: "launched",
+      hiring: true,
+      version: 1,
+    });
+    expect(venture).not.toHaveProperty("category");
+    expect(await store.get("ventures", ventureId(1))).toMatchObject({
+      sectors: ["AI"],
+      tagline: "Edited",
+      founderIds: ["p_founder001"],
+      version: 2,
+    });
+  });
+});

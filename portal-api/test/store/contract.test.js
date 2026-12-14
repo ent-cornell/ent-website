@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { sha256Hex } from "../../lib/ids.js";
 import { StoreError } from "../../lib/store/errors.js";
+import { validateImport } from "../../lib/validate.js";
 import { createMemoryStore } from "../helpers/memoryStore.js";
 import { testDatabase } from "./helpers.js";
 
@@ -116,6 +117,42 @@ describe("both stores", () => {
       await step(() => store.restore("people", bo, { actor: "Admin" }));
       await step(() => store.restore("people", bo));
       await step(() => store.lineage());
+    });
+    expect(memory).toEqual(postgres);
+  });
+
+  it("keep ventures' sectors, status and place on the site the same way", async () => {
+    const { memory, postgres } = await onBothStores(async (store, step) => {
+      const [shown, plain, imported] = [1, 2, 3].map((n) => id("v", n));
+      const logo = "E".repeat(22);
+      await step(() =>
+        store.photos.put({
+          id: logo,
+          contentType: "image/png",
+          bytes: Buffer.from([0x89, 0x50, 0x4e, 0x47, 4, 5]),
+        }),
+      );
+      await step(() =>
+        store.create("ventures", {
+          id: shown,
+          name: "Shown Labs",
+          sectors: ["Fintech", "AI", "B2B"],
+          status: "active",
+          showOnSite: true,
+          logo: `upload:${logo}`,
+        }),
+      );
+      await step(() => store.create("ventures", { id: plain, name: "Plain Co" }));
+      await step(() => store.update("ventures", plain, { sectors: ["Climate"], status: "closed" }));
+      await step(() => store.update("ventures", shown, { sectors: [], showOnSite: false }));
+      await step(() =>
+        store.importCollections(
+          validateImport({ ventures: [{ id: imported, name: "Old File", category: "Health" }] })
+            .collections,
+        ),
+      );
+      await step(() => store.list("ventures"));
+      await step(() => store.photos.get(logo));
     });
     expect(memory).toEqual(postgres);
   });
@@ -571,5 +608,205 @@ describe("both stores", () => {
       await step(() => store.exportAll());
     });
     expect(memory).toEqual(postgres);
+  });
+  it("keep the links and authors a writer can't see the same way", async () => {
+    const { memory, postgres } = await onBothStores(async (store, step) => {
+      const [ann, bo, cy, dee, own] = [1, 2, 3, 4, 5].map((n) => id("p", n));
+      const [venture, contest] = [id("v", 1), id("pc", 1)];
+      const seen = new Set([ann, dee]);
+      const author = { actor: "Dee", actorPersonId: dee };
+      const member = { ...author, seesPerson: (person) => seen.has(person) };
+      for (const [person, name] of [
+        [ann, "Ann"],
+        [bo, "Bo"],
+        [cy, "Cy"],
+        [dee, "Dee"],
+      ]) {
+        await step(() => store.create("people", { id: person, name, status: "active" }));
+      }
+      await step(() =>
+        store.create("ventures", { id: venture, name: "V", founderIds: [ann, bo, cy] }, author),
+      );
+      await step(() =>
+        store.create("competitions", {
+          id: contest,
+          name: "Pitch Night",
+          placements: [
+            { place: "1st", personIds: [bo, ann] },
+            { place: "1st", personIds: [cy] },
+            { place: "2nd", personIds: [bo] },
+          ],
+        }),
+      );
+      await step(() => store.update("people", dee, { bigId: bo }));
+      await step(() => store.update("people", bo, { hidden: true }));
+      await step(() => store.softDelete("people", cy, { actor: "Admin" }));
+      await step(() => store.people.visibility());
+      // Refused as unknown: a hidden or deleted person, even one already stored.
+      await step(() => store.update("ventures", venture, { founderIds: [ann, bo] }, member));
+      await step(() => store.update("ventures", venture, { founderIds: [cy] }, member));
+      await step(() => store.update("ventures", venture, { founderIds: [id("p", 9)] }, member));
+      await step(() =>
+        store.create("ventures", { id: id("v", 2), name: "W", founderIds: [bo] }, member),
+      );
+      // Kept: what the writer can't see stays next to what they send.
+      await step(() => store.update("ventures", venture, { founderIds: [dee] }, member));
+      await step(() => store.update("people", dee, { bigId: null }, member));
+      await step(() =>
+        store.update(
+          "competitions",
+          contest,
+          {
+            placements: [
+              { place: "2nd", personIds: [ann] },
+              { place: "1st", personIds: [] },
+              { place: "3rd", personIds: [dee] },
+            ],
+          },
+          member,
+        ),
+      );
+      await step(() => store.softDelete("ventures", venture, member));
+      await step(() => store.restore("ventures", venture, member));
+      await step(() => store.people.setReviewed(dee, member));
+      const account = await step(() =>
+        store.accounts.create({ googleSub: "g1", email: "g1@example.com", emailVerified: true }),
+      );
+      const profile = { ...member, actorPersonId: own };
+      await step(() =>
+        store.accounts.createProfile(
+          account.id,
+          { id: own, name: "Own", status: "active", bigId: bo },
+          profile,
+        ),
+      );
+      await step(() =>
+        store.accounts.createProfile(
+          account.id,
+          { id: own, name: "Own", status: "active" },
+          profile,
+        ),
+      );
+      // An import keeps the author's person with the author's name, never alone.
+      const resource = (n, fields) => ({
+        id: id("r", n),
+        title: "Deck",
+        category: "templates",
+        ...fields,
+      });
+      await step(() =>
+        store.importCollections(
+          {
+            resources: [
+              resource(1, { createdBy: "Dee", createdByPersonId: dee, updatedByPersonId: dee }),
+              resource(2, { createdByPersonId: dee }),
+            ],
+          },
+          { actor: "Importer" },
+        ),
+      );
+      await step(() =>
+        store.importCollections({
+          resources: [resource(3, { createdBy: "X", createdByPersonId: "x" })],
+        }),
+      );
+      await step(() => store.exportAll());
+    });
+    expect(memory).toEqual(postgres);
+    // And what both did is what the rule says.
+    const at = (step) => postgres[step];
+    for (const [step, ids] of [
+      [10, [id("p", 2)]],
+      [11, [id("p", 3)]],
+      [12, [id("p", 9)]],
+    ]) {
+      expect(at(step)).toEqual({ error: "invalid_ref", details: { field: "founderIds", ids } });
+    }
+    expect(at(14).founderIds).toEqual([id("p", 4), id("p", 2), id("p", 3)]);
+    expect(at(15).bigId).toBe(id("p", 2));
+    expect(at(16).placements.map((row) => row.personIds)).toEqual([
+      [id("p", 1), id("p", 2)],
+      [id("p", 3)],
+      [id("p", 4)],
+    ]);
+    expect(at(22).person).toMatchObject({ createdByPersonId: id("p", 5) });
+  });
+
+  it("find authors through their accounts and check hidden flags at write time the same way", async () => {
+    const { memory, postgres } = await onBothStores(async (store, step) => {
+      const [ann, own] = [id("p", 1), id("p", 2)];
+      const resource = (n, fields = {}) => ({
+        id: id("r", n),
+        title: "Deck",
+        category: "templates",
+        ...fields,
+      });
+      await step(() => store.create("people", { id: ann, name: "Ann", status: "active" }));
+      await step(() => store.create("people", { id: own, name: "Own", status: "active" }));
+      const account = await step(() =>
+        store.accounts.create({ googleSub: "g1", email: "g1@example.com", emailVerified: true }),
+      );
+      // Written before the account has a profile: the author is found once it has one.
+      const author = { actor: "Nia Google", actorAccountId: account.id };
+      await step(() => store.create("resources", resource(1), author));
+      await step(() => store.update("resources", id("r", 1), { title: "Deck 2" }, author));
+      await step(() => store.accounts.linkPerson(account.id, own));
+      await step(() => store.get("resources", id("r", 1)));
+      await step(() => store.softDelete("people", own, { actor: "Admin" }));
+      await step(() => store.softDelete("resources", id("r", 1), author));
+      await step(() => store.restore("resources", id("r", 1), author));
+      await step(() => store.listDeleted());
+      // An import by a member is theirs, except a createdBy the file names.
+      const importer = { actor: "Ann", actorPersonId: ann, actorAccountId: account.id };
+      await step(() =>
+        store.importCollections(
+          {
+            resources: [
+              resource(2),
+              resource(3, { createdBy: "Old Author" }),
+              resource(1, { title: "Deck 3" }),
+            ],
+          },
+          importer,
+        ),
+      );
+      await step(() => store.list("resources"));
+      // A view read before Ann was hidden doesn't let a member link her.
+      await step(() => store.update("people", ann, { hidden: true }));
+      const stale = { actor: "Own", actorPersonId: own, seesPerson: () => true };
+      await step(() =>
+        store.create("ventures", { id: id("v", 1), name: "V", founderIds: [ann] }, stale),
+      );
+      const self = { actor: "Ann", actorPersonId: ann, seesPerson: () => true };
+      await step(() =>
+        store.create("ventures", { id: id("v", 2), name: "W", founderIds: [ann] }, self),
+      );
+      // Photos for a viewer who isn't an admin.
+      const bytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
+      const photo = (n) => `${String(n).repeat(22)}`;
+      await step(() => store.photos.put({ id: photo(1), contentType: "image/png", bytes }));
+      await step(() => store.update("people", ann, { photo: `upload:${photo(1)}` }));
+      await step(() => store.photos.get(photo(1), { personId: null, accountId: null }));
+      await step(() => store.photos.get(photo(1), { personId: ann, accountId: null }));
+      await step(() => store.exportAll());
+    });
+    expect(memory).toEqual(postgres);
+    const at = (step) => postgres[step];
+    expect(at(4)).toMatchObject({ createdBy: "Nia Google", createdByPersonId: null });
+    expect(at(6)).toMatchObject({ createdByPersonId: id("p", 2), updatedByPersonId: id("p", 2) });
+    const imported = Object.fromEntries(at(12).map((record) => [record.id, record]));
+    expect(imported[id("r", 2)]).toMatchObject({ createdByPersonId: id("p", 1) });
+    expect(imported[id("r", 3)]).toMatchObject({
+      createdBy: "Old Author",
+      createdByPersonId: null,
+      updatedByPersonId: id("p", 1),
+    });
+    expect(at(14)).toEqual({
+      error: "invalid_ref",
+      details: { field: "founderIds", ids: [id("p", 1)] },
+    });
+    expect(at(15).founderIds).toEqual([id("p", 1)]);
+    expect(at(18)).toBeNull();
+    expect(at(19)).toMatchObject({ contentType: "image/png" });
   });
 });

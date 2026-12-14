@@ -5,7 +5,7 @@
 // restores it on purpose if it should come back.
 import { COLLECTIONS, LIMITS } from "../schema.js";
 import { StoreError, invalid, toStoreError } from "./errors.js";
-import { checkRefs, prepareWrite, readMany, writeJoins } from "./records.js";
+import { authorColumns, checkRefs, prepareWrite, readMany, writeJoins } from "./records.js";
 import { insertRow, isPlainObject, iso, optionalString, toDate, updateRow } from "./sql.js";
 import { DEFS, ident } from "./tables.js";
 
@@ -22,12 +22,16 @@ export const IMPORT_ORDER = [
 ];
 
 // System fields an export carries. Kept: deletedAt (restoring a backup restores its deletions
-// too) and, for new records only, when a record was created and by whom and people's
-// reviewedAt, so an old file never undoes a newer review. Skipped: what the database owns
-// (updatedAt, updatedBy, version) or derives (claimed).
+// too) and, for new records only, when a record was created and by whom (createdBy, and
+// createdByPersonId with it, so a restored record still hides the name of an author the
+// viewer can't see) and people's reviewedAt, so an old file never undoes a newer review.
+// Skipped: what the database owns (updatedAt, updatedBy and its person, version) or derives
+// (claimed). The import's own changes are the importer's, as any write's: their name and, for
+// a Google account, the account and its person (authorColumns in records.js).
 const KEPT_DATES = { deletedAt: "deleted_at", reviewedAt: "reviewed_at", createdAt: "created_at" };
-const SKIPPED = new Set(["updatedAt", "updatedBy", "version", "claimed"]);
-export const INSERT_ONLY = new Set(["createdAt", "createdBy", "reviewedAt"]);
+const KEPT_AUTHORS = { createdBy: "created_by", createdByPersonId: "created_by_person_id" };
+const SKIPPED = new Set(["updatedAt", "updatedBy", "updatedByPersonId", "version", "claimed"]);
+export const INSERT_ONLY = new Set(["createdAt", "createdBy", "createdByPersonId", "reviewedAt"]);
 
 // The test suite's in-memory store reuses importError and planImport, so both stores refuse
 // the same files with the same details.
@@ -59,17 +63,27 @@ async function guarded(collection, id, work) {
 function systemKey(def, key) {
   if (SKIPPED.has(key) && (key !== "claimed" || def.collection === "people")) return "skip";
   if (key === "reviewedAt" && def.collection !== "people") return null;
-  if (Object.hasOwn(KEPT_DATES, key) || key === "createdBy") return "keep";
+  if (Object.hasOwn(KEPT_DATES, key) || Object.hasOwn(KEPT_AUTHORS, key)) return "keep";
   return null;
 }
 
+// createdBy is a name, createdByPersonId a person's id; either may be null.
+function authorColumn(key, value) {
+  const text = optionalString(value);
+  const isId = key !== "createdByPersonId" || text === null || DEFS.people.idPattern.test(text);
+  if (text === undefined || !isId) {
+    throw invalid(`${key} has the wrong type.`, { field: key, reason: "type" });
+  }
+  return { key, column: KEPT_AUTHORS[key], type: "text", value: text };
+}
+
+// The author's person only comes with the author's name: alone, it would hide the importer's.
 function systemColumns(system) {
   const columns = [];
   for (const [key, value] of Object.entries(system)) {
-    if (key === "createdBy") {
-      const text = optionalString(value);
-      if (text === undefined) throw invalid("createdBy is text.", { field: key, reason: "type" });
-      columns.push({ key, column: "created_by", type: "text", value: text });
+    if (key === "createdByPersonId" && !Object.hasOwn(system, "createdBy")) continue;
+    if (Object.hasOwn(KEPT_AUTHORS, key)) {
+      columns.push(authorColumn(key, value));
       continue;
     }
     const date = value === null ? null : toDate(value);
@@ -148,29 +162,28 @@ async function existingIds(db, def, ids) {
 }
 
 // Present keys are written; on an existing record the absent ones stay as they are, so an
-// enrichment batch can carry just the fields it fills in.
-async function writeRow(db, def, row, { exists, actor }) {
-  const updatedBy = { column: "updated_by", type: "text", value: actor ?? null };
+// enrichment batch can carry just the fields it fills in. A new record without a createdBy in
+// the file was created by the importer.
+async function writeRow(db, def, row, { exists, author }) {
   if (exists) {
     const system = row.system.filter((column) => !INSERT_ONLY.has(column.key));
-    await updateRow(db, def.table, row.id, [updatedBy, ...system, ...row.columns]);
+    const columns = [...authorColumns(author, { created: false }), ...system, ...row.columns];
+    await updateRow(db, def.table, row.id, columns);
     return;
   }
   // A new record needs its required fields.
   prepareWrite(def, row.fields, { requireAll: true });
-  const createdBy = { column: "created_by", type: "text", value: actor ?? null };
-  const system = row.system.some((column) => column.key === "createdBy") ? [] : [createdBy];
+  const fromFile = row.system.some((column) => column.key === "createdBy");
   await insertRow(db, def.table, [
     { column: "id", type: "text", value: row.id },
-    updatedBy,
-    ...system,
+    ...authorColumns(author, { created: !fromFile }),
     ...row.system,
     ...row.columns,
   ]);
 }
 
 // Returns the counts and the rows it wrote (the ones not deleted in the database).
-async function importCollection(db, def, rows, actor) {
+async function importCollection(db, def, rows, author) {
   const existing = await existingIds(
     db,
     def,
@@ -179,7 +192,7 @@ async function importCollection(db, def, rows, actor) {
   const written = rows.filter((row) => existing.get(row.id) !== true);
   for (const row of written) {
     await guarded(def.collection, row.id, () =>
-      writeRow(db, def, row, { exists: existing.has(row.id), actor }),
+      writeRow(db, def, row, { exists: existing.has(row.id), author }),
     );
   }
   // A backup may link to records it also marks deleted, so deleted targets are fine here.
@@ -226,9 +239,10 @@ async function importBigs(db, rows) {
 
 export function transferMethods(ctx) {
   // Upserts by id in dependency order. Accepts what exportAll produces, so an export can be
-  // imported back; refuses unknown collections and fields. Returns
+  // imported back; refuses unknown collections and fields. author: { actor, actorPersonId,
+  // actorAccountId }, who imports, as for any write. Returns
   // { [collection]: { inserted, updated, skipped } }, skipped being records deleted here.
-  async function importCollections(collections, { actor } = {}) {
+  async function importCollections(collections, author = {}) {
     const plan = planImport(collections);
     return ctx.transaction(async (db) => {
       const counts = Object.fromEntries(
@@ -237,7 +251,7 @@ export function transferMethods(ctx) {
       for (const collection of IMPORT_ORDER) {
         if (plan[collection].length === 0) continue;
         const def = DEFS[collection];
-        const result = await importCollection(db, def, plan[collection], actor);
+        const result = await importCollection(db, def, plan[collection], author);
         counts[collection] = result.counts;
         if (collection === "people") await importBigs(db, result.written);
       }

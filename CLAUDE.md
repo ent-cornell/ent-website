@@ -6,6 +6,8 @@ with Vite and deployed by Vercel.
 **It is not:** an application system. The public pages have no backend: their content lives in
 `src/components/**/*Data.js` and `recruitmentEvents.js`. `/portal` is the member portal; its
 data and sign-in come from the portal API, a separate project in `portal-api/` (see its README).
+Who owns each hosted piece of the portal, how to move it to the club and the yearly checklist are
+in that README's "Keeping it running" section.
 
 Follows `~/.claude/standards/engineering.md`; anything below wins over it.
 

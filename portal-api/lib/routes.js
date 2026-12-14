@@ -1,9 +1,10 @@
 // Every endpoint under /api/portal. Each entry says:
 //   access   who may call it (lib/access.js): public, session, read, write or admin
 //   body     "json" (a JSON object, at most `limit` bytes) or "bytes" (raw, for photos)
-//   header   false for the two endpoints a plain <img> or monitor can call without
-//            X-ENT-Portal: 1
-//   session  false where the current session doesn't matter (signing in, health)
+//   header   false for the endpoints a plain <img>, a monitor, a public page or Vercel Cron
+//            calls without X-ENT-Portal: 1
+//   session  false where the current session doesn't matter (signing in, health, the backup,
+//            the public feed, which must answer everyone the same so the CDN can cache it)
 //   db       false for /health, which reaches the store itself so it can report it down
 import { COLLECTIONS, LIMITS } from "./schema.js";
 import { compileRoutes } from "./http/router.js";
@@ -17,6 +18,7 @@ import {
   saveSettings,
 } from "./handlers/admin.js";
 import { checkInvite, getSession, googleSignIn, login, logout } from "./handlers/auth.js";
+import { runBackup } from "./handlers/backup.js";
 import { getBootstrap } from "./handlers/bootstrap.js";
 import { getHealth } from "./handlers/health.js";
 import { createInvite, listInvites, revokeInvite } from "./handlers/invites.js";
@@ -30,6 +32,7 @@ import {
   updateRequest,
 } from "./handlers/me.js";
 import { getPhoto, uploadPhoto } from "./handlers/photos.js";
+import { getPublicLogo, listPublicVentures } from "./handlers/public.js";
 import {
   createRecord,
   deleteRecord,
@@ -54,6 +57,33 @@ export const ROUTES = compileRoutes([
     header: false,
     session: false,
     db: false,
+  },
+
+  // Vercel Cron; the handler checks Authorization: Bearer <CRON_SECRET> itself.
+  {
+    method: "GET",
+    path: "cron/backup",
+    handler: runBackup,
+    access: "public",
+    header: false,
+    session: false,
+  },
+
+  {
+    method: "GET",
+    path: "public/ventures",
+    handler: listPublicVentures,
+    access: "public",
+    header: false,
+    session: false,
+  },
+  {
+    method: "GET",
+    path: "public/ventures/:id/logo",
+    handler: getPublicLogo,
+    access: "public",
+    header: false,
+    session: false,
   },
 
   { method: "GET", path: "auth/session", handler: getSession, access: "public" },

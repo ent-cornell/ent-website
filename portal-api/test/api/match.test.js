@@ -44,8 +44,10 @@ const people = [
 ];
 
 const ventures = [
-  { id: "v_one0000000", category: "Fintech", founderIds: ["p_me00000000"] },
-  { id: "v_two0000000", category: "Fintech", founderIds: ["p_none000000"] },
+  { id: "v_one0000000", sectors: ["Fintech", "Education"], founderIds: ["p_me00000000"] },
+  { id: "v_two0000000", sectors: ["Education", "Fintech"], founderIds: ["p_none000000"] },
+  { id: "v_old0000000", sectors: ["AI"], founderIds: ["p_me00000000"], deletedAt: "2026-01-01" },
+  { id: "v_ai00000000", sectors: ["AI"], founderIds: ["p_none000000"] },
 ];
 
 const contacts = [
@@ -94,8 +96,8 @@ describe("match", () => {
       },
       {
         personId: "p_none000000",
-        score: WEIGHTS.venture,
-        reasons: ["Both founded Fintech ventures"],
+        score: 2 * WEIGHTS.venture,
+        reasons: ["Both founded Fintech ventures", "Both founded Education ventures"],
       },
     ]);
   });
@@ -220,10 +222,8 @@ describe("lineage", () => {
   });
 
   it("builds nodes and families for the visible people", () => {
-    const visibleIds = new Set(
-      family.map((entry) => entry.id).filter((id) => id !== "p_grand00000"),
-    );
-    const { nodes, families } = buildLineage({ people: family, rows, visibleIds });
+    const visible = family.filter((entry) => entry.id !== "p_grand00000");
+    const { nodes, families } = buildLineage({ people: visible, rows });
     expect(nodes.map((node) => [node.id, node.depth, node.rootId, node.family])).toEqual([
       ["p_root000000", 0, "p_root000000", "Phoenix"],
       ["p_solo000000", 0, "p_solo000000", null],
@@ -256,25 +256,28 @@ describe("lineage", () => {
       { id: "p_hroot00000", bigId: null, depth: 0, rootId: "p_hroot00000" },
       { id: "p_orph000000", bigId: "p_hroot00000", depth: 1, rootId: "p_hroot00000" },
     ];
-    const everyone = new Set(crew.map((entry) => entry.id));
-    const visibleIds = new Set([...everyone].filter((id) => !id.startsWith("p_h")));
-    const shown = buildLineage({ people: crew, rows: tree, visibleIds });
+    const visible = crew.filter((entry) => !entry.id.startsWith("p_h"));
+    const shown = buildLineage({ people: visible, rows: tree });
     expect(shown.nodes.map((node) => [node.id, node.bigId, node.depth, node.rootId])).toEqual([
       ["p_low0000000", null, 0, "p_low0000000"],
       ["p_orph000000", null, 0, "p_orph000000"],
       ["p_top0000000", null, 0, "p_top0000000"],
       ["p_lower00000", "p_low0000000", 1, "p_low0000000"],
     ]);
-    // Family names still flow down through the hidden person; the families only name roots
-    // the viewer can see.
-    expect(shown.nodes.find((node) => node.id === "p_lower00000").family).toBe("Phoenix");
-    expect(shown.families).toEqual([
-      { name: "Phoenix", rootIds: ["p_low0000000", "p_top0000000"], size: 3 },
+    // Family names pass down only through people the viewer can see, as in GET /match: below
+    // the hidden person the line has no family name.
+    expect(shown.nodes.map((node) => [node.id, node.family])).toEqual([
+      ["p_low0000000", null],
+      ["p_orph000000", null],
+      ["p_top0000000", "Phoenix"],
+      ["p_lower00000", null],
     ]);
+    expect(shown.families).toEqual([{ name: "Phoenix", rootIds: ["p_top0000000"], size: 1 }]);
     expect(JSON.stringify(shown)).not.toMatch(/p_hid0000000|p_hroot00000/);
 
-    // An admin sees the tree as the database walked it.
-    const all = buildLineage({ people: crew, rows: tree, visibleIds: everyone });
+    // An admin sees the tree as the database walked it, family names through everyone.
+    const all = buildLineage({ people: crew, rows: tree });
+    expect(all.families).toEqual([{ name: "Phoenix", rootIds: ["p_top0000000"], size: 4 }]);
     expect(all.nodes.map((node) => [node.id, node.bigId, node.depth, node.rootId])).toEqual(
       tree
         .map((row) => [row.id, row.bigId, row.depth, row.rootId])

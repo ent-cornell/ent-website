@@ -61,10 +61,17 @@ export async function uploadPhoto(ctx) {
 }
 
 // GET /photos/:id: the image, cached by the browser for a day (ids never change content).
+// Everyone but admins gets only a photo a record they may see uses, or one they uploaded
+// themselves (a new photo, before its record is saved), so a hidden member's photo is a 404
+// like an unknown id.
 export async function getPhoto(ctx) {
   const { id } = ctx.params;
   if (!PHOTO_ID.test(id)) throw notFound();
-  const photo = await ctx.store.photos.get(id);
+  const { account } = ctx.principal;
+  const viewer = isAdmin(ctx.principal)
+    ? null
+    : { personId: account?.personId ?? null, accountId: account?.id ?? null };
+  const photo = await ctx.store.photos.get(id, viewer);
   if (!photo) throw notFound();
   return {
     bytes: photo.bytes,

@@ -30,10 +30,41 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
   records deleted since the export alone. Old sign-in audit entries, rate-limit rows and unused
   uploads are cleaned up, and migrations refuse a pooled connection. The lineage map leaves
   hidden people out for everyone but admins, so their littles start trees of their own. A
-  successful login gives its attempt back only to the window it was counted in.
+  successful login gives its attempt back only to the window it was counted in. Everyone but
+  admins now reads the portal as if hidden and deleted people did not exist (a member still sees
+  their own profile): no link, author name, family name or photo leads to them, a member's link
+  to one is refused like an unknown id, even when an admin hides them during the write, and an
+  edit keeps the links its writer can't see. Records keep the Google account of who wrote them,
+  so a member who wrote before having a profile, after it was deleted or through an import stays
+  unnamed once hidden, and migration 0004 fills in the authors of older rows from the audit log.
+  A competition's placements keep their hidden team members on the same team when places tie,
+  and admins can save a list a member's edit took past its limit. A big that would close a loop
+  through someone hidden gets a neutral refusal, a member changes their own email or NetID at
+  most 5 times a day, and both refusals are audited. Migrations 0003 and 0004 must run before
+  the code that needs them is deployed.
 - Deployment checks for the portal API: `GET /api/portal/health` answers `503` unless the
   configuration is complete and Postgres answers with the newest migration applied, and the
   deployment serves no static file but `robots.txt`, so the function's source is never served.
+- A public ventures feed in the portal API for the Student Ventures page:
+  `GET /api/portal/public/ventures` lists the ventures members mark "Show on entcornell.com",
+  with only their public fields and the names of founders the brother password can see, and
+  `GET /api/portal/public/ventures/:id/logo` serves their uploaded logos. Both need no session
+  and are cached by the CDN for five minutes. Ventures now have up to three sectors from a fixed
+  list instead of one category, a status (active, acquired or closed) and the "Show on
+  entcornell.com" switch, which any member who may edit the venture can set. Migration 0005 maps
+  each old category to its closest sector, older export files import the same way, and
+  matchmaking compares sectors. `lib/schema.js` exports `VENTURE_SECTORS`, `VENTURE_STATUSES`
+  and `PROGRAM_SUGGESTIONS` for the site's forms. Migrations 0003, 0004 and 0005 must run before
+  the code that needs them is deployed.
+- Durability for the portal API. A daily Vercel Cron calls `GET /api/portal/cron/backup`, which
+  needs `Authorization: Bearer <CRON_SECRET>` (refused while the new `CRON_SECRET` is unset) and
+  writes the same JSON as the admin export to the private Blob store under `backups/`, keeping
+  the newest 35. A git deploy of the API skips when nothing under `portal-api/` changed. A daily
+  GitHub workflow checks `/api/portal/health` and opens, updates and closes a `portal-down`
+  issue. Dependabot opens one pull request a month with the API's minor and patch updates. The
+  API's README has a "Keeping it running" section: who owns each piece, how to deploy, how to
+  move hosting, the database and the Google client to the club, what to do when the health check
+  fails, and a yearly checklist.
 - The site's dev server proxies `/api/portal` to the portal API on port 3001.
 - A `portal-api` CI job that runs its tests against a Postgres 18 service container, the same
   major version as the hosted production database.
