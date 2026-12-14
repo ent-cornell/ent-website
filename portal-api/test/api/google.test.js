@@ -203,6 +203,20 @@ describe("Google sign-in decisions", () => {
     });
   });
 
+  it("uses an invite link at the first sign-in when the roster's profile is someone else's", async () => {
+    const { app, signIn, invite } = await signInApp();
+    const person = await app.addPerson({ email: "rory@gmail.com" });
+    await app.addAccount({ personId: person.id });
+    const { token } = await invite({ maxUses: 2 });
+    const result = await signIn({ sub: "g-rory", email: "rory@gmail.com" }, { invite: token });
+    expect(result.json).toMatchObject({
+      status: "active",
+      decision: "invite",
+      account: { personId: null, verifiedVia: "invite" },
+    });
+    expect((await app.store.invites.list())[0].uses).toBe(1);
+  });
+
   it("uses an invite: active, with the invite's role and person, consumed once", async () => {
     const { app, signIn, invite } = await signInApp();
     const person = await app.addPerson({ name: "Invited Person" });

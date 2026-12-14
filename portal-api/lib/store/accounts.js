@@ -62,7 +62,7 @@ async function checkPerson(db, personId) {
 
 async function lockAccount(db, id) {
   const { rows } = await db.query(
-    'select version, person_id as "personId" from accounts where id = $1 for update',
+    'select version, person_id as "personId", google_sub as "googleSub" from accounts where id = $1 for update',
     [id],
   );
   if (!rows[0]) throw notFound("account", id);
@@ -105,6 +105,14 @@ function moved() {
   });
 }
 
+// The account no longer has the Google ID a sign-in found it by: it moved meanwhile.
+function googleChanged() {
+  return new StoreError("conflict", "The account moved to another Google account.", {
+    field: "googleSub",
+    reason: "google_changed",
+  });
+}
+
 function alreadyLinked() {
   return new StoreError("conflict", "The account is already linked to a profile.", {
     field: "personId",
@@ -141,7 +149,9 @@ export function accountMethods(ctx) {
     });
   }
 
-  async function update(id, patch, { expectedVersion } = {}) {
+  // `expectedGoogleSub` makes the update land only while the account still has that Google
+  // ID (a sign-in refreshing what Google says): otherwise a conflict, reason google_changed.
+  async function update(id, patch, { expectedVersion, expectedGoogleSub } = {}) {
     if (!isPlainObject(patch)) throw invalid("Expected account fields.", {});
     const unknown = unknownKeys(patch, UPDATABLE);
     if (unknown.length > 0) throw invalid("Unknown fields.", { fields: unknown });
@@ -152,6 +162,9 @@ export function accountMethods(ctx) {
       const expected = expectedVersion ?? null;
       if (expected !== null && Number(expected) !== current.version) {
         throw versionConflict(current.version);
+      }
+      if (expectedGoogleSub !== undefined && current.googleSub !== expectedGoogleSub) {
+        throw googleChanged();
       }
       await checkPerson(db, patch.personId);
       await updateRow(db, "accounts", id, columns);

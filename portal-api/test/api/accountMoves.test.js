@@ -69,9 +69,42 @@ describe("POST /me/google", () => {
     expect(entry).toMatchObject({
       collection: "accounts",
       recordId: account.id,
-      details: { result: "switched", changed: ["googleSub", "email"] },
+      details: {
+        result: "switched",
+        changed: ["googleSub", "email"],
+        from: "pat@school.example",
+        to: "pat.example@gmail.com",
+      },
     });
     expect(JSON.stringify(await app.store.audit.list())).not.toContain("eyJ");
+  });
+
+  it("gives no session to the old Google account when a switch lands during its sign-in", async () => {
+    const { app, signIn } = await moveApp();
+    const { account, person } = await app.member({
+      account: { googleSub: "g-school", email: "pat@school.example" },
+    });
+    // The switch commits between the sign-in's lookup by Google ID and its refresh.
+    const findByGoogleSub = app.store.accounts.findByGoogleSub;
+    app.store.accounts.findByGoogleSub = async (sub) => {
+      const found = await findByGoogleSub(sub);
+      if (sub === "g-school") {
+        await app.store.accounts.switchGoogle(account.id, {
+          googleSub: "g-personal",
+          email: "pat@gmail.com",
+        });
+      }
+      return found;
+    };
+    const old = await signIn({ sub: "g-school", email: "pat@school.example" });
+    expect(old.json).toMatchObject({ status: "pending", decision: "pending" });
+    expect(old.json.account.id).not.toBe(account.id);
+    expect(await app.store.accounts.get(account.id)).toMatchObject({
+      googleSub: "g-personal",
+      email: "pat@gmail.com",
+      personId: person.id,
+      status: "active",
+    });
   });
 
   it("verifies the new token as sign-in does", async () => {

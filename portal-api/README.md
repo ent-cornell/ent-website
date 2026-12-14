@@ -363,7 +363,8 @@ your profile to it.", since that is what an admin does ([When a member loses the
 account](#when-a-member-loses-their-google-account)). An account an admin disables meanwhile
 gets `403 account_disabled` and is not moved. Every try counts (5 an hour per account) and is
 audited as `account.google` with `{ result, reason }`: `switched`, `rejected` or `refused`, never
-the token.
+the token. A switch also records the old and new email as `from` and `to`, so the log shows
+where the account went.
 
 ## API
 
@@ -760,6 +761,9 @@ who already lost access:
 3. The role stays with the old account: if they were an admin, **Make admin** on the new one
    (the old account's open invites are revoked, as when an admin is demoted). Ask them to update
    their contact email on the Account page if it still names the lost address.
+
+Don't send them a person-named invite instead: it only works while no other account holds that
+profile, and a disabled account still holds its profile until it is unlinked or moved.
 
 ### Rotate passwords
 

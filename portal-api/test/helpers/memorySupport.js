@@ -41,6 +41,13 @@ function sameAccount(field) {
   return new StoreError("invalid", "That is the same account.", { field, reason: "same_account" });
 }
 
+function googleChanged() {
+  return new StoreError("conflict", "The account moved to another Google account.", {
+    field: "googleSub",
+    reason: "google_changed",
+  });
+}
+
 function moved() {
   return new StoreError("conflict", "That account doesn't hold that profile.", {
     field: "personId",
@@ -162,7 +169,7 @@ function accountMethods(state) {
       return save({ ...row, lastLoginAt: null, version: 1 }, { isNew: true });
     },
 
-    async update(id, patch, { expectedVersion } = {}) {
+    async update(id, patch, { expectedVersion, expectedGoogleSub } = {}) {
       if (!isPlainObject(patch)) throw invalid("Expected account fields.", {});
       const unknown = unknownKeys(patch, ACCOUNT_UPDATABLE);
       if (unknown.length > 0) throw invalid("Unknown fields.", { fields: unknown });
@@ -173,6 +180,9 @@ function accountMethods(state) {
       const expected = expectedVersion ?? null;
       if (expected !== null && Number(expected) !== current.version) {
         throw versionConflict(current.version);
+      }
+      if (expectedGoogleSub !== undefined && current.googleSub !== expectedGoogleSub) {
+        throw googleChanged();
       }
       checkLivePerson(patch.personId);
       return save(touchAccount(current, { ...current, ...values }, iso()));

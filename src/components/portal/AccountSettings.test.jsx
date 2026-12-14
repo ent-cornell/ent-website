@@ -99,6 +99,8 @@ describe("Account settings", () => {
     expect(section.queryByRole("button", { name: "Sign in with Google" })).toBeNull();
     await user.click(section.getByRole("button", { name: "Use another Google account" }));
     expect(section.getByText(/pat@example\.com no longer signs you in/)).toBeInTheDocument();
+    // Google's button usually offers the account already in use: the page says how to pick another.
+    expect(section.getByText(/Use another account/)).toBeInTheDocument();
     expect(google.renderButton).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ text: "continue_with" }),

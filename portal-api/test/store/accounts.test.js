@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { inviteCodeHash } from "../../lib/auth/inviteCode.js";
+import { decideSignIn } from "../../lib/auth/signIn.js";
 import { minimal, newId, testDatabase } from "./helpers.js";
 
 const db = testDatabase();
@@ -530,6 +531,64 @@ describe("sign-in, Google and profile moves under concurrency", () => {
     );
     expect(result).toMatchObject({ code: "conflict", details: { reason: "not_active" } });
     expect(await store.accounts.findByGoogleSub("g-late")).toBeNull();
+  });
+
+  it("keeps a sign-in's refresh off an account that moved to another Google account meanwhile", async () => {
+    const { store } = db;
+    const account = await store.accounts.create(googleAccount({ status: "active" }));
+    const result = await whileHeld(
+      "update accounts set google_sub = 'g-moved', email = 'moved@example.com' where id = $1",
+      [account.id],
+      () =>
+        store.accounts
+          .update(
+            account.id,
+            { email: account.email, name: "Old Name" },
+            { expectedGoogleSub: account.googleSub },
+          )
+          .catch((error) => error),
+    );
+    expect(result).toMatchObject({ code: "conflict", details: { reason: "google_changed" } });
+    expect(await store.accounts.get(account.id)).toMatchObject({
+      googleSub: "g-moved",
+      email: "moved@example.com",
+    });
+  });
+
+  it("gives no session to the old Google account when a switch lands during its sign-in", async () => {
+    const person = await db.store.create("people", minimal("people"));
+    const account = await db.store.accounts.create(
+      googleAccount({
+        googleSub: "g-old-pg",
+        email: "old@school.example",
+        personId: person.id,
+        status: "active",
+      }),
+    );
+    const accounts = {
+      ...db.store.accounts,
+      async findByGoogleSub(sub) {
+        const found = await db.store.accounts.findByGoogleSub(sub);
+        if (sub === "g-old-pg") {
+          await db.store.accounts.switchGoogle(account.id, {
+            googleSub: "g-new-pg",
+            email: "new@gmail.com",
+          });
+        }
+        return found;
+      },
+    };
+    const result = await decideSignIn(
+      { ...db.store, accounts },
+      { sub: "g-old-pg", email: "old@school.example", name: "Old", picture: null },
+    );
+    expect(result.account.id).not.toBe(account.id);
+    expect(result.account).toMatchObject({ googleSub: "g-old-pg", status: "pending" });
+    expect(await db.store.accounts.get(account.id)).toMatchObject({
+      googleSub: "g-new-pg",
+      email: "new@gmail.com",
+      status: "active",
+    });
   });
 
   it("moves a profile once when two admins move it to different accounts at once", async () => {

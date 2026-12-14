@@ -168,6 +168,10 @@ export function SignInAccount({ account, onSwitched }) {
             Sign in to the Google account you want to use from now on. Once it works,{" "}
             {account.email} no longer signs you in.
           </p>
+          <p>
+            If Google&apos;s button shows {account.email}, open the arrow on it and choose
+            &ldquo;Use another account&rdquo; to pick a different one.
+          </p>
           <div className="portal-account-google">
             <GoogleSignIn clientId={clientId} onCredential={onCredential} text="continue_with" />
           </div>

@@ -105,6 +105,13 @@ describe("both stores", () => {
       await step(() => store.accounts.switchGoogle(member.id, fresh));
       await step(() => store.accounts.findByGoogleSub("g-move-1"));
       await step(() => store.accounts.findByGoogleSub("g-new"));
+      // A sign-in's refresh only lands while the account still has the Google ID it was found by.
+      const refresh = { email: "stale@example.com", name: "Stale Name" };
+      await step(() =>
+        store.accounts.update(member.id, refresh, { expectedGoogleSub: "g-move-1" }),
+      );
+      await step(() => store.accounts.update(member.id, refresh, { expectedGoogleSub: "g-new" }));
+      await step(() => store.accounts.get(member.id));
 
       const move = (fromAccountId, toAccountId, personId) =>
         store.accounts.moveProfile({ fromAccountId, toAccountId, personId });

@@ -374,7 +374,8 @@ function switchRefusal(error) {
 // account no longer signs in to it. The account keeps its id, profile, role and this session.
 // A Google account another portal account has (pending ones included) is refused: an admin
 // moves the profile instead (POST /admin/accounts/:id/move). Every try counts against the
-// account (5 an hour) and is audited as account.google with its result, never the token.
+// account (5 an hour) and is audited as account.google with its result (and, once switched,
+// the old and new email), never the token.
 export async function switchGoogle(ctx) {
   if (!ctx.config.googleClientId) throw googleNotConfigured();
   const account = activeAccount(ctx.principal);
@@ -404,7 +405,13 @@ export async function switchGoogle(ctx) {
     await audit({ result: "refused", reason });
     throw SWITCH_REFUSALS[reason]();
   }
-  await audit({ result: "switched", changed: ["googleSub", "email"] });
+  // Where the account went, by email, so an admin can follow it in the log; never the Google ID.
+  await audit({
+    result: "switched",
+    changed: ["googleSub", "email"],
+    from: account.email,
+    to: updated.email,
+  });
   const { account: current, person } = await withLinkedPerson(ctx.store, updated);
   const principal = accountPrincipal(current, person, ctx.principal.session);
   return { body: { account: serializeAccount(current, principal) } };

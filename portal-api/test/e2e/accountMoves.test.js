@@ -45,6 +45,8 @@ describe("account moves", () => {
     expect(audit.find((entry) => entry.action === "account.google").details).toEqual({
       result: "switched",
       changed: ["googleSub", "email"],
+      from: "mover@gmail.com",
+      to: "mover.personal@gmail.com",
     });
   });
 

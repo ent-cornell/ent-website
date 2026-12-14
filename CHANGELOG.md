@@ -403,6 +403,16 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
   while that person is free. `POST /auth/code` answers `401` instead of the disabled `403` when
   the account is gone by the time the code is checked.
 
+- A sign-in with the old Google account that overlaps a move to a new one (`POST /me/google`)
+  no longer gets a session for the moved account or writes the old email back over the new
+  one: a sign-in refreshes the account only while it still has the Google ID it was found by,
+  and otherwise signs in as a newcomer. A move's `account.google` audit entry now records the
+  old and new email. In linking mode the Sign-in section says how to pick another account on
+  Google's button, which usually offers the one already in use. A first sign-in whose roster
+  profile another account holds now uses an invite link that came with it, as a second sign-in
+  already did. The invite form and the portal API README say that a disabled account still
+  holds its profile, so a person-named invite won't free it; use Move a profile here instead.
+
 - Admin, Accounts no longer offers Remove admin or Disable on the admin's own row, which the
   API always refused; a hint says another admin has to make that change.
 - Portal dialogs (venture, professional, interaction and person) give focus back to the button

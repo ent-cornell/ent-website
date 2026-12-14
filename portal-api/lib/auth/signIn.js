@@ -133,9 +133,21 @@ function pendingResult(account, decision, fromInvite) {
     : { account, decision };
 }
 
+// The refresh lands only while the account still has this Google ID: when its member moved it
+// to another Google account meanwhile (POST /me/google), this Google account has none now and
+// signs in as a first-timer, so it never gets a session for the moved account or writes its
+// old email back over the new one.
 async function signInExisting(store, existing, identity, inviteToken) {
   if (existing.status === "disabled") return { account: existing, decision: "disabled" };
-  const account = await store.accounts.update(existing.id, profileFields(identity));
+  let account;
+  try {
+    account = await store.accounts.update(existing.id, profileFields(identity), {
+      expectedGoogleSub: identity.sub,
+    });
+  } catch (error) {
+    if (error?.details?.reason === "google_changed") return signInNew(store, identity, inviteToken);
+    throw error;
+  }
   if (account.status !== "pending") return { account, decision: "existing" };
   const fromRoster = await activateFromRoster(store, account, identity);
   if (fromRoster) return fromRoster;
@@ -144,21 +156,24 @@ async function signInExisting(store, existing, identity, inviteToken) {
   return pendingResult(account, "pending", fromInvite);
 }
 
-// A first sign-in. The roster's match is made active at once; anyone else starts as a pending
-// account, which an invite link then lets in exactly as it would an existing one.
+// A first sign-in. The roster's match is made active at once; anyone else (someone whose roster
+// profile another account holds included) starts as a pending account, which an invite link
+// then lets in exactly as it would an existing one.
 async function signInNew(store, identity, inviteToken) {
   const match = await findRosterMatch(store, identity);
   if (match && googleHostsEmail(identity)) {
     const holder = await store.accounts.getByPersonId(match.person.id);
-    if (holder) {
-      return {
-        account: await createAccount(store, identity, PROFILE_TAKEN),
-        decision: "roster_taken",
-      };
-    }
-    const fields = { personId: match.person.id, status: "active", verifiedVia: rosterVia(match) };
+    const fields = holder
+      ? PROFILE_TAKEN
+      : { personId: match.person.id, status: "active", verifiedVia: rosterVia(match) };
     const account = await createAccount(store, identity, fields, PROFILE_TAKEN);
-    return { account, decision: account.status === "active" ? "roster" : "roster_taken" };
+    if (!holder && account.status === "active") return { account, decision: "roster" };
+    if (account.status !== "pending") return { account, decision: "roster_taken" };
+    // Someone else holds the roster's profile: an invite link that came along still lets the
+    // account in, as it would at the next sign-in.
+    const fromInvite = await activateFromInvite(store, account, inviteToken);
+    if (fromInvite?.decision) return fromInvite;
+    return pendingResult(account, "roster_taken", fromInvite);
   }
   const account = await createAccount(store, identity, {});
   // Another tab of the same person created the account first and may have let it in already.
