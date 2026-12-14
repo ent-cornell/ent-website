@@ -6,6 +6,18 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 
 ## [Unreleased]
 
+### Added
+
+- The brothers portal backend in `portal-api/`: an API on Vercel Functions over Postgres (a
+  Docker container locally, hosted in production). Members sign in with Google, verified
+  against the roster or an invite link, and edit their own profiles; the shared brother
+  password reads the portal without members-only fields; admins approve accounts, send invites,
+  import and export data and rotate passwords. Includes matchmaking, the lineage tree, photo
+  uploads, an audit log and rate-limited logins.
+- The site's dev server proxies `/api/portal` to the portal API on port 3001.
+- A `portal-api` CI job that runs its tests against a Postgres service container.
+- A decision record for the portal backend in `docs/decisions/`.
+
 ### Removed
 
 - The old home page (`Home.jsx`, `EndeavorsPopup.jsx`, `EndeavorsData.js`), replaced by the

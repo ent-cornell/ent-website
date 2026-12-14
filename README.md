@@ -32,9 +32,10 @@ community on campus. It presents ENT to prospective members, partners and alumni
 are, our values, our members, the ventures they founded and the recruitment season.
 
 > [!NOTE]
-> **What this repo is not:** an application system or a member portal. Applications go
-> through a Google Form, and there is no backend, database or login. Every word and photo
-> on the site lives in this repository.
+> **What this repo is not:** an application system. Applications go through a Google Form.
+> The public site has no backend, database or login: every word and photo on it lives in this
+> repository. The brothers portal's backend is a separate project in `portal-api/`, and its
+> data lives in its own database ([Brothers portal backend](#-brothers-portal-backend)).
 
 <table>
   <tr>
@@ -57,6 +58,7 @@ are, our values, our members, the ventures they founded and the recruitment seas
 - [Images](#-images)
 - [Quality checks](#-quality-checks)
 - [From change to live](#-from-change-to-live)
+- [Brothers portal backend](#-brothers-portal-backend)
 - [Project structure](#-project-structure)
 - [Brand](#-brand)
 - [Troubleshooting](#-troubleshooting)
@@ -347,6 +349,31 @@ to `index.html`, so links like `/brothers` work when opened directly (real files
 `public/` are served first). The full workflow and commit format are in
 [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## ◆ Brothers portal backend
+
+`portal-api/` is the private API behind the brothers portal: a separate Vercel project
+(Vercel Functions on Node 24) on Postgres, with its own `package.json`, tests and README. Brothers
+read the portal with the shared password; each member signs in with Google, verified against
+the roster or an invite link, to edit their own profile. No member data is ever committed here.
+
+To work on it, start the database and the API, then the site, which proxies `/api/portal` to
+port 3001:
+
+```sh
+cd portal-api
+npm ci
+npm run db:up        # Postgres 17 in Docker
+npm run db:migrate
+npm run dev          # http://localhost:3001/api/portal
+# in another terminal, from the repo root: npm run dev
+```
+
+Its tests need the database, so they run in their own CI job (`portal-api`, with a Postgres
+service container); the root `npm run check` lints, formats and dead-code-checks the folder
+but skips its tests. Endpoints, security, environment variables and operations are in
+[portal-api/README.md](portal-api/README.md); why it is built this way is in
+[docs/decisions](docs/decisions/2026-12-13-brothers-portal-backend.md).
+
 ## ◆ Project structure
 
 ```
@@ -366,11 +393,12 @@ ent-website/
 │   ├── optimize-images.mjs npm run images
 │   ├── readme-assets.mjs   npm run readme:assets
 │   └── git-guard.mjs       The commit guard behind .githooks/
+├── portal-api/             The brothers portal's backend (its own README)
 ├── docs/
 │   ├── decisions/          Why the project is set up the way it is
 │   └── readme/             Banner (banner.html is its source) and screenshots
 ├── .github/                CI workflow, PR and issue templates
-├── vite.config.js          Build and test config
+├── vite.config.js          Build, dev server and test config
 └── vercel.json             Hosting config
 ```
 
