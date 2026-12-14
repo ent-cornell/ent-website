@@ -2,10 +2,20 @@ import React from "react";
 
 const filled = (value) => String(value ?? "").trim() !== "";
 
+/** A card's labeled line, left out when its value is empty. */
+function Line({ label, children }) {
+  if (!filled(children)) return null;
+  return (
+    <p className="m-line">
+      <span>{label}:</span> {children}
+    </p>
+  );
+}
+
 /**
  * One brother's card on /brothers, also the preview on the portal's Account page. The email
- * line and the Contact button show only when there is an email, and a row the member left empty
- * is left out.
+ * line and the Contact button show only when there is an email, and a labeled line only when
+ * it has a value.
  */
 export default function BrotherCard({
   role,
@@ -37,26 +47,10 @@ export default function BrotherCard({
           <strong>{name}</strong>
         </p>
         <p className="m-email-line">{email}</p>
-        {filled(year) && (
-          <p className="m-line">
-            <span>Year:</span> {year}
-          </p>
-        )}
-        {(filled(major) || filled(minors)) && (
-          <p className="m-line">
-            <span>Major/Minor:</span> {[major, minors].filter(filled).join("; ")}
-          </p>
-        )}
-        {filled(involvement) && (
-          <p className="m-line">
-            <span>Involvements:</span> {involvement}
-          </p>
-        )}
-        {filled(hobbies) && (
-          <p className="m-line">
-            <span>Hobbies:</span> {hobbies}
-          </p>
-        )}
+        <Line label="Year">{year}</Line>
+        <Line label="Major/Minor">{[major, minors].filter(filled).join("; ")}</Line>
+        <Line label="Involvements">{involvement}</Line>
+        <Line label="Hobbies">{hobbies}</Line>
         {email && (
           <a className="m-btn" href={`mailto:${email}`}>
             Contact

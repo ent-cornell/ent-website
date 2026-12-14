@@ -677,4 +677,16 @@ export const brotherhood = [
       },
     ],
   },
+  {
+    className: "Xi Class",
+    members: [
+      {
+        name: "Umang Sharma",
+        year: "2030",
+        major: "Information Science",
+        image: "/headshots-fall2026/UmangSharma-HeadshotFA26.webp",
+        style: { objectPosition: "center 30%" },
+      },
+    ],
+  },
 ];

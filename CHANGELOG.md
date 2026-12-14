@@ -473,6 +473,10 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
   that a backup taken between a migration and its deploy leaves out the new fields (take a fresh
   export right after the deploy), and that a rollback to code from before migration 0011 can't
   import a newer backup as it is.
+- A card on `/brothers` leaves out its Year, Major/Minor, Involvements and Hobbies lines when
+  they are empty, instead of showing a bare label. `BrothersData.js` has a Xi Class with Umang
+  Sharma's card, so the static page the site falls back to when the portal can't be reached
+  shows the Xi Class too.
 - Photos straight from a phone can be uploaded. The Account page's photo and a venture's logo
   shrink a picture over 1.5 MB, or a HEIC photo where the browser opens it, to 1200 px on its
   longest side before it is sent, instead of refusing it.

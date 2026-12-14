@@ -1,5 +1,6 @@
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import BrotherCard from "./BrotherCard";
 import Brothers from "./Brothers";
 import { feedBrothers, safePhoto } from "./brothersFeed";
 
@@ -224,5 +225,17 @@ describe("feedBrothers", () => {
     for (const bad of ["/api/portal/photos/x", "https://elsewhere.example/a.png", "//x/a.png"]) {
       expect(safePhoto(bad)).toBeUndefined();
     }
+  });
+});
+
+describe("BrotherCard", () => {
+  it("leaves out a labeled line with nothing in it", () => {
+    render(<BrotherCard name="Nia New" year="2030" major="Information Science" hobbies=" " />);
+    expect(screen.getByText("Year:")).toBeInTheDocument();
+    expect(screen.getByText("Major/Minor:").parentElement).toHaveTextContent(
+      "Major/Minor: Information Science",
+    );
+    expect(screen.queryByText("Involvements:")).not.toBeInTheDocument();
+    expect(screen.queryByText("Hobbies:")).not.toBeInTheDocument();
   });
 });
