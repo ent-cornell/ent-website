@@ -8,6 +8,15 @@ import {
   sectorsOf,
   statusOf,
 } from "./ventureFilters";
+import * as schema from "../../../portal-api/lib/schema.js";
+import {
+  MAX_SECTORS,
+  PROGRAM_SUGGESTIONS,
+  SECTOR_RUBRIC,
+  STAGE_OPTIONS,
+  VENTURE_SECTORS,
+  VENTURE_STATUSES,
+} from "./ventureOptions";
 
 // Made-up ventures and people: the repository is public.
 const people = new Map([
@@ -22,6 +31,7 @@ const VENTURES = [
     createdAt: "2026-01-01T00:00:00Z",
     programs: ["elab"],
     founderIds: ["p_aaaaaaaaaa"],
+    status: "active",
   }),
   venture("Brightpath", {
     sectors: ["AI", "Education"],
@@ -38,7 +48,7 @@ const VENTURES = [
     founderIds: ["p_bbbbbbbbbb"],
     otherFounders: "Jordan Doe",
   }),
-  venture("Oldco", { category: "Fashion", stage: "closed", foundedYear: 2025 }),
+  venture("Oldco", { stage: "closed", foundedYear: 2025 }),
 ];
 const all = { q: "", sectors: [], program: "", status: "", hiring: false, sort: "recent" };
 const names = (filters) =>
@@ -72,8 +82,8 @@ describe("venture filters", () => {
     expect(names({ program: "eLab" })).toEqual(["Ledgerly"]);
     expect(names({ status: "acquired" })).toEqual(["Brightpath"]);
     expect(names({ status: "closed" })).toEqual(["Oldco"]);
-    // Nobody marked these acquired or closed, so they count as active.
-    expect(names({ status: "active" })).toEqual(["Ledgerly", "Cellwise"]);
+    // Active means marked active: a venture with no status matches no status filter.
+    expect(names({ status: "active" })).toEqual(["Ledgerly"]);
     expect(names({ hiring: true })).toEqual(["Brightpath"]);
   });
 
@@ -105,10 +115,21 @@ describe("venture filters", () => {
     expect(programName(" pre-elab ")).toBe("Pre-eLab");
   });
 
-  it("reads ventures saved before sectors and status", () => {
-    expect(sectorsOf(VENTURES[3])).toEqual(["Fashion"]);
-    expect(sectorsOf(venture("Bare"))).toEqual([]);
+  it("reads ventures saved before status, and ventures with no sectors", () => {
+    expect(sectorsOf(VENTURES[0])).toEqual(["Fintech", "B2B"]);
+    expect(sectorsOf(VENTURES[3])).toEqual([]);
     expect(statusOf(VENTURES[3])).toBe("closed");
     expect(statusOf(venture("Bare", { stage: "building" }))).toBeNull();
+  });
+
+  it("takes its options from the API's schema and explains every sector", () => {
+    expect(VENTURE_SECTORS).toBe(schema.VENTURE_SECTORS);
+    expect(VENTURE_STATUSES).toBe(schema.VENTURE_STATUSES);
+    expect(PROGRAM_SUGGESTIONS).toBe(schema.PROGRAM_SUGGESTIONS);
+    expect(MAX_SECTORS).toBe(schema.SCHEMA.ventures.fields.sectors.maxItems);
+    expect(Object.keys(SECTOR_RUBRIC)).toEqual(schema.VENTURE_SECTORS);
+    expect(STAGE_OPTIONS).toEqual(
+      schema.VENTURE_STAGES.filter((s) => !["acquired", "closed"].includes(s.value)),
+    );
   });
 });

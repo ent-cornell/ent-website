@@ -67,6 +67,7 @@ export const VENTURE_SECTORS = [
   "Deeptech",
   "Climate",
   "Education",
+  "Hospitality",
   "Marketplaces",
   "Media",
   "Social impact",

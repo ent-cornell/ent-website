@@ -1,8 +1,10 @@
-// Every venture founded by ENT members: the one list behind the Ventures page, the wall of
-// ventures on the home page and the member portal. Join founders with " & ", written as in
-// BrothersData.js or AlumniData.js. `link` and `sectors` are optional. `sectors` takes up to
-// three, most important first, from VENTURE_SECTORS in portal/ventureOptions.js (it explains
-// each one); the page's filter bar shows a venture under each of its sectors.
+// Every venture founded by ENT members that the site lists by hand: the Ventures page and the
+// wall of ventures on the home page. The Ventures page also reads the portal's public feed and
+// merges it with this list by name (a venture there fills in or replaces these fields; see
+// studentVenturesFeed.js). Join founders with " & ", written as in BrothersData.js. `link` and
+// `sectors` are optional. `sectors` takes up to three, most important first, from
+// VENTURE_SECTORS in portal-api/lib/schema.js (portal/ventureOptions.js explains each one);
+// the page's filter bar shows a venture under each of its sectors.
 export const studentventures = [
   {
     title: "Sadie Bea Cakes",
@@ -44,7 +46,7 @@ export const studentventures = [
     title: "Nishijin-Ori Mari",
     tagline: "Traditional Nishijin-ori textiles from Kyoto, modernized.",
     desc: "Nishijin-Ori Mari is a small entrepreneurial venture I started 6 years ago that modernized traditional Japanese textiles. It uses authentic Nishijin-ori fabric from Kyoto to create contemporary, travel-friendly accessories and souvenirs. The goal is to preserve cultural craftsmanship while making it accessible to a global audience through tourism-focused retail.",
-    img: "/studentbusinesses/Nishijin-Ori Mari.webp",
+    img: "/studentbusinesses/NishijinOriMari.webp",
     link: "https://rinn-premium.com/nishijinorikomono-mari/",
     founder: "Mariko Mita",
     sectors: ["Consumer goods"],
@@ -92,7 +94,7 @@ export const studentventures = [
     img: "/studentbusinesses/AvaSanninoVineyard.webp",
     link: "SanninoVineyard.com",
     founder: "Ava Grace Sannino",
-    sectors: ["Media", "Consumer goods"],
+    sectors: ["Hospitality"],
   },
   {
     title: "AnchorSmart",
@@ -110,7 +112,7 @@ export const studentventures = [
     img: "/studentbusinesses/EllieGrace.webp",
     link: "https://www.instagram.com/elliegrace.co/",
     founder: "Ellie Park",
-    sectors: ["Consumer goods", "Climate"],
+    sectors: ["Consumer goods"],
   },
   {
     title: "Oatful",
@@ -137,7 +139,7 @@ export const studentventures = [
     img: "/studentbusinesses/AfritripAdvisors.webp",
     link: "https://www.afritripmorocco.com/",
     founder: "Ghali Jorio",
-    sectors: ["Media"],
+    sectors: ["Hospitality"],
   },
   {
     title: "Collegetown Jazz Club",
@@ -146,7 +148,7 @@ export const studentventures = [
     img: "/studentbusinesses/CollegetownJazzClub.webp",
     link: "https://www.instagram.com/collegetownjazzclub/",
     founder: "Kaitlyn Clarke",
-    sectors: ["Media"],
+    sectors: ["Hospitality"],
   },
   {
     title: "Jaden",
@@ -155,7 +157,7 @@ export const studentventures = [
     img: "/studentbusinesses/Jaden.webp",
     link: "https://jaden-technology.com/",
     founder: "Kaitlyn Clarke",
-    sectors: ["Deeptech", "Consumer goods"],
+    sectors: ["Consumer goods", "Deeptech"],
   },
   {
     title: "Crescendo",
@@ -173,7 +175,7 @@ export const studentventures = [
     img: "/studentbusinesses/TennisBnB.webp",
     link: "",
     founder: "Finn Clancy",
-    sectors: ["Marketplaces"],
+    sectors: ["Marketplaces", "Hospitality"],
   },
   {
     title: "Syndeo",
@@ -182,7 +184,7 @@ export const studentventures = [
     img: "/studentbusinesses/Syndeo.webp",
     link: "https://www.linkedin.com/in/jackson-hutchison-564641312",
     founder: "Jackson Hutchison",
-    sectors: ["B2B", "Media"],
+    sectors: ["B2B", "Consumer apps"],
   },
   {
     title: "The Outdoor Wholesaler",

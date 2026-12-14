@@ -15,7 +15,7 @@ import {
   statusLabel,
   statusOf,
 } from "./ventureFilters";
-import { VENTURE_SECTORS, VENTURE_STATUSES } from "./ventureOptions";
+import { STAGE_OPTIONS, VENTURE_SECTORS, VENTURE_STATUSES } from "./ventureOptions";
 import "./Ventures.css";
 
 const LINKS = [
@@ -32,6 +32,7 @@ function VentureCard({ venture, onEdit }) {
   const founders = (venture.founderIds ?? []).filter((id) => peopleById.has(id));
   const links = LINKS.filter(([key]) => venture[key]);
   const tags = sectorsOf(venture);
+  const stage = STAGE_OPTIONS.find(({ value }) => value === venture.stage)?.label;
 
   return (
     <li className="portal-venture">
@@ -47,7 +48,7 @@ function VentureCard({ venture, onEdit }) {
         {(venture.tagline || venture.description) && (
           <p className="portal-venture-line">{venture.tagline || venture.description}</p>
         )}
-        {(tags.length > 0 || status || venture.hiring) && (
+        {(tags.length > 0 || status || venture.hiring || stage) && (
           <p className="portal-venture-tags">
             {tags.map((sector) => (
               <span key={sector} className="portal-tag">
@@ -56,6 +57,7 @@ function VentureCard({ venture, onEdit }) {
             ))}
             {status && <span className="portal-tag is-status">{status}</span>}
             {venture.hiring && <span className="portal-tag is-role">Hiring</span>}
+            {stage && <span className="portal-venture-stage">{stage}</span>}
           </p>
         )}
         {(founders.length > 0 || venture.otherFounders) && (

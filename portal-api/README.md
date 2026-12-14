@@ -382,8 +382,8 @@ their order.
 | `classes`      | `pledge_classes`                                             | A pledge class (Theta, Iota, …, Xi, Omicron, …) |                                                      |
 
 A venture's `sectors` are up to three of `VENTURE_SECTORS` (AI, B2B, Consumer apps, Consumer
-goods, Fintech, Healthcare, Biotech, Deeptech, Climate, Education, Marketplaces, Media, Social
-impact), most important first; the API takes any capitalization and stores the list's spelling.
+goods, Fintech, Healthcare, Biotech, Deeptech, Climate, Education, Hospitality, Marketplaces,
+Media, Social impact), most important first; the API takes any capitalization and stores the list's spelling.
 `status` is `active`, `acquired` or `closed` (`VENTURE_STATUSES`), and `showOnSite` (false
 unless set) puts the venture in the [public feed](#public-feed). `programs` takes any name;
 `PROGRAM_SUGGESTIONS` lists the ones the forms offer (eLab, Pre-eLab, Life Changing Labs, Cornell

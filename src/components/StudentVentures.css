@@ -169,6 +169,17 @@ body {
   transition: opacity 0.25s ease;
 }
 
+/* A venture from the portal with no logo shows its name instead. */
+.venture-img-name {
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  color: #6e1010;
+  font-size: 1.4rem;
+  font-weight: 700;
+  text-align: center;
+}
+
 /* Average-color hover overlay */
 .venture-hover {
   position: absolute;

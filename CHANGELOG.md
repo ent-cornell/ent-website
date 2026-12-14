@@ -72,6 +72,17 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 - A `/privacy` page that says what the member portal stores, who sees it and how to ask for
   changes or deletion, linked from the footer. Four quick taps on the portrait on the home page
   open the portal.
+- The Student Ventures page reads the portal's public feed: it shows the static list at once,
+  then merges in the ventures members chose to show, matched by name, a feed venture filling in
+  or replacing the static entry field by field. Founders are joined with " & ", the link is the
+  website, else the Instagram, else the LinkedIn, and only http(s) links and images on the site
+  or the feed's logos render. When the feed fails the page keeps the static list and shows no
+  error. The page is now its own download, which keeps the main bundle under 500 kB.
+- The portal's venture form has a "Show on entcornell.com" checkbox, ticked for a new venture,
+  and an optional stage (idea, building, launched, revenue, funded), which the cards show. A new
+  venture starts as active.
+- A Hospitality sector (travel, stays, restaurants, bars, venues and events) in
+  `portal-api/lib/schema.js`.
 
 ### Removed
 
@@ -91,6 +102,12 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 - One list of ventures (`StudentVenturesData.js`) for the Ventures page, the home page's wall and
   the portal: N1X, Hotake and Tempest join the Ventures page, and The Outdoor Wholesaler no
   longer appears twice on the wall, which always ends on a full row.
+- The portal's venture options (`ventureOptions.js`) come from `portal-api/lib/schema.js` instead
+  of copies, and add only what each sector covers. The status filter's Active shows only ventures
+  marked active, and the old category no longer stands in for sectors.
+- The sectors in `StudentVenturesData.js` match the portal's: Afritrip Advisors, both jazz clubs
+  and TennisB&B are under Hospitality, and Ellie Grace, Jaden and Syndeo are updated. The
+  Nishijin-Ori Mari image is renamed `NishijinOriMari.webp`.
 - New photo for Mahin Hardaway, cropped from the recruitment page's group picture.
 - The recruitment section shows Finn Clancy drawn in characters instead of the 3D rocket, on
   phones too. He gets angry when the pointer (or a tap) touches him, and calms down after.

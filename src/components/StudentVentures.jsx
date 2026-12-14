@@ -3,22 +3,14 @@ import ReactDOM from "react-dom";
 import "./StudentVentures.css";
 import { studentventures } from "./StudentVenturesData";
 import { VENTURE_SECTORS } from "./portal/ventureOptions";
-
-// The sectors at least one venture has, in the order of VENTURE_SECTORS.
-const sectors = [
-  "All",
-  ...VENTURE_SECTORS.filter((sector) => studentventures.some((v) => v.sectors?.includes(sector))),
-];
+import { loadVentures } from "./studentVenturesFeed";
+import { safeLink } from "./ventureLinks";
 
 function VentureCard({ venture, onOpen, cardRef }) {
   const imageRef = useRef(null);
   const [hoverColor, setHoverColor] = useState("#111111");
   const [buttonForeground, setButtonForeground] = useState("#111111");
-  const ventureUrl = venture.link
-    ? venture.link.startsWith("http")
-      ? venture.link
-      : `https://${venture.link}`
-    : "";
+  const ventureUrl = safeLink(venture.link);
 
   useEffect(() => {
     const image = imageRef.current;
@@ -137,13 +129,17 @@ function VentureCard({ venture, onOpen, cardRef }) {
         onClick={() => onOpen(venture)}
       />
       <div className="venture-img-wrap">
-        <img
-          ref={imageRef}
-          src={venture.img}
-          alt={venture.title}
-          className="venture-img"
-          loading="lazy"
-        />
+        {venture.img ? (
+          <img
+            ref={imageRef}
+            src={venture.img}
+            alt={venture.title}
+            className="venture-img"
+            loading="lazy"
+          />
+        ) : (
+          <span className="venture-img venture-img-name">{venture.title}</span>
+        )}
       </div>
       {/* The card's button already names the venture for screen readers. */}
       <div className="venture-caption" aria-hidden="true">
@@ -289,11 +285,11 @@ function VentureModal({ venture, originRect, onClose }) {
         aria-modal="true"
         aria-label={venture.title}
       >
-        <img src={venture.img} alt={venture.title} className="venture-modal-img" />
+        {venture.img && <img src={venture.img} alt={venture.title} className="venture-modal-img" />}
 
         <div className={"venture-modal-content" + (phase === "open" ? " visible" : "")}>
           <h2 className="venture-modal-title">{venture.title}</h2>
-          <p className="venture-modal-desc">{venture.desc}</p>
+          <p className="venture-modal-desc">{venture.desc || venture.tagline}</p>
 
           {venture.founder && (
             <p className="venture-modal-founder">
@@ -301,9 +297,9 @@ function VentureModal({ venture, originRect, onClose }) {
             </p>
           )}
 
-          {venture.link && (
+          {safeLink(venture.link) && (
             <a
-              href={venture.link.startsWith("http") ? venture.link : `https://${venture.link}`}
+              href={safeLink(venture.link)}
               className="venture-btn"
               target="_blank"
               rel="noopener noreferrer"
@@ -330,19 +326,30 @@ function VentureModal({ venture, originRect, onClose }) {
 /* ============================================================= */
 
 export default function StudentVentures() {
-  const [activeSector, setActiveSector] = useState("All");
+  // The static list at once, then merged with the portal's public feed if it answers.
+  const [ventures, setVentures] = useState(studentventures);
+  const [chosenSector, setActiveSector] = useState("All");
   const [expanded, setExpanded] = useState(null); // { venture, originRect }
   const cardRefs = useRef({});
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "smooth" });
+    let live = true;
+    loadVentures(studentventures).then((merged) => live && merged && setVentures(merged));
+    return () => {
+      live = false;
+    };
   }, []);
 
+  // The sectors at least one venture has, in the order of VENTURE_SECTORS.
+  const sectors = [
+    "All",
+    ...VENTURE_SECTORS.filter((sector) => ventures.some((v) => v.sectors?.includes(sector))),
+  ];
+  const activeSector = sectors.includes(chosenSector) ? chosenSector : "All";
   // A venture shows under each of its sectors.
   const filtered =
-    activeSector === "All"
-      ? studentventures
-      : studentventures.filter((v) => v.sectors?.includes(activeSector));
+    activeSector === "All" ? ventures : ventures.filter((v) => v.sectors?.includes(activeSector));
 
   const openVenture = (venture) => {
     const el = cardRefs.current[venture.title];
