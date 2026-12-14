@@ -22,6 +22,11 @@ const MEMBER = {
   status: "active",
   account: { id: "a_testaccount", personId: "p_patexample", role: "member", status: "active" },
 };
+const ADMIN = {
+  ...MEMBER,
+  role: "admin",
+  account: { ...MEMBER.account, role: "admin" },
+};
 
 const person = (id, name) => ({ id, name, status: "active", version: 1 });
 const PEOPLE = [
@@ -71,6 +76,7 @@ const INTERACTIONS = [
     contactIds: ["c_alexvc0000"],
     personIds: ["p_patexample"],
     summary: "Talked about first checks.",
+    version: 1,
   },
   {
     id: "i_new0000000",
@@ -119,6 +125,10 @@ function mockApi(routes) {
   vi.stubGlobal("fetch", fetch);
   return fetch;
 }
+const callsTo = (fetch, key) =>
+  fetch.mock.calls
+    .filter(([url, init]) => `${init.method} ${url}` === key)
+    .map(([, init]) => ({ body: JSON.parse(init.body ?? "null"), headers: init.headers }));
 const sentBody = (fetch, key) => {
   const call = fetch.mock.calls.find(([url, init]) => `${init.method} ${url}` === key);
   return call && JSON.parse(call[1].body);
@@ -313,5 +323,151 @@ describe("Professionals", () => {
     expect(await within(form).findByText("must be an http(s) URL")).toBeInTheDocument();
     expect(within(form).getByLabelText("LinkedIn")).toHaveAttribute("aria-invalid", "true");
     expect(within(form).getByRole("alert")).toHaveTextContent("Check the fields marked below.");
+  });
+
+  it("hides Edit from the brother password", async () => {
+    const { user } = open(READER);
+    await user.click(await screen.findByText("Alex Investor"));
+    expect(screen.queryByRole("button", { name: /^Edit/ })).not.toBeInTheDocument();
+  });
+
+  it("edits a professional, sending only what changed with the version", async () => {
+    let contacts = CONTACTS;
+    const { fetch, user } = open(MEMBER, {
+      "GET bootstrap": () => bootstrap({ contacts }),
+      "PATCH contacts/c_alexvc0000": (init) => {
+        const item = { ...CONTACTS[0], ...JSON.parse(init.body), version: 2 };
+        contacts = [item, ...CONTACTS.slice(1)];
+        return { item };
+      },
+    });
+    await user.click(await screen.findByText("Alex Investor"));
+    await user.click(screen.getByRole("button", { name: "Edit Alex Investor" }));
+    const form = screen.getByRole("dialog", { name: "Edit Alex Investor" });
+    expect(within(form).getByLabelText(/Full name/)).toHaveValue("Alex Investor");
+    expect(within(form).getByLabelText("Tags")).toHaveValue("Fintech, AI");
+    expect(within(form).getByText("Sam Sample")).toBeInTheDocument();
+    // Only admins delete.
+    expect(within(form).queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
+
+    await user.clear(within(form).getByLabelText("Title"));
+    await user.type(within(form).getByLabelText("Title"), "Managing Partner");
+    await user.clear(within(form).getByLabelText("Notes"));
+    await user.type(within(form).getByLabelText("Tags"), ", ai, Climate");
+    await user.click(within(form).getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByText("Saved Alex Investor.")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    const [patch] = callsTo(fetch, "PATCH /api/portal/contacts/c_alexvc0000");
+    expect(patch.body).toEqual({
+      title: "Managing Partner",
+      notes: null,
+      tags: ["Fintech", "AI", "Climate"],
+    });
+    expect(patch.headers["If-Match"]).toBe("1");
+    expect(screen.getByText(/Managing Partner, Fake Fund/)).toBeInTheDocument();
+  });
+
+  it("saves an interaction again after someone else saved it first", async () => {
+    let interactions = INTERACTIONS;
+    let tries = 0;
+    const { fetch, user } = open(MEMBER, {
+      "GET bootstrap": () => bootstrap({ interactions }),
+      "PATCH interactions/i_old0000000": (init) => {
+        if (tries++ === 0) {
+          // Someone else changed the summary meanwhile.
+          interactions = [
+            { ...INTERACTIONS[0], summary: "Talked about first checks and SAFEs.", version: 2 },
+            ...INTERACTIONS.slice(1),
+          ];
+          return json(
+            { error: { code: "version_conflict", message: "This changed meanwhile." } },
+            409,
+          );
+        }
+        return { item: { ...interactions[0], ...JSON.parse(init.body), version: 3 } };
+      },
+    });
+    await user.click(await screen.findByRole("button", { name: "Timeline" }));
+    await user.click(screen.getByRole("button", { name: "Edit Spring speaker night" }));
+    const form = screen.getByRole("dialog", { name: "Edit Spring speaker night" });
+    expect(within(form).getByLabelText(/Date/)).toHaveValue("2025-03-10");
+    expect(within(form).getByLabelText("What happened")).toHaveValue("Talked about first checks.");
+    await user.type(within(form).getByLabelText("Outcome and follow-ups"), "Send the deck.");
+    await user.click(within(form).getByRole("button", { name: "Save" }));
+
+    expect(await within(form).findByRole("alert")).toHaveTextContent(
+      "Someone saved this interaction while you were editing. Save again to keep your changes.",
+    );
+    expect(within(form).getByLabelText("Outcome and follow-ups")).toHaveValue("Send the deck.");
+    await user.click(within(form).getByRole("button", { name: "Save" }));
+    expect(await screen.findByText('Saved "Spring speaker night".')).toBeInTheDocument();
+
+    const [first, second] = callsTo(fetch, "PATCH /api/portal/interactions/i_old0000000");
+    expect(first.body).toEqual({ outcome: "Send the deck." });
+    expect(first.headers["If-Match"]).toBe("1");
+    expect(second.body).toEqual({ outcome: "Send the deck." });
+    expect(second.headers["If-Match"]).toBe("2");
+  });
+
+  it("shows the API's field errors under the edited field", async () => {
+    const { user } = open(MEMBER, {
+      "PATCH interactions/i_old0000000": json(
+        {
+          error: {
+            code: "invalid",
+            message: "Some fields need a fix.",
+            fields: { "links.0": "must be an http(s) URL" },
+          },
+        },
+        400,
+      ),
+    });
+    await user.click(await screen.findByRole("button", { name: "Timeline" }));
+    await user.click(screen.getByRole("button", { name: "Edit Spring speaker night" }));
+    const form = screen.getByRole("dialog", { name: "Edit Spring speaker night" });
+    await user.type(within(form).getByLabelText("Links"), "not a link");
+    await user.click(within(form).getByRole("button", { name: "Save" }));
+    expect(await within(form).findByText("must be an http(s) URL")).toBeInTheDocument();
+    expect(within(form).getByLabelText("Links")).toHaveAccessibleDescription(
+      "One link per line. must be an http(s) URL",
+    );
+  });
+
+  it("lets an admin delete a professional after asking", async () => {
+    let contacts = CONTACTS;
+    let tries = 0;
+    const { fetch, user } = open(ADMIN, {
+      "GET bootstrap": () => bootstrap({ contacts }),
+      "DELETE contacts/c_jordanop00": () => {
+        if (tries++ === 0) {
+          return json({ error: { code: "server_error", message: "Try that again." } }, 500);
+        }
+        contacts = CONTACTS.filter((contact) => contact.id !== "c_jordanop00");
+        return { ok: true };
+      },
+    });
+    await user.click(await screen.findByText("Jordan Builder"));
+    await user.click(screen.getByRole("button", { name: "Edit Jordan Builder" }));
+    const form = screen.getByRole("dialog", { name: "Edit Jordan Builder" });
+
+    await user.click(within(form).getByRole("button", { name: "Delete" }));
+    const question = within(form).getByRole("group", {
+      name: "Delete Jordan Builder? An admin can restore it from Admin, Deleted.",
+    });
+    expect(within(question).getByRole("button", { name: "Cancel" })).toHaveFocus();
+    await user.keyboard("{Escape}");
+    expect(within(form).getByRole("button", { name: "Delete" })).toHaveFocus();
+    expect(screen.getByRole("dialog", { name: "Edit Jordan Builder" })).toBeInTheDocument();
+
+    await user.click(within(form).getByRole("button", { name: "Delete" }));
+    await user.click(within(form).getByRole("button", { name: "Yes, delete" }));
+    expect(await within(form).findByText("Try that again.")).toBeInTheDocument();
+    await user.click(within(form).getByRole("button", { name: "Yes, delete" }));
+
+    expect(await screen.findByText("Deleted Jordan Builder.")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(names()).toEqual(["Alex Investor", "Riley Teacher"]);
+    expect(callsTo(fetch, "DELETE /api/portal/contacts/c_jordanop00")).toHaveLength(2);
   });
 });

@@ -114,13 +114,13 @@ flowchart LR
 | `/new`                  | `src/App.jsx`                              | Old preview link of the redesign; redirects to `/`                                   |
 | `/portal`               | `src/components/portal/Directory.jsx`      | Member portal (sign-in below): directory of brothers and alumni, search and filters  |
 | `/portal/ventures`      | `src/components/portal/Ventures.jsx`       | Ventures founded by members                                                          |
-| `/portal/professionals` | `src/components/portal/Professionals.jsx`  | Professionals ENT has worked with, and every time we did                             |
+| `/portal/professionals` | `src/components/portal/Professionals.jsx`  | Professionals ENT has worked with, and every time we did; members add and edit them  |
 | `/portal/lineage`       | `src/components/portal/Lineage.jsx`        | Bigs, littles and families                                                           |
 | `/portal/match`         | `src/components/portal/Match.jsx`          | Brothers and professionals who share your interests                                  |
-| `/portal/resources`     | `src/components/portal/Resources.jsx`      | Useful links and documents                                                           |
+| `/portal/resources`     | `src/components/portal/Resources.jsx`      | Useful links and documents; members add and edit them                                |
 | `/portal/connections`   | `src/components/portal/Connections.jsx`    | Graph of who shares interests, ventures, majors, classes and e-boards                |
 | `/portal/history`       | `src/components/portal/History.jsx`        | Past e-boards, pitch comps and pledge classes                                        |
-| `/portal/account`       | `src/components/portal/Account.jsx`        | Your profile: edit it, confirm what was filled in for you, sign out                  |
+| `/portal/account`       | `src/components/portal/Account.jsx`        | Your profile: edit it, set your photo, confirm what was filled in for you, sign out  |
 | `/portal/admin`         | `src/components/portal/Admin.jsx`          | Accounts, invites and settings; admins only                                          |
 | `/portal/join`          | `src/App.jsx`                              | Invite links land here; redirects to `/portal` after sign-in                         |
 | `/newsletter/:id`       | `src/components/NewsletterPage.jsx`        | One issue, with a full-screen reader                                                 |
@@ -135,6 +135,13 @@ invite link (`/portal?invite=…`), and anyone else waits for an admin, with a n
 they are. The session is an HttpOnly cookie, so the site never keeps a password or token.
 Every call goes through `src/components/portal/api.js`, and `PortalContext.jsx` loads the
 session and the portal's data once for every page.
+
+Members edit professionals, interactions and resources from the pages that list them, and set
+their own photo on the Account page. An edit sends only the fields that changed, with the
+record's version in `If-Match`: when someone else saved first, the page loads the newest
+version, keeps what was typed and saves only those changes again. Admins also see a Delete
+button under each edit form (`DeleteRecord.jsx`), which asks first. Deletes are soft: Admin,
+Deleted restores them.
 
 <table>
   <tr>

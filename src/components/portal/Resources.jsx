@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { RESOURCE_CATEGORIES, SCHEMA, optionLabel } from "../../../portal-api/lib/schema.js";
 import { api } from "./api";
 import CountMark from "./CountMark";
+import DeleteRecord from "./DeleteRecord";
 import PageTitle from "./PageTitle";
 import { usePortal } from "./PortalContext";
 import { errorText, fieldError } from "./useLoad";
@@ -58,7 +59,7 @@ function hostOf(url) {
   }
 }
 
-function ResourceItem({ resource, by }) {
+function ResourceItem({ resource, by, onEdit }) {
   const host = resource.url && hostOf(resource.url);
   return (
     <li className="portal-resource">
@@ -83,6 +84,16 @@ function ResourceItem({ resource, by }) {
             </span>
           ))}
       </p>
+      {onEdit && (
+        <button
+          type="button"
+          className="portal-link portal-edit"
+          aria-label={`Edit ${resource.title}`}
+          onClick={() => onEdit(resource)}
+        >
+          Edit
+        </button>
+      )}
     </li>
   );
 }
@@ -106,27 +117,80 @@ function parseTags(text) {
     });
 }
 
-function AddResource({ onDone }) {
+function toForm(resource) {
+  return {
+    title: resource.title ?? "",
+    url: resource.url ?? "",
+    category: resource.category ?? "",
+    description: resource.description ?? "",
+    tags: (resource.tags ?? []).join(", "),
+    pinned: Boolean(resource.pinned),
+  };
+}
+
+// What the API takes; an emptied field is null, so an edit clears it.
+function toBody(form) {
+  return {
+    title: form.title.trim(),
+    url: form.url.trim() || null,
+    category: form.category,
+    description: form.description.trim() || null,
+    tags: parseTags(form.tags),
+    pinned: form.pinned,
+  };
+}
+
+const isEmpty = (value) =>
+  value === null || value === false || (Array.isArray(value) && value.length === 0);
+
+// A new resource sends what was filled in; an edit sends only what changed since it opened.
+function changes(form, original) {
+  const before = original && toBody(original);
+  return Object.fromEntries(
+    Object.entries(toBody(form)).filter(([key, value]) =>
+      before ? JSON.stringify(value) !== JSON.stringify(before[key]) : !isEmpty(value),
+    ),
+  );
+}
+
+const CONFLICT =
+  "Someone saved this resource while you were editing. Save again to keep your changes.";
+
+/** Adds a resource, or edits the one it is given. */
+function ResourceForm({ resource, onDone }) {
   const { reload } = usePortal();
-  const [form, setForm] = useState(EMPTY);
+  // What the resource looked like when the form opened.
+  const [original] = useState(() => (resource ? toForm(resource) : null));
+  const [form, setForm] = useState(() => original ?? EMPTY);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
+  const first = useRef(null);
   const set = (key) => (e) => setForm({ ...form, [key]: e.target.value });
+
+  // An edit opens above the list: focus moves to it, which also scrolls it into view.
+  useEffect(() => {
+    if (original) first.current?.focus();
+  }, [original]);
 
   const submit = async (e) => {
     e.preventDefault();
-    const body = { title: form.title.trim(), category: form.category };
-    if (form.url.trim()) body.url = form.url.trim();
-    if (form.description.trim()) body.description = form.description.trim();
-    const tags = parseTags(form.tags);
-    if (tags.length > 0) body.tags = tags;
-    if (form.pinned) body.pinned = true;
+    const body = changes(form, original);
+    if (resource && Object.keys(body).length === 0) {
+      onDone(null);
+      return;
+    }
     setBusy(true);
     try {
-      await api.post("resources", body);
+      if (resource) {
+        await api.patch(`resources/${resource.id}`, body, { version: resource.version });
+      } else {
+        await api.post("resources", body);
+      }
       await reload();
-      onDone(body.title);
+      onDone(`${resource ? "Saved" : "Added"} ${form.title.trim()}.`);
     } catch (err) {
+      // The newest version comes back with the data, and what was typed stays.
+      if (err.code === "version_conflict") await reload();
       setError(err);
       setBusy(false);
     }
@@ -134,10 +198,16 @@ function AddResource({ onDone }) {
 
   return (
     <form className="portal-resource-form" onSubmit={submit}>
-      <h2>Add a resource</h2>
+      <h2>{resource ? `Edit ${resource.title}` : "Add a resource"}</h2>
       <label className="portal-field">
         {FIELDS.title.label}
-        <input required maxLength={FIELDS.title.max} value={form.title} onChange={set("title")} />
+        <input
+          ref={first}
+          required
+          maxLength={FIELDS.title.max}
+          value={form.title}
+          onChange={set("title")}
+        />
         <FieldNote error={error} name="title" />
       </label>
       <label className="portal-field">
@@ -181,16 +251,24 @@ function AddResource({ onDone }) {
         Pin it to the top
       </label>
       <p className="portal-resource-error" role="alert">
-        {error ? errorText(error) : ""}
+        {error ? (error.code === "version_conflict" ? CONFLICT : errorText(error)) : ""}
       </p>
       <div className="portal-resource-buttons">
         <button type="submit" className="portal-button" disabled={busy}>
-          Add
+          {resource ? "Save" : "Add"}
         </button>
         <button type="button" className="portal-button is-outline" onClick={() => onDone(null)}>
           Cancel
         </button>
       </div>
+      {resource && (
+        <DeleteRecord
+          collection="resources"
+          id={resource.id}
+          label={resource.title}
+          onDeleted={() => onDone(`Deleted ${resource.title}.`)}
+        />
+      )}
     </form>
   );
 }
@@ -201,13 +279,20 @@ export default function Resources() {
   const [params, setParams] = useSearchParams();
   const query = params.get("q") ?? "";
   const [by, setBy] = useState(GROUPINGS[0].id);
-  const [adding, setAdding] = useState(false);
-  const [added, setAdded] = useState("");
+  // null, "new" for the add form, or the id of the resource being edited.
+  const [form, setForm] = useState(null);
+  const [notice, setNotice] = useState("");
 
   const resources = data.resources ?? [];
   const results = findResources(resources, query);
   const groups = groupResources(results, by);
   const search = (text) => setParams(text ? { q: text } : {}, { replace: true });
+  // An edit reads the resource from the data each time, so a reload brings its newest version.
+  const editing = form && form !== "new" ? resources.find((r) => r.id === form) : null;
+  const open = (next) => {
+    setForm(next);
+    setNotice("");
+  };
 
   return (
     <>
@@ -224,27 +309,22 @@ export default function Resources() {
           value={query}
           onChange={(e) => search(e.target.value)}
         />
-        {canWrite && !adding && (
-          <button
-            type="button"
-            className="portal-button is-outline"
-            onClick={() => {
-              setAdding(true);
-              setAdded("");
-            }}
-          >
+        {canWrite && form !== "new" && (
+          <button type="button" className="portal-button is-outline" onClick={() => open("new")}>
             Add
           </button>
         )}
       </div>
       {!canWrite && <p className="portal-hint">Sign in with Google to add a resource.</p>}
-      <output className="portal-hint portal-resource-added">{added && `Added ${added}.`}</output>
+      <output className="portal-hint portal-resource-added">{notice}</output>
 
-      {adding && (
-        <AddResource
-          onDone={(title) => {
-            setAdding(false);
-            if (title) setAdded(title);
+      {(form === "new" || editing) && (
+        <ResourceForm
+          key={form}
+          resource={editing}
+          onDone={(message) => {
+            setForm(null);
+            if (message) setNotice(message);
           }}
         />
       )}
@@ -280,7 +360,12 @@ export default function Resources() {
           </h2>
           <ul className="portal-list">
             {items.map((resource) => (
-              <ResourceItem key={resource.id} resource={resource} by={by} />
+              <ResourceItem
+                key={resource.id}
+                resource={resource}
+                by={by}
+                onEdit={canWrite ? (r) => open(r.id) : null}
+              />
             ))}
           </ul>
         </section>

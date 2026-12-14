@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { SCHEMA } from "../../../portal-api/lib/schema.js";
 import { api, waitMessage } from "./api";
+import DeleteRecord from "./DeleteRecord";
 import { usePortal } from "./PortalContext";
 
 // The fields each form asks for, in order. Labels, limits and options come from the API's own
@@ -9,6 +10,8 @@ const FORMS = {
   contacts: {
     title: "Add a professional",
     submit: "Add",
+    noun: "professional",
+    name: (record) => record.name,
     fields: [
       "name",
       "title",
@@ -29,6 +32,8 @@ const FORMS = {
   interactions: {
     title: "Log an interaction",
     submit: "Log it",
+    noun: "interaction",
+    name: (record) => record.title,
     fields: [
       "date",
       "type",
@@ -54,12 +59,6 @@ const NOUNS = { people: "brother", contacts: "professional" };
 
 const byName = (a, b) => a.name.localeCompare(b.name);
 
-function emptyValue(spec) {
-  if (spec.type === "refs") return [];
-  if (spec.type === "bool") return false;
-  return "";
-}
-
 const splitList = (text, pattern) => {
   const seen = new Set();
   return text
@@ -73,24 +72,52 @@ const splitList = (text, pattern) => {
     });
 };
 
-/** What the form sends: empty fields are left out, lists are split. */
-function toBody(fields, values) {
+/** What a field holds in the form: lists as text, anything missing as empty. */
+function formValue(spec, value) {
+  if (spec.type === "refs") return value ?? [];
+  if (spec.type === "bool") return Boolean(value);
+  if (spec.type === "tags") return (value ?? []).join(", ");
+  if (spec.type === "urls") return (value ?? []).join("\n");
+  return value == null ? "" : String(value);
+}
+
+/** What the API takes for a field. An emptied field is null, so an edit clears it. */
+function apiValue(spec, value) {
+  if (spec.type === "refs" || spec.type === "bool") return value;
+  if (spec.type === "tags") return splitList(value, ",");
+  if (spec.type === "urls") return splitList(value, /\s+/);
+  return value.trim() || null;
+}
+
+const isEmpty = (value) =>
+  value === null || value === false || (Array.isArray(value) && value.length === 0);
+
+/** A new record sends what was filled in; an edit sends only what changed since it opened. */
+function toBody(specs, values, original) {
   const body = {};
-  for (const [name, spec] of Object.entries(fields)) {
-    const value = values[name];
-    let out;
-    if (spec.type === "refs") out = value.length > 0 ? value : undefined;
-    else if (spec.type === "bool") out = value || undefined;
-    else if (spec.type === "tags") out = splitList(value, ",");
-    else if (spec.type === "urls") out = splitList(value, /\s+/);
-    else out = value.trim() || undefined;
-    if (Array.isArray(out) && out.length === 0) out = undefined;
-    if (out !== undefined) body[name] = out;
+  for (const [name, spec] of Object.entries(specs)) {
+    const value = apiValue(spec, values[name]);
+    const same = original
+      ? JSON.stringify(value) === JSON.stringify(apiValue(spec, original[name]))
+      : isEmpty(value);
+    if (!same) body[name] = value;
   }
   return body;
 }
 
-function errorMessage(error) {
+// "links.1" is the links field's problem.
+function fieldErrors(error) {
+  const fields = {};
+  for (const [path, problem] of Object.entries(error?.fields ?? {})) {
+    fields[path.split(".")[0]] ??= problem;
+  }
+  return fields;
+}
+
+function errorMessage(error, noun) {
+  if (error.code === "version_conflict") {
+    return `Someone saved this ${noun} while you were editing. Save again to keep your changes.`;
+  }
   if (error.code === "rate_limited") return waitMessage(error);
   if (error.code === "sign_in_required") return "Sign in with Google to add to the network.";
   if (error.fields) return "Check the fields marked below.";
@@ -223,18 +250,37 @@ function Field({ id, name, spec, value, error, options, onChange }) {
 
 /**
  * A side panel that adds a professional (`collection` "contacts") or logs an interaction
- * ("interactions"). `start` fills in fields ahead, such as the professional it is about.
+ * ("interactions"), or edits one when given its `record`. `start` fills in a new record's fields
+ * ahead, such as the professional it is about.
  */
-export default function RecordForm({ collection, start = {}, onClose, onSaved }) {
+export default function RecordForm({
+  collection,
+  record,
+  start = {},
+  onClose,
+  onSaved,
+  onDeleted,
+}) {
   const { data, reload } = usePortal();
   const form = FORMS[collection];
   const specs = Object.fromEntries(
     form.fields.map((name) => [name, SCHEMA[collection].fields[name]]),
   );
-  const [values, setValues] = useState(() =>
-    Object.fromEntries(
-      Object.entries(specs).map(([name, spec]) => [name, start[name] ?? emptyValue(spec)]),
-    ),
+  // What the record looked like when the form opened: an edit sends only what changed since,
+  // so saving again after someone else's save keeps their changes too.
+  const [original] = useState(() =>
+    record
+      ? Object.fromEntries(
+          Object.entries(specs).map(([name, spec]) => [name, formValue(spec, record[name])]),
+        )
+      : null,
+  );
+  const [values, setValues] = useState(
+    () =>
+      original ??
+      Object.fromEntries(
+        Object.entries(specs).map(([name, spec]) => [name, formValue(spec, start[name])]),
+      ),
   );
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -253,18 +299,29 @@ export default function RecordForm({ collection, start = {}, onClose, onSaved })
 
   const submit = async (e) => {
     e.preventDefault();
+    const body = toBody(specs, values, original);
+    if (record && Object.keys(body).length === 0) {
+      onClose();
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
-      const { item } = await api.post(collection, toBody(specs, values));
+      const { item } = record
+        ? await api.patch(`${collection}/${record.id}`, body, { version: record.version })
+        : await api.post(collection, body);
       await reload();
       onSaved(item);
     } catch (problem) {
+      // The newest version comes back with the data, and what was typed stays.
+      if (problem.code === "version_conflict") await reload();
       setError(problem);
       setBusy(false);
     }
   };
 
+  const errors = fieldErrors(error);
+  const title = record ? `Edit ${form.name(record)}` : form.title;
   return (
     <dialog
       ref={ref}
@@ -276,7 +333,7 @@ export default function RecordForm({ collection, start = {}, onClose, onSaved })
         <button type="button" className="portal-close" aria-label="Close" onClick={onClose}>
           &times;
         </button>
-        <h2 id={`${id}-heading`}>{form.title}</h2>
+        <h2 id={`${id}-heading`}>{title}</h2>
         {Object.entries(specs).map(([name, spec]) => (
           <Field
             key={name}
@@ -284,22 +341,30 @@ export default function RecordForm({ collection, start = {}, onClose, onSaved })
             name={name}
             spec={spec}
             value={values[name]}
-            error={error?.fields?.[name]}
+            error={errors[name]}
             options={options[spec.of]}
             onChange={(value) => setValues((current) => ({ ...current, [name]: value }))}
           />
         ))}
         <p className="portal-form-problem" role="alert">
-          {error && errorMessage(error)}
+          {error && errorMessage(error, form.noun)}
         </p>
         <div className="portal-form-actions">
           <button type="submit" className="portal-button" disabled={busy}>
-            {busy ? "Saving..." : form.submit}
+            {busy ? "Saving..." : record ? "Save" : form.submit}
           </button>
           <button type="button" className="portal-button is-outline" onClick={onClose}>
             Cancel
           </button>
         </div>
+        {record && (
+          <DeleteRecord
+            collection={collection}
+            id={record.id}
+            label={form.name(record)}
+            onDeleted={onDeleted}
+          />
+        )}
       </form>
     </dialog>
   );
