@@ -8,6 +8,7 @@
     "node": "24.x"
   },
   "scripts": {
+    "dev": "node --watch server.js",
     "test": "vitest run",
     "db:up": "docker compose up -d --wait db",
     "db:down": "docker compose down",

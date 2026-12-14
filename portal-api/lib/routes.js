@@ -1,0 +1,117 @@
+// Every endpoint under /api/portal. Each entry says:
+//   access   who may call it (lib/access.js): public, session, read, write or admin
+//   body     "json" (a JSON object, at most `limit` bytes) or "bytes" (raw, for photos)
+//   header   false for the two endpoints a plain <img> or monitor can call without
+//            X-ENT-Portal: 1
+//   session  false where the current session doesn't matter (signing in, health)
+//   db       false for /health, which reaches the store itself so it can report it down
+import { COLLECTIONS, LIMITS } from "./schema.js";
+import { compileRoutes } from "./http/router.js";
+import { updateAccount, listAccounts } from "./handlers/accounts.js";
+import {
+  changePassword,
+  exportAll,
+  importAll,
+  listAudit,
+  listDeleted,
+  saveSettings,
+} from "./handlers/admin.js";
+import { checkInvite, getSession, googleSignIn, login, logout } from "./handlers/auth.js";
+import { getBootstrap } from "./handlers/bootstrap.js";
+import { getHealth } from "./handlers/health.js";
+import { createInvite, listInvites, revokeInvite } from "./handlers/invites.js";
+import { getLineage } from "./handlers/lineage.js";
+import { getMatches } from "./handlers/match.js";
+import {
+  createProfile,
+  getMe,
+  reviewProfile,
+  updateProfile,
+  updateRequest,
+} from "./handlers/me.js";
+import { getPhoto, uploadPhoto } from "./handlers/photos.js";
+import {
+  createRecord,
+  deleteRecord,
+  getRecord,
+  listRecords,
+  restoreRecord,
+  updateRecord,
+} from "./handlers/records.js";
+
+const json = { body: "json", limit: LIMITS.maxBodyBytes };
+
+export const PARAM_TESTS = {
+  collection: (value) => COLLECTIONS.includes(value),
+};
+
+export const ROUTES = compileRoutes([
+  {
+    method: "GET",
+    path: "health",
+    handler: getHealth,
+    access: "public",
+    header: false,
+    session: false,
+    db: false,
+  },
+
+  { method: "GET", path: "auth/session", handler: getSession, access: "public" },
+  { method: "POST", path: "auth/login", handler: login, access: "public", session: false, ...json },
+  {
+    method: "POST",
+    path: "auth/google",
+    handler: googleSignIn,
+    access: "public",
+    session: false,
+    ...json,
+  },
+  { method: "POST", path: "auth/logout", handler: logout, access: "public", session: false },
+  { method: "GET", path: "auth/invite", handler: checkInvite, access: "public", session: false },
+
+  { method: "GET", path: "me", handler: getMe, access: "session" },
+  { method: "POST", path: "me/profile", handler: createProfile, access: "write", ...json },
+  { method: "PATCH", path: "me/profile", handler: updateProfile, access: "write", ...json },
+  { method: "POST", path: "me/review", handler: reviewProfile, access: "write" },
+  { method: "PATCH", path: "me/request", handler: updateRequest, access: "session", ...json },
+
+  { method: "GET", path: "bootstrap", handler: getBootstrap, access: "read" },
+  { method: "GET", path: "lineage", handler: getLineage, access: "read" },
+  { method: "GET", path: "match", handler: getMatches, access: "read" },
+
+  {
+    method: "POST",
+    path: "photos",
+    handler: uploadPhoto,
+    access: "write",
+    body: "bytes",
+    limit: LIMITS.maxPhotoBytes,
+  },
+  { method: "GET", path: "photos/:id", handler: getPhoto, access: "read", header: false },
+
+  { method: "GET", path: "admin/audit", handler: listAudit, access: "admin" },
+  { method: "GET", path: "admin/deleted", handler: listDeleted, access: "admin" },
+  { method: "POST", path: "admin/password", handler: changePassword, access: "admin", ...json },
+  { method: "PUT", path: "admin/settings", handler: saveSettings, access: "admin", ...json },
+  { method: "GET", path: "admin/export", handler: exportAll, access: "admin" },
+  {
+    method: "POST",
+    path: "admin/import",
+    handler: importAll,
+    access: "admin",
+    body: "json",
+    limit: LIMITS.maxImportBytes,
+  },
+  { method: "GET", path: "admin/invites", handler: listInvites, access: "admin" },
+  { method: "POST", path: "admin/invites", handler: createInvite, access: "admin", ...json },
+  { method: "POST", path: "admin/invites/:id/revoke", handler: revokeInvite, access: "admin" },
+  { method: "GET", path: "admin/accounts", handler: listAccounts, access: "admin" },
+  { method: "PATCH", path: "admin/accounts/:id", handler: updateAccount, access: "admin", ...json },
+
+  { method: "GET", path: ":collection", handler: listRecords, access: "read" },
+  { method: "POST", path: ":collection", handler: createRecord, access: "write", ...json },
+  { method: "GET", path: ":collection/:id", handler: getRecord, access: "read" },
+  { method: "PATCH", path: ":collection/:id", handler: updateRecord, access: "write", ...json },
+  { method: "DELETE", path: ":collection/:id", handler: deleteRecord, access: "admin" },
+  { method: "POST", path: ":collection/:id/restore", handler: restoreRecord, access: "admin" },
+]);
