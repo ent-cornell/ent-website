@@ -146,6 +146,10 @@
   background: #fff;
   box-shadow: inset 0 0 0 1px #6e1010;
 }
+.portal-venture-stage {
+  color: #6e5856;
+  font-size: 0.8rem;
+}
 .portal-venture-founders,
 .portal-venture-programs {
   color: #555;

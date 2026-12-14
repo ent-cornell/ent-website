@@ -5,7 +5,6 @@ import { BrowserRouter, Routes, Route, Outlet, Navigate } from "react-router-dom
 import Newsletter from "./components/Newsletter";
 import Brothers from "./components/Brothers";
 import Recruitment from "./components/Recruitment";
-import StudentVentures from "./components/StudentVentures";
 import SBC from "./components/SBC";
 import NewsletterPage from "./components/NewsletterPage";
 import NavBar from "./components/NavBar";
@@ -18,6 +17,8 @@ import "./index.css";
 
 // Few visitors open the privacy page, so it is its own download too.
 const Privacy = lazy(() => import("./components/Privacy"));
+// Its own download, with the venture options it shares with the portal.
+const StudentVentures = lazy(() => import("./components/StudentVentures"));
 // The portal's gate is its own download: most visitors never open it.
 const Portal = lazy(() => import("./components/portal/Portal"));
 // Only downloaded after signing in to the portal: they carry the alumni data.
@@ -57,7 +58,14 @@ export default function App() {
           <Route path="/brothers" element={<Brothers />} />
           <Route path="/members" element={<Navigate to="/brothers" replace />} />
           <Route path="/recruitment" element={<Recruitment />} />
-          <Route path="/studentVentures" element={<StudentVentures />} />
+          <Route
+            path="/studentVentures"
+            element={
+              <Suspense fallback={null}>
+                <StudentVentures />
+              </Suspense>
+            }
+          />
           <Route path="/about" element={<About />} />
           <Route path="/SBC" element={<SBC />} />
           <Route path="/Values" element={<Values />} />

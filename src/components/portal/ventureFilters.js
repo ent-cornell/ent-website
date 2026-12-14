@@ -14,11 +14,7 @@ const fold = (text) =>
     .replace(/\p{M}/gu, "")
     .toLowerCase();
 
-// Ventures saved before sectors existed still show their old category.
-export function sectorsOf(venture) {
-  if (venture.sectors?.length) return venture.sectors;
-  return venture.category ? [venture.category] : [];
-}
+export const sectorsOf = (venture) => venture.sectors ?? [];
 
 // Ventures saved before status existed were marked acquired or closed in their stage.
 export function statusOf(venture) {
@@ -98,8 +94,8 @@ export function findVentures(ventures, filters, peopleById) {
         if (!filters.sectors.some((sector) => sectors.includes(sector))) return false;
       }
       if (program && !(venture.programs ?? []).some((p) => fold(p) === program)) return false;
-      // A venture nobody marked acquired or closed counts as active.
-      if (filters.status && (statusOf(venture) ?? "active") !== filters.status) return false;
+      // Only the status a member set counts: a venture with none matches no status.
+      if (filters.status && statusOf(venture) !== filters.status) return false;
       if (filters.hiring && !venture.hiring) return false;
       if (!words.length) return true;
       const text = fold(

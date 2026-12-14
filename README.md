@@ -34,9 +34,10 @@ are, our values, our members, the ventures they founded and the recruitment seas
 > [!NOTE]
 > **What this repo is not:** an application system. Applications go through a Google Form.
 > The public site has no backend, database or login: every word and photo on it lives in this
-> repository, which is public. The member portal at `/portal` signs brothers in through the
-> portal API, a separate project in `portal-api/` with its own database
-> ([Brothers portal backend](#-brothers-portal-backend)).
+> repository, which is public, except the ventures members choose to show on
+> `/studentVentures`, which come from the portal's public feed. The member portal at `/portal`
+> signs brothers in through the portal API, a separate project in `portal-api/` with its own
+> database ([Brothers portal backend](#-brothers-portal-backend)).
 
 <table>
   <tr>
@@ -105,7 +106,7 @@ flowchart LR
 | `/`                     | `src/components/founders/FoundersHome.jsx` | Home: scroll-driven hero, ventures, a year at ENT, the chapter, recruitment          |
 | `/about`                | `src/components/About.jsx`                 | Our story, mission and new-member education                                          |
 | `/Values`               | `src/components/Values.jsx`                | Brotherhood, authenticity, passion, mentoring                                        |
-| `/studentVentures`      | `src/components/StudentVentures.jsx`       | Member ventures; filterable by category, with a responsive 4/3/2-column grid         |
+| `/studentVentures`      | `src/components/StudentVentures.jsx`       | Member ventures; filterable by sector, with a responsive 4/3/2-column grid           |
 | `/SBC`                  | `src/components/SBC.jsx`                   | Small Business Collective, links to [sbc.entcornell.com](https://sbc.entcornell.com) |
 | `/recruitment`          | `src/components/Recruitment.jsx`           | Recruitment timeline, application rounds and FAQ                                     |
 | `/brothers`             | `src/components/Brothers.jsx`              | Executive board, members by pledge class                                             |
@@ -135,6 +136,17 @@ invite link (`/portal?invite=…`), and anyone else waits for an admin, with a n
 they are. The session is an HttpOnly cookie, so the site never keeps a password or token.
 Every call goes through `src/components/portal/api.js`, and `PortalContext.jsx` loads the
 session and the portal's data once for every page.
+
+`/studentVentures` shows the static list in `src/components/StudentVenturesData.js` at once,
+then reads the portal's public feed (`GET /api/portal/public/ventures`, no session): the
+ventures members marked "Show on entcornell.com" in the portal's venture form, which ticks it
+for a new venture. `src/components/studentVenturesFeed.js` merges the two by name, ignoring
+case, spaces and punctuation: a feed venture fills in or replaces a static one field by field
+(one-liner, description, logo, sectors, founders and link, which is the website, else the
+Instagram, else the LinkedIn), the static entry keeps what the feed lacks, such as its image,
+and ventures only one of them has stay. Only http(s) links and images on the site or under
+`/api/portal/public/` render. If the feed fails or answers something unexpected, the page keeps
+the static list and shows no error. The home page's wall of ventures reads only the static list.
 
 <table>
   <tr>
@@ -200,7 +212,7 @@ flowchart LR
 | Past e-boards                 | `src/components/portal/historyData.js`    | The portal's History page, newest semester first                                            |
 | Recruitment events and rounds | `src/components/recruitmentEvents.js`     | `recruitmentEvents`, `applicationRounds` and `RECRUITMENT_YEAR`; also feeds the event popup |
 | Application form link         | `src/components/applicationConfig.js`     | Used by every "Apply Here" button, including Round One                                      |
-| Student ventures              | `src/components/StudentVenturesData.js`   | One list for the Ventures page and the home page's wall; `category` feeds the filter bar    |
+| Student ventures              | `src/components/StudentVenturesData.js`   | The Ventures page, with the portal's feed, and the home page's wall; `sectors` filters      |
 | Home page                     | `src/components/founders/foundersData.js` | Hero spotlights, the wall of ventures, a year at ENT and the chapter photos                 |
 | Newsletter issues             | `src/components/NewsletterData.js`        | Newest issue first; pages in `public/newsletters/issueN/`                                   |
 
@@ -268,9 +280,14 @@ past it stays hidden, so an old season never advertises itself.
      img: "/studentbusinesses/VentureName.webp",
      link: "https://venture.com",
      founder: "First Last",
-     category: "Tech", // a new category adds a new filter button
+     sectors: ["Consumer apps", "AI"], // up to three, most important first
    },
    ```
+
+   `sectors` come from `VENTURE_SECTORS` in `portal-api/lib/schema.js`, and
+   `src/components/portal/ventureOptions.js` says what each one covers. A sector no venture has
+   gets no filter button. A member can also add the venture in the portal and tick "Show on
+   entcornell.com": the page then shows it with no change here.
 
 </details>
 

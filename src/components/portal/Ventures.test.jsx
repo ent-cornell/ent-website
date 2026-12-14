@@ -47,6 +47,8 @@ const BOOTSTRAP = {
       foundedYear: 2023,
       founderIds: ["p_patexample"],
       programs: ["Kessler Fellows"],
+      stage: "launched",
+      showOnSite: true,
       createdAt: "2025-01-01T00:00:00Z",
       version: 2,
     },
@@ -179,7 +181,20 @@ describe("Ventures page", () => {
     }
     // Three is the most.
     expect(within(sectors).getByRole("button", { name: "AI" })).toBeDisabled();
-    await user.selectOptions(within(form).getByLabelText("Status"), "Active");
+    // A new venture starts active and on the public page.
+    expect(within(form).getByLabelText("Status")).toHaveValue("active");
+    expect(within(form).getByLabelText("Show on entcornell.com")).toBeChecked();
+    expect(within(form).getByLabelText("Show on entcornell.com")).toHaveAccessibleDescription(
+      "The venture then appears on the public Student Ventures page.",
+    );
+    // Status says acquired or closed, so the stages stop before them.
+    const stage = within(form).getByLabelText("Stage");
+    expect(
+      within(stage)
+        .getAllByRole("option")
+        .map((o) => o.textContent),
+    ).toEqual(["Not set", "Idea", "Building", "Launched", "Revenue", "Funded"]);
+    await user.selectOptions(stage, "Building");
     await user.click(within(form).getByRole("button", { name: "+ eLab" }));
     await user.type(within(form).getByLabelText("Find a brother"), "sam");
     await user.click(within(form).getByRole("button", { name: "+ Sam Sample" }));
@@ -192,6 +207,8 @@ describe("Ventures page", () => {
       website: "https://greenloop.example.com",
       sectors: ["Climate", "Consumer goods", "B2B"],
       status: "active",
+      stage: "building",
+      showOnSite: true,
       founderIds: ["p_patexample", "p_samexample"],
       programs: ["eLab"],
     });
@@ -216,6 +233,9 @@ describe("Ventures page", () => {
     await user.click(await screen.findByRole("button", { name: "Edit Ledgerly" }));
     const form = screen.getByRole("dialog", { name: "Edit Ledgerly" });
     expect(within(form).getByLabelText("Name")).toHaveValue("Ledgerly");
+    // An edit starts from what is saved: Ledgerly is not on the public page.
+    expect(within(form).getByLabelText("Show on entcornell.com")).not.toBeChecked();
+    expect(within(form).getByLabelText("Stage")).toHaveValue("");
     const sectors = within(form).getByRole("group", { name: "Sectors" });
     expect(within(sectors).getByRole("button", { name: /Fintech/ })).toHaveAttribute(
       "aria-pressed",
@@ -234,6 +254,32 @@ describe("Ventures page", () => {
       tagline: "Books for clubs.",
       sectors: ["Fintech", "B2B", "AI"],
     });
+  });
+
+  it("edits a venture's stage and takes it off the public page", async () => {
+    const { user, fetch } = open("/portal/ventures", MEMBER, {
+      "PATCH ventures/v_brightpth0": { item: {} },
+    });
+    await user.click(await screen.findByRole("button", { name: "Edit Brightpath" }));
+    const form = screen.getByRole("dialog", { name: "Edit Brightpath" });
+    expect(within(form).getByLabelText("Status")).toHaveValue("acquired");
+    expect(within(form).getByLabelText("Stage")).toHaveValue("launched");
+    const onSite = within(form).getByLabelText("Show on entcornell.com");
+    expect(onSite).toBeChecked();
+    await user.click(onSite);
+    await user.selectOptions(within(form).getByLabelText("Stage"), "Revenue");
+    await user.click(within(form).getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(calls(fetch, "PATCH ventures/v_brightpth0")).toHaveLength(1));
+    const [[, init]] = calls(fetch, "PATCH ventures/v_brightpth0");
+    expect(init.headers["If-Match"]).toBe("2");
+    expect(JSON.parse(init.body)).toEqual({ stage: "revenue", showOnSite: false });
+  });
+
+  it("shows a venture's stage on its card", async () => {
+    open("/portal/ventures", READER);
+    const card = (await screen.findByRole("heading", { name: "Brightpath" })).closest("li");
+    expect(within(card).getByText("Launched")).toBeInTheDocument();
   });
 
   it("uploads a logo before saving it", async () => {

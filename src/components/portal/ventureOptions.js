@@ -1,50 +1,36 @@
-// The venture categories the portal's forms and filters use, and the public Student Ventures
-// page too. The API checks the same lists (portal-api/lib/schema.js); change both together.
+// The venture options the portal's forms and filters use, and the public Student Ventures page
+// too. The lists come from the API's contract (portal-api/lib/schema.js), which checks them;
+// this file adds only what the site shows with them.
+import { SCHEMA, VENTURE_STAGES } from "../../../portal-api/lib/schema.js";
 
-// Up to three per venture, most important first.
-//   AI: the product's core is machine learning.
-//   B2B: sells mainly to businesses or institutions.
-//   Consumer apps: software for individuals.
-//   Consumer goods: physical products for consumers (fashion, food and drink, beauty, retail).
-//   Fintech: payments, banking, investing, insurance, crypto.
-//   Healthcare: care, medical devices, digital health, wellness.
-//   Biotech: life sciences, drugs, diagnostics, lab tools.
-//   Deeptech: hard engineering or science (hardware, robotics, materials, space, energy tech).
-//   Climate: sustainability, energy, environment.
-//   Education: learning and edtech.
-//   Marketplaces: platforms matching two sides.
-//   Media: content, entertainment, creative work, events.
-//   Social impact: mission-first or nonprofit.
-export const VENTURE_SECTORS = [
-  "AI",
-  "B2B",
-  "Consumer apps",
-  "Consumer goods",
-  "Fintech",
-  "Healthcare",
-  "Biotech",
-  "Deeptech",
-  "Climate",
-  "Education",
-  "Marketplaces",
-  "Media",
-  "Social impact",
-];
+export {
+  PROGRAM_SUGGESTIONS,
+  VENTURE_SECTORS,
+  VENTURE_STATUSES,
+} from "../../../portal-api/lib/schema.js";
 
-export const MAX_SECTORS = 3;
+// Up to this many sectors per venture, most important first.
+export const MAX_SECTORS = SCHEMA.ventures.fields.sectors.maxItems;
 
-export const VENTURE_STATUSES = [
-  { value: "active", label: "Active" },
-  { value: "acquired", label: "Acquired" },
-  { value: "closed", label: "Closed" },
-];
+// What each sector covers, shown when a member picks one. A test checks it names every sector.
+export const SECTOR_RUBRIC = {
+  AI: "The product's core is machine learning.",
+  B2B: "Sells mainly to businesses or institutions.",
+  "Consumer apps": "Software for individuals.",
+  "Consumer goods": "Physical products for consumers: fashion, food and drink, beauty, retail.",
+  Fintech: "Payments, banking, investing, insurance, crypto.",
+  Healthcare: "Care, medical devices, digital health, wellness.",
+  Biotech: "Life sciences, drugs, diagnostics, lab tools.",
+  Deeptech: "Hard engineering or science: hardware, robotics, materials, space, energy tech.",
+  Climate: "Sustainability, energy, environment.",
+  Education: "Learning and edtech.",
+  Hospitality: "Travel, stays, restaurants, bars, venues and events.",
+  Marketplaces: "Platforms matching two sides.",
+  Media: "Content, entertainment, creative work.",
+  "Social impact": "Mission-first or nonprofit.",
+};
 
-// Programs are free tags; these are offered in forms. eLab is spelled "eLab".
-export const PROGRAM_SUGGESTIONS = [
-  "eLab",
-  "Pre-eLab",
-  "Life Changing Labs",
-  "Cornell Tech Startup Studio",
-  "Kessler Fellows",
-  "Big Red Ventures",
-];
+// The stages a form offers. Acquired and closed are a venture's status instead.
+export const STAGE_OPTIONS = VENTURE_STAGES.filter(
+  ({ value }) => !["acquired", "closed"].includes(value),
+);

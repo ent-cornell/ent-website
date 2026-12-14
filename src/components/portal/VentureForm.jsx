@@ -5,6 +5,8 @@ import { programName, sectorsOf, statusOf } from "./ventureFilters";
 import {
   MAX_SECTORS,
   PROGRAM_SUGGESTIONS,
+  SECTOR_RUBRIC,
+  STAGE_OPTIONS,
   VENTURE_SECTORS,
   VENTURE_STATUSES,
 } from "./ventureOptions";
@@ -30,7 +32,10 @@ const MAX_FOUNDERS = 10;
 function initialValues(venture, me) {
   const values = {
     sectors: venture ? sectorsOf(venture).filter((s) => VENTURE_SECTORS.includes(s)) : [],
-    status: (venture && statusOf(venture)) ?? "",
+    // A new venture starts active and on the public page; an edit starts from what is saved.
+    status: venture ? (statusOf(venture) ?? "") : "active",
+    stage: STAGE_OPTIONS.some(({ value }) => value === venture?.stage) ? venture.stage : "",
+    showOnSite: venture ? Boolean(venture.showOnSite) : true,
     foundedYear: venture?.foundedYear ? String(venture.foundedYear) : "",
     founderIds: venture ? (venture.founderIds ?? []) : me ? [me.id] : [],
     programs: venture?.programs ?? [],
@@ -55,6 +60,8 @@ function toBody(values) {
   for (const [key] of LINKS) body[key] = withScheme(values[key]) || null;
   body.sectors = values.sectors;
   body.status = values.status || null;
+  body.stage = values.stage || null;
+  body.showOnSite = values.showOnSite;
   body.foundedYear = values.foundedYear ? Number(values.foundedYear) : null;
   body.founderIds = values.founderIds;
   body.programs = values.programs;
@@ -402,6 +409,7 @@ export default function VentureForm({ venture, onClose }) {
                     className="portal-chip"
                     aria-pressed={place >= 0}
                     disabled={place < 0 && values.sectors.length >= MAX_SECTORS}
+                    title={SECTOR_RUBRIC[sector]}
                     onClick={() => toggleSector(sector)}
                   >
                     {place >= 0 && <span className="portal-chip-place">{place + 1}</span>}
@@ -419,6 +427,18 @@ export default function VentureForm({ venture, onClose }) {
               <select {...props} value={values.status} onChange={onInput("status")}>
                 <option value="">Not set</option>
                 {VENTURE_STATUSES.map(({ value, label }) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
+          <Field label="Stage" name="stage" errors={errors}>
+            {(props) => (
+              <select {...props} value={values.stage} onChange={onInput("stage")}>
+                <option value="">Not set</option>
+                {STAGE_OPTIONS.map(({ value, label }) => (
                   <option key={value} value={value}>
                     {label}
                   </option>
@@ -550,6 +570,21 @@ export default function VentureForm({ venture, onClose }) {
               )}
             </Field>
           ))}
+        </div>
+
+        <div className="portal-form-field">
+          <label className="portal-check">
+            <input
+              type="checkbox"
+              checked={values.showOnSite}
+              aria-describedby="portal-venture-on-site"
+              onChange={(e) => set("showOnSite")(e.target.checked)}
+            />
+            Show on entcornell.com
+          </label>
+          <span id="portal-venture-on-site" className="portal-form-hint">
+            The venture then appears on the public Student Ventures page.
+          </span>
         </div>
 
         <p className="portal-error" role="alert">
