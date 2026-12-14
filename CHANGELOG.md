@@ -203,6 +203,11 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 
 ### Security
 
+- `vercel.json` sends every response a `Referrer-Policy: strict-origin`,
+  `X-Content-Type-Options: nosniff` and `X-Frame-Options: SAMEORIGIN` with
+  `Content-Security-Policy: frame-ancestors 'self'`. It forwards `/api/portal/` paths with a
+  trailing slash to the API too, and no longer answers `/api/…` paths with the site's page.
+  Check Google sign-in and the API on a preview deployment before merging.
 - The portal renders only http(s) links from records (ventures, profiles, professionals,
   interactions, resources), only `mailto:` links for plain email addresses, and only photos
   that are a plain site path or an upload, so a stored value can't open another scheme, add

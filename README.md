@@ -130,7 +130,8 @@ flowchart LR
 
 `/members` redirects to `/brothers`. Every page shares the navbar, the footer and the
 upcoming-event popup, wired in `src/App.jsx`, and opens at its top (`ScrollToTop` there) unless
-its link names a spot with `#`.
+its link names a spot with `#`. Four quick taps or clicks on the portrait in the home page's recruitment
+section (`src/components/founders/Portrait.jsx`) open `/portal`; `/recruitment` has no portrait.
 
 The portal signs in through the portal API (`portal-api/`), on the site's own origin under
 `/api/portal`. Brothers read it with the shared brother password. Members sign in with Google
@@ -406,9 +407,14 @@ flowchart LR
 5. **Squash merge.** `main` is production: the merge publishes the site.
 
 `vercel.json` tells Vercel to build with `npm run build` into `dist/` and to send every route
-to `index.html`, so links like `/brothers` work when opened directly (real files in
-`public/` are served first). Before that, it sends `/api/portal/*` to the portal API's own
-Vercel project. The full workflow and commit format are in
+but `/api/…` to `index.html`, so links like `/brothers` work when opened directly (files in
+`public/` are served first). Before that, it sends every path under `/api/portal/`, with or
+without a trailing slash, to the portal API's own Vercel project; other `/api/` paths answer
+404 instead of the site's page. Every response also gets `Referrer-Policy: strict-origin`,
+`X-Content-Type-Options: nosniff` and `X-Frame-Options: SAMEORIGIN` with
+`Content-Security-Policy: frame-ancestors 'self'`, so other sites can't frame the site.
+`src/hosting.test.js` checks this file. A full Content-Security-Policy is not set yet: it
+needs Google sign-in and the fonts tested on a preview deployment first. The full workflow and commit format are in
 [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## ◆ Brothers portal backend
@@ -450,6 +456,7 @@ ent-website/
 │   │                       the *Data.js content files; their *.test.* files
 │   ├── content.test.js     Image paths and sizes
 │   ├── readme.test.js      This README stays in sync with the code
+│   ├── hosting.test.js     vercel.json: the API rewrite, the SPA fallback and headers
 │   └── test/setup.js       Test setup (Vitest + Testing Library)
 ├── scripts/
 │   ├── optimize-images.mjs npm run images
