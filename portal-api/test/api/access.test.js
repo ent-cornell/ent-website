@@ -311,7 +311,7 @@ describe("active members", () => {
     expect(hidden.json.error.fields).toEqual({ hidden: "admin only" });
   });
 
-  it("can't set a pledge class's semester, which decides when its new members turn active", async () => {
+  it("can't name a pledge class or set its semester, which decide who turns active and when", async () => {
     const app = await createTestApp();
     const { cookie } = await app.member();
     const xi = await app.addRecord("classes", { name: "Xi", semester: "Fall 2026" });
@@ -321,12 +321,24 @@ describe("active members", () => {
     });
     expect(edited.status).toBe(400);
     expect(edited.json.error.fields).toEqual({ semester: "admin only" });
+    // A rename would move every member of the class to another class's semester.
+    const renamed = await app.call("PATCH", `classes/${xi.id}`, {
+      cookie,
+      body: { name: "Nu" },
+    });
+    expect(renamed.status).toBe(400);
+    expect(renamed.json.error.fields).toEqual({ name: "admin only" });
     const created = await app.call("POST", "classes", {
       cookie,
       body: { name: "Pi", semester: "Fall 2020" },
     });
     expect(created.status).toBe(400);
-    expect(created.json.error.fields).toEqual({ semester: "admin only" });
+    expect(created.json.error.fields).toEqual({ name: "admin only", semester: "admin only" });
+    const notes = await app.call("PATCH", `classes/${xi.id}`, {
+      cookie,
+      body: { notes: "Fall 2026 new members" },
+    });
+    expect(notes.status).toBe(200);
     const admin = await app.adminAccount();
     const byAdmin = await app.call("PATCH", `classes/${xi.id}`, {
       cookie: admin.cookie,

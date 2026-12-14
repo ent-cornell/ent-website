@@ -19,9 +19,9 @@
 // (shown, email, photo position, role, note, class order, approval), is left as they are, so a second run never
 // undoes a member's or an admin's later choice. The one thing a later run does to someone an
 // earlier run brought in: when their card is still approved by "brothers page" but its name,
-// text or photo no longer matches the page, it takes that approval off, since the API that
-// served before migration 0011 let members edit a card without losing it. --dry-run writes
-// nothing.
+// text or photo no longer matches the page, or they match no entry on it any more, it takes
+// that approval off, since the API that served before migration 0011 let members edit a card
+// without losing it. --dry-run writes nothing.
 // It prints counts and the names of the entries it could not match, left unapproved, left
 // without their email or skipped as not current members: those names come from the public file,
 // never from the database. --data reads another file of the same shape (the tests use one with
@@ -267,6 +267,25 @@ async function run({ dryRun, data }) {
       if (!dryRun) await store.update("people", person.id, values, { actor: ACTOR });
       changed.push(person.id);
     }
+    // Someone an earlier run brought in who now matches no entry (a new email and name through
+    // that older API, say) can't be checked against the page, so their "brothers page"
+    // approval comes off too. Their names would come from the database, so only a count prints.
+    const byId = new Map(people.map((person) => [person.id, person]));
+    const gone = [];
+    for (const id of earlier) {
+      const person = byId.get(id);
+      if (found.has(id) || !person) continue;
+      if (person.siteApprovedBy !== ACTOR || !person.siteApprovedAt) continue;
+      gone.push(id);
+      if (!dryRun) {
+        const off = validateRecord(
+          "people",
+          { siteApproved: false },
+          { mode: "patch", isAdmin: true },
+        );
+        await store.update("people", id, off, { actor: ACTOR });
+      }
+    }
     const counts = {
       entries: entries.length,
       matched: found.size,
@@ -277,13 +296,14 @@ async function run({ dryRun, data }) {
       notCurrent: notCurrent.length,
       left: left.length,
       unapproved: unapproved.length,
+      unapprovedGone: gone.length,
       unmatched: unmatched.length,
     };
     if (!dryRun) {
       await store.audit.append({
         actor: ACTOR,
         action: "brothers-page",
-        details: { ...counts, people: changed, unapprovedPeople: unapproved },
+        details: { ...counts, people: changed, unapprovedPeople: [...unapproved, ...gone] },
       });
     }
     const list = (label, names) => {
@@ -301,6 +321,9 @@ async function run({ dryRun, data }) {
     list(
       `approval ${dryRun ? "to take off" : "taken off"} (changed since the import)`,
       unapprovedNames,
+    );
+    out(
+      `  approval ${dryRun ? "to take off" : "taken off"} (no longer matches an entry): ${gone.length}`,
     );
     list("not matched", unmatched);
     if (dryRun) out("Dry run: nothing was written.");

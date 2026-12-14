@@ -438,9 +438,9 @@ export const SCHEMA = {
     singular: "Pledge class",
     titleField: "name",
     fields: {
-      name: { type: "string", label: "Name", max: 40, required: true },
-      // When it ends, the class's new members turn active (lib/semester.js), so only admins
-      // set it.
+      // People belong to a class by its name, and when its semester ends the class's new
+      // members turn active (lib/semester.js), so only admins name a class or set its semester.
+      name: { type: "string", label: "Name", max: 40, required: true, adminOnly: true },
       semester: { type: "string", label: "Semester", max: 40, adminOnly: true },
       order: { type: "int", label: "Order", min: 0, max: 999 },
       notes: { type: "text", label: "Notes", max: 400 },

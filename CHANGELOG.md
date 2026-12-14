@@ -425,6 +425,9 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 
 ### Security
 
+- Only admins add or rename a pledge class. People belong to a class by its name, so a member's
+  rename could move a whole class to another class's semester, which decides when its new
+  members turn active. Members still edit a class's notes and order.
 - `vercel.json` sends every response a `Referrer-Policy: strict-origin`,
   `X-Content-Type-Options: nosniff` and `X-Frame-Options: SAMEORIGIN` with
   `Content-Security-Policy: frame-ancestors 'self'`. It forwards `/api/portal/` paths with a
@@ -463,7 +466,8 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 - A card that `npm run db:brothers-page` approved no longer keeps that approval after a member
   changes its name, text or photo through the API that served before migration 0011, which
   knows nothing of approvals. A later run of the script takes its own approval off any card it
-  brought in that no longer matches the page and lists them (`--dry-run` lists them only). The
+  brought in that no longer matches the page, or that matches no entry on it any more, and lists
+  them (`--dry-run` lists them only). The
   portal README says to run the script after the deploy answers `/health`, never between the
   migration and the deploy, and to run it again if it ran earlier.
 - The brother password and members no longer read the note and class order (`siteNote`,

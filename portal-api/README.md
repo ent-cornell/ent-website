@@ -972,7 +972,8 @@ Every run that moves someone writes one audit entry, action `people.semester`, a
 "Semester update".
 
 For it to work, people need a graduation year, and each pledge class needs a row in Admin,
-Pledge classes with its semester. Only admins set a class's semester. That section lists the
+Pledge classes with its semester. Only admins add or rename a class and set its semester, since
+people belong to a class by its name. That section lists the
 class names people carry that have no row yet and the current members with no graduation year,
 and warns about a class whose semester it can't read and a class whose semester has ended while
 it still has new members (someone who signed up or was restored after that date). A new class
@@ -1003,7 +1004,9 @@ database, so the API from before migration 0011 that still serves between `db:mi
 deploy lets a member edit an approved card and keep the approval. If it ran before the deploy
 anyway, run it again once the deploy is live: a later run takes the `brothers page` approval off
 any card it brought in whose name, text or photo no longer matches the page, and lists them under
-"approval taken off" (`--dry-run` lists them without writing). A card an admin approved since
+"approval taken off" (`--dry-run` lists them without writing). It does the same for anyone it
+brought in who matches no entry on the page any more, and prints only their number, since their
+names would come from the database. A card an admin approved since
 keeps its approval, and so does one a member changed through the new API, which took the approval
 off already. An admin's own edit keeps the `brothers page` approval, though, so a later run takes
 it off when that edit made the card differ from the page, and the admin approves it again.

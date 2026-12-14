@@ -541,6 +541,39 @@ describe("db:brothers-page", () => {
     expect((await db.store.get("people", cy.id)).siteApprovedBy).toBe("Admin");
   });
 
+  it("takes its own approval off a card that no longer matches any entry on the page", async () => {
+    const data = join(folder, "BrothersData.js");
+    await writeFile(data, PAGE);
+    const cy = await db.store.create(
+      "people",
+      minimal("people", { name: "Cy Example", email: "cy@cornell.edu", pledgeClass: "Xi" }),
+    );
+    const first = await script("brothers-page.mjs", ["--data", data]);
+    expect(first.stdout).toContain("approved: 1");
+    // Through the API from before migration 0011, a new name and email keep the approval, and
+    // the card then matches nothing on the page.
+    await db.store.update(
+      "people",
+      cy.id,
+      { name: "Cyrus Renamed", email: "cyrus@example.com" },
+      { actor: "Cy Example" },
+    );
+    const dry = await script("brothers-page.mjs", ["--dry-run", "--data", data]);
+    expect(dry.stdout).toContain("approval to take off (no longer matches an entry): 1");
+    expect((await db.store.get("people", cy.id)).siteApprovedAt).not.toBeNull();
+
+    const again = await script("brothers-page.mjs", ["--data", data]);
+    expect(again).toMatchObject({ code: 0, stderr: "" });
+    expect(again.stdout).toContain("approval taken off (no longer matches an entry): 1");
+    expect(again.stdout).not.toContain("Cyrus Renamed");
+    expect(await db.store.get("people", cy.id)).toMatchObject({
+      showOnSite: true,
+      siteApprovedAt: null,
+    });
+    const third = await script("brothers-page.mjs", ["--data", data]);
+    expect(third.stdout).toContain("approval taken off (no longer matches an entry): 0");
+  });
+
   it("keeps a portal email that differs private, sends changed cards to an admin and skips alumni", async () => {
     const data = join(folder, "BrothersData.js");
     await writeFile(
