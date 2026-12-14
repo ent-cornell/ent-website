@@ -1,44 +1,102 @@
 // What leaves the server. Every record, account, invite and session goes through here, so the
 // exposure rules live in one place:
 //   - deleted records only come back from admin endpoints;
-//   - hidden people only reach admins (and the member the profile belongs to);
+//   - for everyone but admins, the people they can't see (hidden ones, except a member's own
+//     profile, and deleted ones) don't exist: no record of theirs, no link to them (a big
+//     becomes null, a list loses the id), and no name of theirs as a record's author;
 //   - the brother password never sees a membersOnly field, anywhere;
 //   - an account's google sub only reaches admins, its email only itself and admins.
 import { SCHEMA } from "./schema.js";
 import { canSeeRecord, isAdmin } from "./access.js";
 
-function hasMembersOnly(fields) {
-  return Object.values(fields).some(
-    (spec) => spec.membersOnly || (spec.type === "objects" && hasMembersOnly(spec.fields)),
+// What createdBy and updatedBy say when the viewer can't see the person who wrote.
+const UNSEEN_AUTHOR = "A member";
+
+const AUTHORS = [
+  ["createdBy", "createdByPersonId"],
+  ["updatedBy", "updatedByPersonId"],
+];
+
+// Who a principal may see among people. Every record a response carries is filtered by it.
+// `people` holds the live people, as { id, hidden } at least: store.people.visibility(), or
+// the records a handler already loaded. Admins see everyone and need none. A member always
+// sees their own profile, even one made after `people` was read.
+export function viewFor(principal, people = []) {
+  if (isAdmin(principal)) return { principal, admin: true, seesPerson: () => true };
+  const seen = new Set(
+    people
+      .filter((person) => !person.deletedAt && canSeeRecord(principal, "people", person))
+      .map((person) => person.id),
   );
+  const own = principal.account?.personId ?? null;
+  return {
+    principal,
+    admin: false,
+    seesPerson: (id) => seen.has(id) || (own !== null && id === own),
+  };
 }
 
-function stripFields(fields, record) {
+// The fields a viewer gets: no membersOnly ones for the brother password, and no links to
+// people the viewer can't see (a ref becomes null, a refs list loses the id), inside objects
+// too.
+function viewFields(fields, record, rules) {
   const out = {};
   for (const [key, value] of Object.entries(record)) {
     const spec = Object.hasOwn(fields, key) ? fields[key] : null;
-    if (spec?.membersOnly) continue;
-    const nested = spec?.type === "objects" && Array.isArray(value) && hasMembersOnly(spec.fields);
-    out[key] = nested ? value.map((item) => stripFields(spec.fields, item)) : value;
+    if (spec?.membersOnly && rules.stripMembersOnly) continue;
+    out[key] = spec ? viewValue(spec, value, rules) : value;
   }
   return out;
 }
 
+function viewValue(spec, value, rules) {
+  if (spec.type === "objects" && Array.isArray(value)) {
+    return value.map((item) =>
+      item !== null && typeof item === "object" ? viewFields(spec.fields, item, rules) : item,
+    );
+  }
+  if (spec.of !== "people") return value;
+  if (spec.type === "ref") return value && !rules.seesPerson(value) ? null : value;
+  if (spec.type === "refs" && Array.isArray(value)) {
+    return value.filter((id) => rules.seesPerson(id));
+  }
+  return value;
+}
+
 // A copy of the record without the fields schema.js marks membersOnly (inside objects too).
 export function stripMembersOnly(collection, record, schema = SCHEMA) {
-  return stripFields(schema[collection]?.fields ?? {}, record);
+  return viewFields(schema[collection]?.fields ?? {}, record, {
+    stripMembersOnly: true,
+    seesPerson: () => true,
+  });
 }
 
-export function serializeRecord(collection, record, principal) {
+// A record as `view` (from viewFor) may see it. Admins get it whole. Everyone else gets it
+// without links to people they can't see, with "A member" for an author they can't see, and
+// without the authors' person ids. A view is required, so a response can't skip the filter.
+export function serializeRecord(collection, record, view) {
   if (!record) return null;
-  return principal.kind === "password" ? stripMembersOnly(collection, record) : { ...record };
+  if (typeof view?.seesPerson !== "function") {
+    throw new Error("serializeRecord needs a view from viewFor().");
+  }
+  if (view.admin) return { ...record };
+  const out = viewFields(SCHEMA[collection]?.fields ?? {}, record, {
+    stripMembersOnly: view.principal.kind === "password",
+    seesPerson: view.seesPerson,
+  });
+  for (const [name, idKey] of AUTHORS) {
+    const personId = out[idKey];
+    delete out[idKey];
+    if (personId && out[name] != null && !view.seesPerson(personId)) out[name] = UNSEEN_AUTHOR;
+  }
+  return out;
 }
 
-// The live records of a collection this principal may see, ready to send.
-export function visibleRecords(collection, records, principal) {
+// The live records of a collection the view's principal may see, ready to send.
+export function visibleRecords(collection, records, view) {
   return records
-    .filter((record) => !record.deletedAt && canSeeRecord(principal, collection, record))
-    .map((record) => serializeRecord(collection, record, principal));
+    .filter((record) => !record.deletedAt && canSeeRecord(view.principal, collection, record))
+    .map((record) => serializeRecord(collection, record, view));
 }
 
 export function serializeAccount(account, principal) {
@@ -95,7 +153,8 @@ export function features(config) {
 //   kind   password | account | admin (null when signed out)
 //   role   reader (brother password) | member | admin
 //   status pending | active (accounts); always active for the two passwords
-export function sessionView(principal, config) {
+// `view` (from viewFor) is needed when the principal has a profile.
+export function sessionView(principal, config, view) {
   const signedIn = principal.kind !== "none";
   return {
     authenticated: signedIn,
@@ -103,7 +162,7 @@ export function sessionView(principal, config) {
     role: principal.role ?? null,
     status: principal.status ?? null,
     account: serializeAccount(principal.account, principal),
-    person: serializeRecord("people", principal.person, principal),
+    person: principal.person ? serializeRecord("people", principal.person, view) : null,
     expiresAt: principal.session ? new Date(principal.session.exp * 1000).toISOString() : null,
     features: features(config),
   };

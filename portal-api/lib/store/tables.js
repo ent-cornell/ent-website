@@ -22,6 +22,11 @@ const JOIN_TABLES = {
   competitions: { judgeIds: ["competition_judges", "competition_id", "contact_id"] },
 };
 
+// objects fields whose rows link to people: the row field that pairs the rows a member sends
+// with the stored ones, so the links that member can't see stay on their row (see
+// keepUnseenLinks in records.js).
+const ROW_KEYS = { competitions: { placements: "place" } };
+
 // How each schema field type is stored.
 const KINDS = {
   string: "text",
@@ -75,10 +80,27 @@ function nestedRefs(spec) {
     .map(([key, sub]) => ({ key, of: sub.of, many: sub.type === "refs" }));
 }
 
+function rowKey(collection, name, nested) {
+  if (!nested.some((ref) => ref.of === "people")) return null;
+  const key = ROW_KEYS[collection]?.[name];
+  if (!key) {
+    throw new Error(`${collection}.${name}: add the field that names a row to ROW_KEYS`);
+  }
+  return key;
+}
+
 function buildField(collection, name, spec) {
   const kind = KINDS[spec.type];
   if (!kind) throw new Error(`${collection}.${name}: no storage defined for type "${spec.type}"`);
-  const field = { name, kind, spec, of: spec.of, nested: nestedRefs(spec) };
+  const nested = nestedRefs(spec);
+  const field = {
+    name,
+    kind,
+    spec,
+    of: spec.of,
+    nested,
+    rowKey: rowKey(collection, name, nested),
+  };
   ident(name);
   if (kind !== "refs") {
     const column = COLUMN_NAMES[collection]?.[name] ?? snakeCase(name);

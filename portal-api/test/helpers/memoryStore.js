@@ -6,7 +6,12 @@
 // Records are copied in and out, so a handler can't change stored data by mutating what it got.
 import { COLLECTIONS, SCHEMA } from "../../lib/schema.js";
 import { StoreError, invalid, lineageCycle, versionConflict } from "../../lib/store/errors.js";
-import { prepareWrite, recordNotFound } from "../../lib/store/records.js";
+import {
+  keepUnseenLinks,
+  prepareWrite,
+  recordNotFound,
+  touchesPeopleLinks,
+} from "../../lib/store/records.js";
 import { isPlainObject } from "../../lib/store/sql.js";
 import { DEFS } from "../../lib/store/tables.js";
 import { IMPORT_ORDER, INSERT_ONLY, importError, planImport } from "../../lib/store/transfer.js";
@@ -69,7 +74,7 @@ function writtenValues(def, { columns = [], joins = [] }) {
   return values;
 }
 
-// The system dates and createdBy an import keeps; an existing record keeps its own creation
+// The system dates and authors an import keeps; an existing record keeps its own creation
 // and review.
 function systemValues(system, { exists }) {
   return Object.fromEntries(
@@ -98,8 +103,10 @@ export function createMemoryStore({ now = () => new Date() } = {}) {
     }
     record.createdAt = row.createdAt;
     record.createdBy = row.createdBy ?? null;
+    record.createdByPersonId = row.createdByPersonId ?? null;
     record.updatedAt = row.updatedAt;
     record.updatedBy = row.updatedBy ?? null;
+    record.updatedByPersonId = row.updatedByPersonId ?? null;
     record.deletedAt = row.deletedAt ?? null;
     record.version = row.version;
     return record;
@@ -109,12 +116,14 @@ export function createMemoryStore({ now = () => new Date() } = {}) {
     return [...tables[collection].values()].filter(filter).sort(byCreated);
   }
 
-  // Like checkRefs in records.js: every id must exist, and live writes refuse deleted ones.
-  function checkRefs(refs, { allowDeleted = false } = {}) {
+  // Like checkRefs in records.js: every id must exist, live writes refuse deleted ones, and a
+  // writer with seesPerson can't link to a person they can't see.
+  function checkRefs(refs, { allowDeleted = false, seesPerson } = {}) {
     for (const ref of refs) {
       const missing = ref.ids.filter((id) => {
         const row = tables[ref.of].get(id);
-        return !row || (!allowDeleted && row.deletedAt);
+        const unseen = ref.of === "people" && seesPerson && !seesPerson(id);
+        return !row || (!allowDeleted && row.deletedAt) || unseen;
       });
       if (missing.length === 0) continue;
       const details = { field: ref.field, ids: missing };
@@ -175,15 +184,17 @@ export function createMemoryStore({ now = () => new Date() } = {}) {
     return row;
   }
 
-  function insert(def, id, values, { actor, system = {} }) {
+  function insert(def, id, values, { actor, actorPersonId, system = {} }) {
     const time = iso();
     const row = {
       id,
       ...values,
       createdAt: time,
       createdBy: actor ?? null,
+      createdByPersonId: actorPersonId ?? null,
       updatedAt: time,
       updatedBy: actor ?? null,
+      updatedByPersonId: actorPersonId ?? null,
       deletedAt: null,
       version: 1,
       ...system,
@@ -203,7 +214,7 @@ export function createMemoryStore({ now = () => new Date() } = {}) {
   }
 
   // Synchronous, so accounts.createProfile can make a person with nothing awaited in between.
-  function createRecord(collection, record, { actor } = {}) {
+  function createRecord(collection, record, { actor, actorPersonId, seesPerson } = {}) {
     const def = getDef(collection);
     if (!isPlainObject(record)) throw invalid("Expected a record.", {});
     const { id, ...fields } = record;
@@ -212,17 +223,23 @@ export function createMemoryStore({ now = () => new Date() } = {}) {
     }
     const write = prepareWrite(def, fields, { requireAll: true });
     if (collection === "people" && fields.bigId === id) throw lineageCycle();
-    checkRefs(write.refs);
+    checkRefs(write.refs, { seesPerson });
     const values = writtenValues(def, write);
     if (collection === "people") checkLineage(id, values.bigId);
-    return output(collection, insert(def, id, values, { actor }));
+    return output(collection, insert(def, id, values, { actor, actorPersonId }));
   }
 
-  function reviewPerson(personId, { actor } = {}) {
+  // updatedBy and its person, as actorColumns in records.js writes them.
+  const updatedBy = ({ actor, actorPersonId } = {}) => ({
+    updatedBy: actor ?? null,
+    updatedByPersonId: actorPersonId ?? null,
+  });
+
+  function reviewPerson(personId, options = {}) {
     const current = liveRow("people", personId);
     const next = {
       ...touch(current),
-      updatedBy: actor ?? null,
+      ...updatedBy(options),
       reviewedAt: iso(),
       enrichedFields: [],
     };
@@ -248,9 +265,10 @@ export function createMemoryStore({ now = () => new Date() } = {}) {
       return createRecord(collection, record, options);
     },
 
-    async update(collection, id, patch, { actor, expectedVersion } = {}) {
+    async update(collection, id, patch, options = {}) {
+      const { expectedVersion, seesPerson } = options;
       const def = getDef(collection);
-      const write = prepareWrite(def, patch, { requireAll: false });
+      let write = prepareWrite(def, patch, { requireAll: false });
       if (write.columns.length === 0 && write.joins.length === 0) {
         throw invalid("Nothing to update.", { reason: "empty" });
       }
@@ -260,20 +278,24 @@ export function createMemoryStore({ now = () => new Date() } = {}) {
       if (expected !== null && Number(expected) !== current.version) {
         throw versionConflict(current.version);
       }
-      checkRefs(write.refs);
+      checkRefs(write.refs, { seesPerson });
+      if (seesPerson && touchesPeopleLinks(def, patch)) {
+        const stored = output(collection, current);
+        write = prepareWrite(def, keepUnseenLinks(def, stored, patch, seesPerson));
+      }
       const values = writtenValues(def, write);
       if (collection === "people" && "bigId" in values) checkLineage(id, values.bigId);
-      const next = { ...touch(current), updatedBy: actor ?? null, ...values };
+      const next = { ...touch(current), ...updatedBy(options), ...values };
       checkUnique(collection, next);
       tables[collection].set(id, next);
       return output(collection, next);
     },
 
-    async softDelete(collection, id, { actor } = {}) {
+    async softDelete(collection, id, options = {}) {
       getDef(collection);
       const next = {
         ...touch(liveRow(collection, id)),
-        updatedBy: actor ?? null,
+        ...updatedBy(options),
         deletedAt: iso(),
       };
       tables[collection].set(id, next);
@@ -281,12 +303,12 @@ export function createMemoryStore({ now = () => new Date() } = {}) {
     },
 
     // Restoring a live record changes nothing and returns it.
-    async restore(collection, id, { actor } = {}) {
+    async restore(collection, id, options = {}) {
       getDef(collection);
       const row = tables[collection].get(id);
       if (!row) throw recordNotFound(collection, id);
       if (!row.deletedAt) return output(collection, row);
-      const next = { ...touch(row), updatedBy: actor ?? null, deletedAt: null };
+      const next = { ...touch(row), ...updatedBy(options), deletedAt: null };
       checkUnique(collection, next);
       tables[collection].set(id, next);
       return output(collection, next);
@@ -331,6 +353,14 @@ export function createMemoryStore({ now = () => new Date() } = {}) {
     async setReviewed(personId, options) {
       return reviewPerson(personId, options);
     },
+
+    // Every live person's id and hidden flag, oldest first.
+    async visibility() {
+      return sorted("people", (row) => !row.deletedAt).map((row) => ({
+        id: row.id,
+        hidden: row.hidden === true,
+      }));
+    },
   };
 
   // The forest over live people: someone whose big is missing or deleted starts a tree.
@@ -366,13 +396,14 @@ export function createMemoryStore({ now = () => new Date() } = {}) {
     }
   }
 
-  // Present keys are written; on an existing record the absent ones stay as they are.
+  // Present keys are written; on an existing record the absent ones stay as they are. The
+  // importer is no member: its changes have no author person.
   function writeImported(def, row, { exists, actor }) {
     const values = writtenValues(def, { columns: row.columns });
     const system = systemValues(row.system, { exists });
     if (exists) {
       const current = tables[def.collection].get(row.id);
-      const next = { ...touch(current), updatedBy: actor ?? null, ...system, ...values };
+      const next = { ...touch(current), ...updatedBy({ actor }), ...system, ...values };
       checkUnique(def.collection, next);
       tables[def.collection].set(row.id, next);
       return;

@@ -16,6 +16,8 @@ const SERVER_FIELDS = new Set([
   "updatedAt",
   "createdBy",
   "updatedBy",
+  "createdByPersonId",
+  "updatedByPersonId",
   "deletedAt",
   "version",
   "claimed",
@@ -444,17 +446,25 @@ export function validateBody(fields, input, { mode = "create", isAdmin = false }
 }
 
 // The history an export carries. A record the import inserts keeps when and by whom it was
-// created and, for people, when the profile was last reviewed; the store never applies them to
-// a record that already exists, so an old file can't undo a newer review. deletedAt is kept
-// only by db:seed (keepDeleted), which restores a backup's deletions too.
+// created (the name, and the member's person with it) and, for people, when the profile was
+// last reviewed; the store never applies them to a record that already exists, so an old file
+// can't undo a newer review. deletedAt is kept only by db:seed (keepDeleted), which restores a
+// backup's deletions too.
 const HISTORY_FIELDS = {
   createdAt: { type: "timestamp" },
   createdBy: { type: "string", max: MAX_ACTOR },
+  createdByPersonId: { type: "ref", of: "people" },
   reviewedAt: { type: "timestamp" },
   deletedAt: { type: "timestamp" },
 };
 // What the database owns or derives: dropped.
-const DROPPED_FIELDS = new Set(["updatedAt", "updatedBy", "version", "claimed"]);
+const DROPPED_FIELDS = new Set([
+  "updatedAt",
+  "updatedBy",
+  "updatedByPersonId",
+  "version",
+  "claimed",
+]);
 const PEOPLE_FIELDS = new Set(Object.keys(SCHEMA.people.fields));
 // The fields that sign someone in never come from public sources: a guessed email or NetID
 // marked enriched would still let its owner in, so a batch can't mark one.
@@ -482,7 +492,7 @@ function keepsHistory(collection, key, keepDeleted) {
 }
 
 // The record's history fields, checked. A missing createdAt or createdBy means "now, by
-// whoever imports", so a null one is dropped.
+// whoever imports", so a null one is dropped, and the author's person goes with the name.
 function importHistory(collection, record, prefix, errors, keepDeleted) {
   const given = Object.fromEntries(
     Object.entries(record).filter(
@@ -492,6 +502,9 @@ function importHistory(collection, record, prefix, errors, keepDeleted) {
   const history = normalizeFields(HISTORY_FIELDS, given, { mode: "patch", prefix, errors });
   if (history.createdAt === null) delete history.createdAt;
   if (history.createdBy === null) delete history.createdBy;
+  if (history.createdBy === undefined || history.createdByPersonId === null) {
+    delete history.createdByPersonId;
+  }
   return history;
 }
 

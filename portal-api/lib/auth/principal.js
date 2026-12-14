@@ -3,7 +3,8 @@
 //   password  the shared brother password: reads everything except members-only fields
 //   account   a Google sign-in; role member or admin, status pending or active
 //   admin     the break-glass admin password: full admin
-// `actor` is the name stored as createdBy / updatedBy and in the audit log.
+// `actor` is the name stored as createdBy / updatedBy and in the audit log, and
+// `actorPersonId` the member's linked person stored next to it (null for the two passwords).
 import { LIMITS } from "../schema.js";
 import { parseCookies } from "../http/cookies.js";
 import {
@@ -21,6 +22,7 @@ export const SIGNED_OUT = Object.freeze({
   account: null,
   person: null,
   actor: null,
+  actorPersonId: null,
   session: null,
 });
 
@@ -32,6 +34,7 @@ export function passwordPrincipal(session) {
     account: null,
     person: null,
     actor: null,
+    actorPersonId: null,
     session,
   };
 }
@@ -64,15 +67,16 @@ export function adminPrincipal(session, actorHeader) {
     account: null,
     person: null,
     actor: adminActor(actorHeader),
+    actorPersonId: null,
     session,
   };
 }
 
-// The name a member's changes carry. Every member reads createdBy and updatedBy, so a hidden
-// member's name never goes there; the audit log keeps their account id for admins. "Admin"
-// names the admin password, so a member whose name starts with it is marked as a member.
+// The name a member's changes carry, stored with their person: serializeRecord shows it only
+// to those who can see that person, so a hidden member's name reaches admins and themself
+// alone, and shows again if they are shown again. "Admin" names the admin password, so a
+// member whose name starts with it is marked as a member.
 function memberActor(account, person) {
-  if (person?.hidden) return "A member";
   const name = person?.name || account.name || "Member";
   return /^admin/i.test(name) ? `${name} (member)` : name;
 }
@@ -85,6 +89,7 @@ export function accountPrincipal(account, person, session) {
     account,
     person: person ?? null,
     actor: memberActor(account, person),
+    actorPersonId: person?.id ?? null,
     session,
   };
 }

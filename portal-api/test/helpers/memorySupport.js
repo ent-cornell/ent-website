@@ -184,12 +184,12 @@ function accountMethods(state) {
     },
 
     // One transaction in Postgres; nothing here awaits, so two at once can't both pass.
-    async createProfile(accountId, record, { actor } = {}) {
+    async createProfile(accountId, record, options = {}) {
       const current = existing(accountId);
       if (isLivePerson(current.personId)) throw alreadyLinked();
-      const person = createPerson(record, { actor });
+      const person = createPerson(record, options);
       const account = save(touchAccount(current, { ...current, personId: person.id }, iso()));
-      return { account, person: reviewPerson(person.id, { actor }) };
+      return { account, person: reviewPerson(person.id, options) };
     },
 
     async touchLogin(id) {

@@ -7,7 +7,7 @@ import { conflict, forbidden, notFound, signInRequired } from "../http/errors.js
 import { newRecordId } from "../ids.js";
 import { serializeAccount, serializeRecord } from "../serialize.js";
 import { validateBody, validateRecord } from "../validate.js";
-import { patchRecord } from "./records.js";
+import { patchRecord, writer } from "./records.js";
 
 const REQUEST_FIELDS = { note: { type: "text", max: 500 } };
 
@@ -34,10 +34,11 @@ async function invitePledgeClass(ctx) {
 // GET /me: { account, person }; both null for the two shared passwords.
 export async function getMe(ctx) {
   const { principal } = ctx;
+  const view = principal.person ? await ctx.view() : null;
   return {
     body: {
       account: serializeAccount(principal.account, principal),
-      person: serializeRecord("people", principal.person, principal),
+      person: serializeRecord("people", principal.person, view),
     },
   };
 }
@@ -65,9 +66,10 @@ export async function createProfile(ctx) {
     { mode: "create", isAdmin: isAdmin(ctx.principal), ownProfile: true },
   );
   const id = newRecordId("people");
-  const actor = ctx.principal.actor;
+  // The member wrote it: the new person is its author.
+  const options = { ...writer(ctx, await ctx.view()), actorPersonId: id };
   const { account: linked, person } = await ctx.store.accounts
-    .createProfile(account.id, { ...values, id }, { actor })
+    .createProfile(account.id, { ...values, id }, options)
     .catch((error) => {
       throw profileTaken(error);
     });
@@ -81,7 +83,7 @@ export async function createProfile(ctx) {
     status: 201,
     body: {
       account: serializeAccount(linked, principal),
-      person: serializeRecord("people", person, principal),
+      person: serializeRecord("people", person, await ctx.view(principal)),
     },
   };
 }
@@ -96,9 +98,10 @@ export async function updateProfile(ctx) {
 // sources, which stops being marked as unconfirmed.
 export async function reviewProfile(ctx) {
   const personId = requireProfile(ctx.principal);
-  const person = await ctx.store.people.setReviewed(personId, { actor: ctx.principal.actor });
+  const view = await ctx.view();
+  const person = await ctx.store.people.setReviewed(personId, writer(ctx, view));
   await ctx.audit("profile.review", { collection: "people", recordId: personId });
-  return { body: { person: serializeRecord("people", person, ctx.principal) } };
+  return { body: { person: serializeRecord("people", person, view) } };
 }
 
 // PATCH /me/request { note }: a pending account tells the admins who they are. Resending the

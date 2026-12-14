@@ -166,6 +166,28 @@ describe("accounts", () => {
     expect((await store.list("people")).map((row) => row.id)).toEqual([person.id]);
   });
 
+  it("makes the member the author of their profile, linked only to people they can see", async () => {
+    const { store } = db;
+    const hidden = await store.create("people", minimal("people", { hidden: true }));
+    const account = await store.accounts.create({
+      googleSub: "g-own",
+      email: "own@example.com",
+      emailVerified: true,
+    });
+    const record = minimal("people", { name: "Own Example" });
+    const options = { actor: "Own Example", actorPersonId: record.id, seesPerson: () => false };
+    await expect(
+      store.accounts.createProfile(account.id, { ...record, bigId: hidden.id }, options),
+    ).rejects.toMatchObject({ code: "invalid_ref", details: { field: "bigId", ids: [hidden.id] } });
+    const { person } = await store.accounts.createProfile(account.id, record, options);
+    expect(person).toMatchObject({
+      createdBy: "Own Example",
+      createdByPersonId: record.id,
+      updatedBy: "Own Example",
+      updatedByPersonId: record.id,
+    });
+  });
+
   it("stamps a sign-in without bumping the version", async () => {
     const { store } = db;
     const account = await store.accounts.create(googleAccount());

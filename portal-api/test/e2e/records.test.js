@@ -275,9 +275,15 @@ describe("export and import", () => {
     );
     expect(JSON.stringify(exported.json)).not.toMatch(/scrypt|googleSub|tokenHash/);
 
-    // The live records, without what an import rewrites by design (the last edit and version)
-    // or what follows the accounts, which an import never touches (claimed).
-    const rewritten = new Set(["updatedAt", "updatedBy", "version", "claimed"]);
+    // The live records, without what an import rewrites by design (the last edit, who made it
+    // and the version) or what follows the accounts, which an import never touches (claimed).
+    const rewritten = new Set([
+      "updatedAt",
+      "updatedBy",
+      "updatedByPersonId",
+      "version",
+      "claimed",
+    ]);
     const comparable = (all) =>
       Object.fromEntries(
         Object.entries(all).map(([collection, items]) => [
@@ -319,9 +325,11 @@ describe("export and import", () => {
     });
     const restored = (await db.store.exportAll()).collections;
     expect(comparable(restored)).toEqual(comparable(collections));
-    // Who created what, when, and the member's review come back, so lists keep their order.
+    // Who created what (name and person), when, and the member's review come back, so lists
+    // keep their order and a hidden author stays unnamed.
     expect(await db.store.get("ventures", own.id)).toMatchObject({
       createdBy: "Round Trip",
+      createdByPersonId: profile.json.person.id,
       createdAt: own.createdAt,
     });
     expect(await db.store.get("people", profile.json.person.id)).toMatchObject({

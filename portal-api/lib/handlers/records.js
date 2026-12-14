@@ -5,7 +5,7 @@ import { canEditRecord, canSeeRecord, isAdmin } from "../access.js";
 import { forbidden, invalid, notFound } from "../http/errors.js";
 import { parseIfMatch } from "../http/request.js";
 import { newRecordId, recordIdPattern } from "../ids.js";
-import { serializeRecord, visibleRecords } from "../serialize.js";
+import { serializeRecord, viewFor, visibleRecords } from "../serialize.js";
 import { validateRecord } from "../validate.js";
 
 // A live record the principal may see. Deleted, hidden and malformed ids are all a 404, so a
@@ -26,16 +26,29 @@ export async function requireLivePerson(ctx, personId) {
   return person;
 }
 
+// Who writes, for the store: the name and person stored as createdBy and updatedBy and, for
+// everyone but admins, who they can see. The store refuses a link to anyone else as if they
+// didn't exist, and a change keeps the stored links to them.
+export function writer(ctx, view) {
+  return {
+    actor: ctx.principal.actor,
+    actorPersonId: ctx.principal.actorPersonId ?? null,
+    seesPerson: view.admin ? undefined : view.seesPerson,
+  };
+}
+
 export async function listRecords(ctx) {
   const { collection } = ctx.params;
   const records = await ctx.store.list(collection);
-  return { body: { items: visibleRecords(collection, records, ctx.principal) } };
+  // The people list holds everyone the view needs.
+  const view = collection === "people" ? viewFor(ctx.principal, records) : await ctx.view();
+  return { body: { items: visibleRecords(collection, records, view) } };
 }
 
 export async function getRecord(ctx) {
   const { collection, id } = ctx.params;
   const record = await loadVisible(ctx, collection, id);
-  return { body: { item: serializeRecord(collection, record, ctx.principal) } };
+  return { body: { item: serializeRecord(collection, record, await ctx.view()) } };
 }
 
 // A member creating a person never sets its email or NetID (admin only): the roster matches
@@ -47,17 +60,14 @@ export async function createRecord(ctx) {
     isAdmin: isAdmin(ctx.principal),
   });
   const id = newRecordId(collection);
-  const item = await ctx.store.create(
-    collection,
-    { ...values, id },
-    { actor: ctx.principal.actor },
-  );
+  const view = await ctx.view();
+  const item = await ctx.store.create(collection, { ...values, id }, writer(ctx, view));
   await ctx.audit("record.create", {
     collection,
     recordId: id,
     details: { changed: Object.keys(ctx.body) },
   });
-  return { status: 201, body: { item: serializeRecord(collection, item, ctx.principal) } };
+  return { status: 201, body: { item: serializeRecord(collection, item, view) } };
 }
 
 // A field a member sets on their own profile is theirs now, so it stops being listed as filled
@@ -85,8 +95,9 @@ export async function patchRecord(ctx, collection, id) {
     ownProfile: collection === "people" && ctx.principal.account?.personId === existing.id,
   });
   const patch = confirmedByOwner(ctx, collection, existing, values);
+  const view = await ctx.view();
   const item = await ctx.store.update(collection, id, patch, {
-    actor: ctx.principal.actor,
+    ...writer(ctx, view),
     expectedVersion,
   });
   await ctx.audit("record.update", {
@@ -94,7 +105,7 @@ export async function patchRecord(ctx, collection, id) {
     recordId: id,
     details: { changed: Object.keys(values) },
   });
-  return serializeRecord(collection, item, ctx.principal);
+  return serializeRecord(collection, item, view);
 }
 
 export async function updateRecord(ctx) {
@@ -105,7 +116,8 @@ export async function updateRecord(ctx) {
 export async function deleteRecord(ctx) {
   const { collection, id } = ctx.params;
   if (!recordIdPattern(collection).test(id)) throw notFound();
-  await ctx.store.softDelete(collection, id, { actor: ctx.principal.actor });
+  const view = await ctx.view();
+  await ctx.store.softDelete(collection, id, writer(ctx, view));
   await ctx.audit("record.delete", { collection, recordId: id });
   return { body: { ok: true } };
 }
@@ -113,7 +125,8 @@ export async function deleteRecord(ctx) {
 export async function restoreRecord(ctx) {
   const { collection, id } = ctx.params;
   if (!recordIdPattern(collection).test(id)) throw notFound();
-  const item = await ctx.store.restore(collection, id, { actor: ctx.principal.actor });
+  const view = await ctx.view();
+  const item = await ctx.store.restore(collection, id, writer(ctx, view));
   await ctx.audit("record.restore", { collection, recordId: id });
-  return { body: { item: serializeRecord(collection, item, ctx.principal) } };
+  return { body: { item: serializeRecord(collection, item, view) } };
 }

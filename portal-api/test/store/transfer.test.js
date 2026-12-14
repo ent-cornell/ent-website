@@ -42,7 +42,7 @@ const ONE_EACH = { resources: 1, competitions: 1, interactions: 1, ventures: 1, 
 
 // What survives an export and import: the fields and the system fields the file keeps.
 function portable(record) {
-  const { createdAt, createdBy, deletedAt } = record;
+  const { createdAt, createdBy, createdByPersonId, deletedAt } = record;
   const extra = "enrichedFields" in record ? { enrichedFields: record.enrichedFields } : {};
   const reviewed = "reviewedAt" in record ? { reviewedAt: record.reviewedAt } : {};
   return {
@@ -50,6 +50,7 @@ function portable(record) {
     ...fieldsOf(record),
     createdAt,
     createdBy,
+    createdByPersonId,
     deletedAt,
     ...extra,
     ...reviewed,
@@ -210,6 +211,57 @@ describe("importCollections", () => {
     expect(await store.get("people", big.id)).toMatchObject({ headline: "Still here" });
   });
 
+  it("keeps who created a new record, name and person, and resets who changed it last", async () => {
+    const { store } = db;
+    const author = minimal("people", { name: "Author Example" });
+    const venture = {
+      ...minimal("ventures"),
+      createdBy: "Author Example",
+      createdByPersonId: author.id,
+      updatedBy: "Author Example",
+      updatedByPersonId: author.id,
+    };
+    await store.importCollections({ people: [author], ventures: [venture] }, { actor: "Importer" });
+    expect(await store.get("ventures", venture.id)).toMatchObject({
+      createdBy: "Author Example",
+      createdByPersonId: author.id,
+      updatedBy: "Importer",
+      updatedByPersonId: null,
+    });
+
+    // A record that exists keeps its own author; the import's change has no person.
+    const edited = await store.update(
+      "ventures",
+      venture.id,
+      { tagline: "Edited" },
+      { actor: "Author Example", actorPersonId: author.id },
+    );
+    expect(edited.updatedByPersonId).toBe(author.id);
+    const again = { ...venture, createdBy: "Someone Else", createdByPersonId: newId("people") };
+    await store.importCollections({ ventures: [again] }, { actor: "Importer" });
+    expect(await store.get("ventures", venture.id)).toMatchObject({
+      createdBy: "Author Example",
+      createdByPersonId: author.id,
+      updatedBy: "Importer",
+      updatedByPersonId: null,
+    });
+  });
+
+  it("takes the author's person only with the author's name, and refuses a bad one", async () => {
+    const { store } = db;
+    const alone = { ...minimal("resources"), createdByPersonId: newId("people") };
+    await store.importCollections({ resources: [alone] }, { actor: "Importer" });
+    expect(await store.get("resources", alone.id)).toMatchObject({
+      createdBy: "Importer",
+      createdByPersonId: null,
+    });
+    const bad = { ...minimal("resources"), createdBy: "Someone", createdByPersonId: "someone" };
+    await expect(store.importCollections({ resources: [bad] })).rejects.toMatchObject({
+      code: "invalid",
+      details: { collection: "resources", id: bad.id, field: "createdByPersonId" },
+    });
+  });
+
   it("keeps an existing record's creation and review, whatever the file says", async () => {
     const { store } = db;
     const person = await store.create("people", minimal("people"), { actor: "Author" });
@@ -312,15 +364,17 @@ describe("exportAll", () => {
     const { store } = db;
     const people = [minimal("people", { name: "Big" }), minimal("people", { name: "Second" })];
     for (const person of people) await store.create("people", person, { actor: "Ada" });
-    const contact = await store.create("contacts", minimal("contacts"), { actor: "Ada" });
-    const venture = await store.create("ventures", minimal("ventures"), { actor: "Ada" });
+    // Written by a member, so each record also names the person who wrote it.
+    const ada = { actor: "Ada", actorPersonId: people[0].id };
+    const contact = await store.create("contacts", minimal("contacts"), ada);
+    const venture = await store.create("ventures", minimal("ventures"), ada);
     const links = {
       people: people.map((person) => person.id),
       contacts: [contact.id],
       ventures: [venture.id],
     };
     for (const collection of COLLECTIONS) {
-      await store.create(collection, complete(collection, links), { actor: "Ada" });
+      await store.create(collection, complete(collection, links), ada);
     }
     await store.softDelete("people", people[1].id, { actor: "Admin" });
     await store.people.setReviewed(people[0].id);

@@ -18,6 +18,8 @@ const SYSTEM = {
   updated_at: "timestamptz",
   created_by: "text",
   updated_by: "text",
+  created_by_person_id: "text",
+  updated_by_person_id: "text",
   deleted_at: "timestamptz",
   version: "integer",
 };

@@ -26,7 +26,10 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
   records deleted since the export alone. Old sign-in audit entries, rate-limit rows and unused
   uploads are cleaned up, and migrations refuse a pooled connection. The lineage map leaves
   hidden people out for everyone but admins, so their littles start trees of their own. A
-  successful login gives its attempt back only to the window it was counted in.
+  successful login gives its attempt back only to the window it was counted in. Everyone but
+  admins now reads the portal as if hidden and deleted people did not exist (a member still sees
+  their own profile): no link, author name or family name leads to them, a member's link to one
+  is refused like an unknown id, and an edit keeps the links its writer can't see.
 - Deployment checks for the portal API: `GET /api/portal/health` answers `503` unless the
   configuration is complete and Postgres answers with the newest migration applied, and the
   deployment serves no static file but `robots.txt`, so the function's source is never served.

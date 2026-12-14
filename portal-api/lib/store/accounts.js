@@ -174,8 +174,9 @@ export function accountMethods(ctx) {
 
   // A member's own new profile, in one transaction that holds the account row: the person is
   // created, linked and marked reviewed (the member wrote it), or nothing is. Two tabs saving at
-  // once can't both make one: the second waits for the lock, then finds the link.
-  async function createProfile(accountId, record, { actor } = {}) {
+  // once can't both make one: the second waits for the lock, then finds the link. options as
+  // for create in records.js.
+  async function createProfile(accountId, record, options = {}) {
     return ctx.transaction(async (db) => {
       const current = await lockAccount(db, accountId);
       if (await holdsLivePerson(db, current)) throw alreadyLinked();
@@ -183,12 +184,12 @@ export function accountMethods(ctx) {
         query: (text, params) => db.query(text, params),
         transaction: (work) => work(db),
       };
-      const person = await recordMethods(inTransaction).create("people", record, { actor });
+      const person = await recordMethods(inTransaction).create("people", record, options);
       await db.query("update accounts set person_id = $2 where id = $1", [accountId, person.id]);
       await db.query(
-        "update people set reviewed_at = now(), enriched_fields = '{}', updated_by = $2 " +
-          "where id = $1",
-        [person.id, actor ?? null],
+        "update people set reviewed_at = now(), enriched_fields = '{}', updated_by = $2, " +
+          "updated_by_person_id = $3 where id = $1",
+        [person.id, options.actor ?? null, options.actorPersonId ?? null],
       );
       return {
         account: await findOne(db, "id", accountId),

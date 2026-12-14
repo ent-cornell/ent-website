@@ -166,8 +166,16 @@ describe("people.setReviewed", () => {
     const { store } = db;
     const person = minimal("people", { linkedin: "https://example.com/in/ada" });
     await store.create("people", { ...person, enrichedFields: ["linkedin"] });
-    const reviewed = await store.people.setReviewed(person.id, { actor: "Ada Example" });
-    expect(reviewed).toMatchObject({ enrichedFields: [], updatedBy: "Ada Example", version: 2 });
+    const reviewed = await store.people.setReviewed(person.id, {
+      actor: "Ada Example",
+      actorPersonId: person.id,
+    });
+    expect(reviewed).toMatchObject({
+      enrichedFields: [],
+      updatedBy: "Ada Example",
+      updatedByPersonId: person.id,
+      version: 2,
+    });
     expect(reviewed.reviewedAt).toEqual(expect.any(String));
     expect(reviewed.linkedin).toBe("https://example.com/in/ada");
   });
@@ -179,5 +187,22 @@ describe("people.setReviewed", () => {
     for (const id of [person.id, newId("people")]) {
       await expect(store.people.setReviewed(id)).rejects.toMatchObject({ code: "not_found" });
     }
+  });
+});
+
+describe("people.visibility", () => {
+  it("lists every live person's id and hidden flag, oldest first", async () => {
+    const { store } = db;
+    const [shown, hidden, gone] = [
+      minimal("people", { name: "Shown Example" }),
+      minimal("people", { name: "Hidden Example", hidden: true }),
+      minimal("people", { name: "Gone Example" }),
+    ];
+    for (const person of [shown, hidden, gone]) await store.create("people", person);
+    await store.softDelete("people", gone.id);
+    expect(await store.people.visibility()).toEqual([
+      { id: shown.id, hidden: false },
+      { id: hidden.id, hidden: true },
+    ]);
   });
 });

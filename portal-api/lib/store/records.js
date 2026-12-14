@@ -21,8 +21,10 @@ export function recordNotFound(collection, id) {
 const SYSTEM_COLUMNS = [
   't.created_at as "createdAt"',
   't.created_by as "createdBy"',
+  't.created_by_person_id as "createdByPersonId"',
   't.updated_at as "updatedAt"',
   't.updated_by as "updatedBy"',
+  't.updated_by_person_id as "updatedByPersonId"',
   't.deleted_at as "deletedAt"',
   "t.version",
 ];
@@ -76,8 +78,10 @@ function toRecord(def, row) {
   }
   record.createdAt = iso(row.createdAt);
   record.createdBy = row.createdBy ?? null;
+  record.createdByPersonId = row.createdByPersonId ?? null;
   record.updatedAt = iso(row.updatedAt);
   record.updatedBy = row.updatedBy ?? null;
+  record.updatedByPersonId = row.updatedByPersonId ?? null;
   record.deletedAt = iso(row.deletedAt);
   record.version = row.version;
   return record;
@@ -239,8 +243,9 @@ export function prepareWrite(def, input, { requireAll = false } = {}) {
 
 // refs: [{ field, of, ids, id? }], id being the record that links (named in the error).
 // Every id must exist; live writes also refuse deleted records, while an import (a backup
-// being restored) accepts them.
-export async function checkRefs(db, refs, { allowDeleted = false } = {}) {
+// being restored) accepts them. With seesPerson (a writer who isn't an admin), a person the
+// writer can't see counts as missing too, so the refusal is the one an unknown id gets.
+export async function checkRefs(db, refs, { allowDeleted = false, seesPerson } = {}) {
   const wanted = new Map();
   for (const ref of refs) {
     const ids = wanted.get(ref.of) ?? new Set();
@@ -254,7 +259,9 @@ export async function checkRefs(db, refs, { allowDeleted = false } = {}) {
       `select id from ${ident(DEFS[collection].table)} where id = any($1::text[])${live}`,
       [[...ids]],
     );
-    rows.forEach((row) => found.add(`${collection}:${row.id}`));
+    rows
+      .filter((row) => collection !== "people" || !seesPerson || seesPerson(row.id))
+      .forEach((row) => found.add(`${collection}:${row.id}`));
   }
   for (const ref of refs) {
     const missing = ref.ids.filter((id) => !found.has(`${ref.of}:${id}`));
@@ -285,12 +292,90 @@ export async function writeJoins(db, ownerId, joins, { replace }) {
   }
 }
 
+// Links a writer can't see ---------------------------------------------------------------
+
+const hasPeopleLinks = (field) =>
+  field.of === "people" || field.nested.some((ref) => ref.of === "people");
+
+// True when a patch sets a field that links to people.
+export function touchesPeopleLinks(def, patch) {
+  return Object.keys(patch).some((name) => {
+    const field = def.byName.get(name);
+    return Boolean(field) && patch[name] !== undefined && hasPeopleLinks(field);
+  });
+}
+
+// `sent` with the ids of `stored` the writer can't see added after it.
+function withUnseen(sent, stored, unseen) {
+  const list = Array.isArray(sent) ? sent : [];
+  const kept = (Array.isArray(stored) ? stored : []).filter(
+    (id) => unseen(id) && !list.includes(id),
+  );
+  return kept.length > 0 ? [...list, ...kept] : sent;
+}
+
+// A sent row with the unseen links of the stored row it pairs with.
+function rowWithUnseen(field, row, match, unseen) {
+  const next = { ...row };
+  for (const { key, of, many } of field.nested) {
+    if (of !== "people") continue;
+    if (many) next[key] = withUnseen(row[key], match[key], unseen);
+    else if (isEmpty(row[key]) && unseen(match[key])) next[key] = match[key];
+  }
+  return next;
+}
+
+// Pairs each sent row with a stored row of the same row key, in order among rows with the same
+// key; a stored row left unpaired goes, with its links.
+function rowsWithUnseen(field, sent, stored, unseen) {
+  if (!Array.isArray(sent)) return sent;
+  const pool = new Map();
+  for (const row of Array.isArray(stored) ? stored : []) {
+    const key = row?.[field.rowKey];
+    pool.set(key, [...(pool.get(key) ?? []), row]);
+  }
+  return sent.map((row) => {
+    const match = isPlainObject(row) ? pool.get(row[field.rowKey])?.shift() : undefined;
+    return match ? rowWithUnseen(field, row, match, unseen) : row;
+  });
+}
+
+// A change by a writer who isn't an admin can't drop links to people they can't see (hidden,
+// deleted): to them those links don't exist. So each people link the patch sets keeps the
+// stored ids the writer can't see. A big stays unless the patch names another person; a list
+// keeps them after the ids sent; the rows of an objects field (placements) are paired with the
+// stored rows by their row key (tables.js ROW_KEYS) and keep theirs.
+export function keepUnseenLinks(def, stored, patch, seesPerson) {
+  const unseen = (id) => typeof id === "string" && id !== "" && !seesPerson(id);
+  const merged = { ...patch };
+  for (const [name, value] of Object.entries(patch)) {
+    const field = def.byName.get(name);
+    if (!field || value === undefined || !hasPeopleLinks(field)) continue;
+    if (field.kind === "ref") {
+      if (isEmpty(value) && unseen(stored[name])) merged[name] = stored[name];
+    } else if (field.kind === "refs") {
+      merged[name] = withUnseen(value, stored[name], unseen);
+    } else if (field.rowKey) {
+      merged[name] = rowsWithUnseen(field, value, stored[name], unseen);
+    }
+  }
+  return merged;
+}
+
 // The store methods -----------------------------------------------------------------------
 
-function actorColumns(actor, { created }) {
-  const value = actor ?? null;
-  const columns = [{ column: "updated_by", type: "text", value }];
-  return created ? [{ column: "created_by", type: "text", value }, ...columns] : columns;
+// createdBy and updatedBy: the writer's name, and their person when a member writes.
+function actorColumns({ actor, actorPersonId }, { created }) {
+  const columns = [
+    { column: "updated_by", type: "text", value: actor ?? null },
+    { column: "updated_by_person_id", type: "text", value: actorPersonId ?? null },
+  ];
+  if (!created) return columns;
+  return [
+    { column: "created_by", type: "text", value: actor ?? null },
+    { column: "created_by_person_id", type: "text", value: actorPersonId ?? null },
+    ...columns,
+  ];
 }
 
 export function recordMethods(ctx) {
@@ -305,7 +390,9 @@ export function recordMethods(ctx) {
     return readOne(ctx, def, id, { includeDeleted });
   }
 
-  async function create(collection, record, { actor } = {}) {
+  // options: { actor, actorPersonId } for createdBy and updatedBy, and seesPerson for a writer
+  // who isn't an admin (see checkRefs).
+  async function create(collection, record, options = {}) {
     const def = getDef(collection);
     if (!isPlainObject(record)) throw invalid("Expected a record.", {});
     const { id, ...fields } = record;
@@ -315,18 +402,21 @@ export function recordMethods(ctx) {
     const write = prepareWrite(def, fields, { requireAll: true });
     if (collection === "people" && fields.bigId === id) throw lineageCycle();
     return ctx.transaction(async (db) => {
-      await checkRefs(db, write.refs);
+      await checkRefs(db, write.refs, { seesPerson: options.seesPerson });
       const idColumn = { column: "id", type: "text", value: id };
-      const columns = [idColumn, ...actorColumns(actor, { created: true }), ...write.columns];
+      const columns = [idColumn, ...actorColumns(options, { created: true }), ...write.columns];
       await insertRow(db, def.table, columns);
       await writeJoins(db, id, write.joins, { replace: false });
       return readOne(db, def, id, { includeDeleted: true });
     });
   }
 
-  async function update(collection, id, patch, { actor, expectedVersion } = {}) {
+  // options as for create, and expectedVersion. With seesPerson, the change keeps the stored
+  // links to people the writer can't see (keepUnseenLinks).
+  async function update(collection, id, patch, options = {}) {
+    const { expectedVersion, seesPerson } = options;
     const def = getDef(collection);
-    const write = prepareWrite(def, patch, { requireAll: false });
+    let write = prepareWrite(def, patch, { requireAll: false });
     if (write.columns.length === 0 && write.joins.length === 0) {
       throw invalid("Nothing to update.", { reason: "empty" });
     }
@@ -342,21 +432,26 @@ export function recordMethods(ctx) {
       if (expected !== null && Number(expected) !== current.version) {
         throw versionConflict(current.version);
       }
-      await checkRefs(db, write.refs);
+      await checkRefs(db, write.refs, { seesPerson });
+      if (seesPerson && touchesPeopleLinks(def, patch)) {
+        // The ids kept are checked already: they were stored, and may be deleted since.
+        const stored = await readOne(db, def, id);
+        write = prepareWrite(def, keepUnseenLinks(def, stored, patch, seesPerson));
+      }
       // updated_by is always set, so refs-only changes still bump version and updated_at.
-      await updateRow(db, def.table, id, [...actorColumns(actor, {}), ...write.columns]);
+      await updateRow(db, def.table, id, [...actorColumns(options, {}), ...write.columns]);
       await writeJoins(db, id, write.joins, { replace: true });
       return readOne(db, def, id, { includeDeleted: true });
     });
   }
 
-  async function softDelete(collection, id, { actor } = {}) {
+  async function softDelete(collection, id, { actor, actorPersonId } = {}) {
     const def = getDef(collection);
     return ctx.transaction(async (db) => {
       const { rowCount } = await db.query(
-        `update ${ident(def.table)} set deleted_at = now(), updated_by = $2 ` +
-          "where id = $1 and deleted_at is null",
-        [id, actor ?? null],
+        `update ${ident(def.table)} set deleted_at = now(), updated_by = $2, ` +
+          "updated_by_person_id = $3 where id = $1 and deleted_at is null",
+        [id, actor ?? null, actorPersonId ?? null],
       );
       if (rowCount === 0) throw recordNotFound(collection, id);
       return readOne(db, def, id, { includeDeleted: true });
@@ -364,13 +459,13 @@ export function recordMethods(ctx) {
   }
 
   // Restoring a live record changes nothing and returns it.
-  async function restore(collection, id, { actor } = {}) {
+  async function restore(collection, id, { actor, actorPersonId } = {}) {
     const def = getDef(collection);
     return ctx.transaction(async (db) => {
       await db.query(
-        `update ${ident(def.table)} set deleted_at = null, updated_by = $2 ` +
-          "where id = $1 and deleted_at is not null",
-        [id, actor ?? null],
+        `update ${ident(def.table)} set deleted_at = null, updated_by = $2, ` +
+          "updated_by_person_id = $3 where id = $1 and deleted_at is not null",
+        [id, actor ?? null, actorPersonId ?? null],
       );
       const record = await readOne(db, def, id, { includeDeleted: true });
       if (!record) throw recordNotFound(collection, id);

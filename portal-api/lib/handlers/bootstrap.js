@@ -1,7 +1,7 @@
 // GET /bootstrap: everything the portal needs on load, in one request.
 import { COLLECTIONS, nextClassName } from "../schema.js";
-import { features, sessionView, visibleRecords } from "../serialize.js";
-import { lineageFor } from "./lineage.js";
+import { buildLineage } from "../lineage.js";
+import { features, sessionView, viewFor, visibleRecords } from "../serialize.js";
 
 // The class after the latest one in use, from the classes and people's pledge classes.
 function suggestNextClass(classes, people) {
@@ -22,13 +22,14 @@ export async function getBootstrap(ctx) {
   const raw = Object.fromEntries(
     COLLECTIONS.map((collection, index) => [collection, lists[index]]),
   );
+  const view = viewFor(principal, raw.people);
   const data = Object.fromEntries(
     COLLECTIONS.map((collection) => [
       collection,
-      visibleRecords(collection, raw[collection], principal),
+      visibleRecords(collection, raw[collection], view),
     ]),
   );
-  const session = sessionView(principal, ctx.config);
+  const session = sessionView(principal, ctx.config, view);
   return {
     body: {
       kind: session.kind,
@@ -37,9 +38,9 @@ export async function getBootstrap(ctx) {
       account: session.account,
       person: session.person,
       ...data,
-      lineage: lineageFor(raw.people, rows, principal),
+      lineage: buildLineage({ people: data.people, rows }),
       announcement: settings.announcement ?? "",
-      suggestedNextClass: suggestNextClass(raw.classes, raw.people),
+      suggestedNextClass: suggestNextClass(data.classes, data.people),
       serverTime: ctx.now().toISOString(),
       features: features(ctx.config),
     },

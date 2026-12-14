@@ -22,12 +22,15 @@ export const IMPORT_ORDER = [
 ];
 
 // System fields an export carries. Kept: deletedAt (restoring a backup restores its deletions
-// too) and, for new records only, when a record was created and by whom and people's
-// reviewedAt, so an old file never undoes a newer review. Skipped: what the database owns
-// (updatedAt, updatedBy, version) or derives (claimed).
+// too) and, for new records only, when a record was created and by whom (createdBy, and
+// createdByPersonId with it, so a restored record still hides the name of an author the
+// viewer can't see) and people's reviewedAt, so an old file never undoes a newer review.
+// Skipped: what the database owns (updatedAt, updatedBy and its person, version) or derives
+// (claimed). An import's own changes have no author person: the importer isn't a member.
 const KEPT_DATES = { deletedAt: "deleted_at", reviewedAt: "reviewed_at", createdAt: "created_at" };
-const SKIPPED = new Set(["updatedAt", "updatedBy", "version", "claimed"]);
-export const INSERT_ONLY = new Set(["createdAt", "createdBy", "reviewedAt"]);
+const KEPT_AUTHORS = { createdBy: "created_by", createdByPersonId: "created_by_person_id" };
+const SKIPPED = new Set(["updatedAt", "updatedBy", "updatedByPersonId", "version", "claimed"]);
+export const INSERT_ONLY = new Set(["createdAt", "createdBy", "createdByPersonId", "reviewedAt"]);
 
 // The test suite's in-memory store reuses importError and planImport, so both stores refuse
 // the same files with the same details.
@@ -59,17 +62,27 @@ async function guarded(collection, id, work) {
 function systemKey(def, key) {
   if (SKIPPED.has(key) && (key !== "claimed" || def.collection === "people")) return "skip";
   if (key === "reviewedAt" && def.collection !== "people") return null;
-  if (Object.hasOwn(KEPT_DATES, key) || key === "createdBy") return "keep";
+  if (Object.hasOwn(KEPT_DATES, key) || Object.hasOwn(KEPT_AUTHORS, key)) return "keep";
   return null;
 }
 
+// createdBy is a name, createdByPersonId a person's id; either may be null.
+function authorColumn(key, value) {
+  const text = optionalString(value);
+  const isId = key !== "createdByPersonId" || text === null || DEFS.people.idPattern.test(text);
+  if (text === undefined || !isId) {
+    throw invalid(`${key} has the wrong type.`, { field: key, reason: "type" });
+  }
+  return { key, column: KEPT_AUTHORS[key], type: "text", value: text };
+}
+
+// The author's person only comes with the author's name: alone, it would hide the importer's.
 function systemColumns(system) {
   const columns = [];
   for (const [key, value] of Object.entries(system)) {
-    if (key === "createdBy") {
-      const text = optionalString(value);
-      if (text === undefined) throw invalid("createdBy is text.", { field: key, reason: "type" });
-      columns.push({ key, column: "created_by", type: "text", value: text });
+    if (key === "createdByPersonId" && !Object.hasOwn(system, "createdBy")) continue;
+    if (Object.hasOwn(KEPT_AUTHORS, key)) {
+      columns.push(authorColumn(key, value));
       continue;
     }
     const date = value === null ? null : toDate(value);
@@ -150,10 +163,13 @@ async function existingIds(db, def, ids) {
 // Present keys are written; on an existing record the absent ones stay as they are, so an
 // enrichment batch can carry just the fields it fills in.
 async function writeRow(db, def, row, { exists, actor }) {
-  const updatedBy = { column: "updated_by", type: "text", value: actor ?? null };
+  const updatedBy = [
+    { column: "updated_by", type: "text", value: actor ?? null },
+    { column: "updated_by_person_id", type: "text", value: null },
+  ];
   if (exists) {
     const system = row.system.filter((column) => !INSERT_ONLY.has(column.key));
-    await updateRow(db, def.table, row.id, [updatedBy, ...system, ...row.columns]);
+    await updateRow(db, def.table, row.id, [...updatedBy, ...system, ...row.columns]);
     return;
   }
   // A new record needs its required fields.
@@ -162,7 +178,7 @@ async function writeRow(db, def, row, { exists, actor }) {
   const system = row.system.some((column) => column.key === "createdBy") ? [] : [createdBy];
   await insertRow(db, def.table, [
     { column: "id", type: "text", value: row.id },
-    updatedBy,
+    ...updatedBy,
     ...system,
     ...row.system,
     ...row.columns,

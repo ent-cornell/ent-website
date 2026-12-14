@@ -226,22 +226,26 @@ describe("pending accounts", () => {
 });
 
 describe("active members", () => {
-  it("never sign a hidden member's name on records, nor pass as the admin password", async () => {
+  it("show a hidden member's name on records only to admins and themself, and never pass as the admin password", async () => {
     const app = await createTestApp();
     const hidden = await app.member({ person: { name: "Private Brother", hidden: true } });
     const created = await app.call("POST", "ventures", {
       cookie: hidden.cookie,
       body: { name: "Quiet Co" },
     });
-    expect(created.json.item).toMatchObject({ createdBy: "A member", updatedBy: "A member" });
+    expect(created.json.item).toMatchObject({
+      createdBy: "Private Brother",
+      updatedBy: "Private Brother",
+    });
     const reader = await app.member();
     const seen = await app.call("GET", `ventures/${created.json.item.id}`, {
       cookie: reader.cookie,
     });
+    expect(seen.json.item).toMatchObject({ createdBy: "A member", updatedBy: "A member" });
     expect(JSON.stringify(seen.json)).not.toContain("Private Brother");
-    // Admins still see who it was in the audit log.
+    // Admins see who it was, on the record and in the audit log.
     const [entry] = await app.store.audit.list({ limit: 1 });
-    expect(entry).toMatchObject({ actor: "A member", accountId: hidden.account.id });
+    expect(entry).toMatchObject({ actor: "Private Brother", accountId: hidden.account.id });
 
     const lookalike = await app.member({ person: { name: "Admin Team" } });
     const edited = await app.call("PATCH", `ventures/${created.json.item.id}`, {

@@ -40,7 +40,7 @@ function mapErrors(methods) {
 
 // The newest migration in db/migrations: the schema this code expects. GET /health reports the
 // database as down until it has run, and test/store/schema.test.js keeps the two in step.
-export const SCHEMA_VERSION = "0002_hardening";
+export const SCHEMA_VERSION = "0003_author_person_ids";
 
 // Create one store per process (at module level in the API): its pool opens on the first
 // query, so importing the API never touches the database.
@@ -54,13 +54,13 @@ export function createStore({ connectionString } = {}) {
     query: (text, params) => getPool().query(text, params),
     transaction: (work) => withTransaction(getPool(), work),
   };
-  const { findForSignIn, setReviewed, lineage } = peopleMethods(ctx);
+  const { findForSignIn, setReviewed, lineage, visibility } = peopleMethods(ctx);
 
   return {
     ...mapErrors(recordMethods(ctx)),
     ...mapErrors(transferMethods(ctx)),
     ...mapErrors({ lineage }),
-    people: mapErrors({ findForSignIn, setReviewed }),
+    people: mapErrors({ findForSignIn, setReviewed, visibility }),
     accounts: mapErrors(accountMethods(ctx)),
     invites: mapErrors(inviteMethods(ctx)),
     settings: mapErrors(settingsMethods(ctx)),

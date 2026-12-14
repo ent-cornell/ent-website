@@ -59,9 +59,16 @@ async function sessionFor(ctx, { kind, accountId, inviteId, pw }) {
   });
 }
 
+// The session as a response reports it. A member's own profile goes through the same filter
+// as every record (a hidden big, for one, isn't shown).
+async function sessionBody(ctx, principal) {
+  const view = principal.person ? await ctx.view(principal) : null;
+  return sessionView(principal, ctx.config, view);
+}
+
 // GET /auth/session. Never a 401: a signed-out visitor just gets authenticated: false.
 export async function getSession(ctx) {
-  return { body: sessionView(ctx.principal, ctx.config) };
+  return { body: await sessionBody(ctx, ctx.principal) };
 }
 
 // { kind, hash, globalAttempt }: the password's kind and hash, kind null when it matches
@@ -182,7 +189,7 @@ export async function googleSignIn(ctx) {
   });
   const principal = accountPrincipal(current, person, payload);
   await ctx.audit("auth.google", { principal, details });
-  return { body: { ...sessionView(principal, ctx.config), decision }, cookies: [cookie] };
+  return { body: { ...(await sessionBody(ctx, principal)), decision }, cookies: [cookie] };
 }
 
 // GET /auth/invite?token=… tells the join page what an invite is for, without using it up.

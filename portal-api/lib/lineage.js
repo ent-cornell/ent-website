@@ -92,19 +92,18 @@ function placeVisible(rows, visibleIds) {
   return placed;
 }
 
-// { nodes, families } for the people in `visibleIds`.
-//   people      the live people, already serialized for the viewer (so members-only fields are
-//               gone for the brother password); hidden ones may be included for family names
-//   rows        store.lineage(): [{ id, bigId, depth, rootId }]
-//   visibleIds  the ids the viewer may see
+// { nodes, families } for the people the viewer may see.
+//   people  the live people the viewer may see (everyone for an admin), already serialized for
+//           them, so members-only fields are gone for the brother password
+//   rows    store.lineage(): [{ id, bigId, depth, rootId }]
 // A node's bigId is null exactly when depth is 0: someone whose big was deleted, or is hidden
 // from this viewer, starts a tree of their own. A visible person missing from `rows` is drawn
-// as a root of their own too.
-export function buildLineage({ people, rows, visibleIds }) {
+// as a root of their own too. Family names pass down only through people in `people`, so a
+// name set on a hidden person never reaches the viewer, the same as in GET /match.
+export function buildLineage({ people, rows }) {
   const families = effectiveFamilies(people);
-  const placed = placeVisible(rows, visibleIds);
+  const placed = placeVisible(rows, new Set(people.map((person) => person.id)));
   const nodes = people
-    .filter((person) => visibleIds.has(person.id))
     .map((person) => {
       const place = placed.get(person.id) ?? { bigId: null, depth: 0, rootId: person.id };
       return {

@@ -50,6 +50,8 @@ describe("records on create", () => {
         updatedAt: "x",
         createdBy: "x",
         updatedBy: "x",
+        createdByPersonId: PERSON,
+        updatedByPersonId: PERSON,
         deletedAt: null,
         version: 1,
         claimed: true,
@@ -64,6 +66,8 @@ describe("records on create", () => {
       updatedAt: "set by the server",
       createdBy: "set by the server",
       updatedBy: "set by the server",
+      createdByPersonId: "set by the server",
+      updatedByPersonId: "set by the server",
       deletedAt: "set by the server",
       version: "set by the server",
       claimed: "set by the server",
@@ -430,6 +434,20 @@ describe("validateImport", () => {
     for (const dropped of ["version", "deletedAt", "updatedAt", "updatedBy", "claimed"]) {
       expect(collections.people[0]).not.toHaveProperty(dropped);
     }
+    // The author's person comes with the author's name; who changed it last never does.
+    const author = newRecordId("people");
+    const signed = validateImport({
+      people: [
+        person({ createdByPersonId: author, updatedByPersonId: author }),
+        person({ createdBy: null, createdByPersonId: author }),
+        person({ createdByPersonId: null }),
+      ],
+    }).collections.people;
+    expect(signed[0]).toMatchObject({ createdBy: "Admin", createdByPersonId: author });
+    expect(signed[0]).not.toHaveProperty("updatedByPersonId");
+    expect(signed[1]).not.toHaveProperty("createdByPersonId");
+    expect(signed[2]).toMatchObject({ createdBy: "Admin" });
+    expect(signed[2]).not.toHaveProperty("createdByPersonId");
     // Only people are reviewed; a missing creation time or author means "now, by the importer".
     const venture = { id: newRecordId("ventures"), name: "Acme", reviewedAt: null };
     const plain = validateImport({
@@ -444,12 +462,17 @@ describe("validateImport", () => {
   it("checks the history it keeps", () => {
     const fields = problems(() =>
       validateImport({
-        people: [person({ createdAt: "yesterday" }), person({ createdBy: "x".repeat(121) })],
+        people: [
+          person({ createdAt: "yesterday" }),
+          person({ createdBy: "x".repeat(121) }),
+          person({ createdByPersonId: "someone" }),
+        ],
       }),
     );
     expect(fields).toEqual({
       "people.0.createdAt": "use a time like 2026-12-31T12:00:00Z",
       "people.1.createdBy": "too long (max 120 characters)",
+      "people.2.createdByPersonId": "not a valid id",
     });
   });
 
