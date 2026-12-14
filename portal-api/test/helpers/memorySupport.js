@@ -66,6 +66,7 @@ const ACCOUNT_FIELDS = [
   "status",
   "verifiedVia",
   "requestNote",
+  "invitePledgeClass",
 ];
 const ACCOUNT_CREATABLE = new Set(["id", ...ACCOUNT_FIELDS]);
 const ACCOUNT_UPDATABLE = new Set(ACCOUNT_FIELDS.filter((key) => key !== "googleSub"));
@@ -398,6 +399,7 @@ function inviteMethods(state) {
       status: "active",
       role: invite.role,
       verifiedVia: "invite",
+      invitePledgeClass: invite.pledgeClass ?? null,
       personId,
     };
     accounts.set(accountId, touchAccount(account, next, iso()));

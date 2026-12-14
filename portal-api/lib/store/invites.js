@@ -172,12 +172,13 @@ export function inviteMethods(ctx) {
       // transaction, the use included, rolls back as a conflict.
       await db.query(
         `update accounts set status = 'active', role = $2, verified_via = 'invite',
+           invite_pledge_class = $4,
            person_id = case
              when person_id is null
                and exists (select 1 from people where id = $3 and deleted_at is null)
              then $3 else person_id end
          where id = $1`,
-        [accountId, invite.role, personId],
+        [accountId, invite.role, personId, invite.pledgeClass ?? null],
       );
       return { status, invite, refused: null };
     });

@@ -747,6 +747,26 @@ describe("Account", () => {
     });
   });
 
+  it("starts a new profile in the class of the invite the account came in with", async () => {
+    const { user, fetch } = open("/portal/account", {
+      "GET auth/session": MEMBER,
+      "GET me": {
+        account: account("active", { personId: null, invitePledgeClass: "Omicron" }),
+        person: null,
+      },
+      "POST me/profile": (init) =>
+        json(
+          { account: account("active"), person: { id: "p_newperson1", ...JSON.parse(init.body) } },
+          201,
+        ),
+    });
+    expect(await screen.findByLabelText(/Pledge class/)).toHaveValue("Omicron");
+    await user.click(screen.getByRole("button", { name: "Add my profile" }));
+    expect(await screen.findByText("Your profile is in the directory.")).toBeInTheDocument();
+    const [created] = calls(fetch, "POST me/profile");
+    expect(created.body).toMatchObject({ pledgeClass: "Omicron" });
+  });
+
   it("lets a member pick a photo, see it and save it with the version", async () => {
     const { user, fetch } = open("/portal/account", {
       "GET auth/session": MEMBER,

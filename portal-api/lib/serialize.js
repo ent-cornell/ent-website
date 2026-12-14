@@ -141,6 +141,7 @@ export function serializeAccount(account, principal) {
     out.email = account.email ?? null;
     out.emailVerified = Boolean(account.emailVerified);
     out.requestNote = account.requestNote ?? null;
+    out.invitePledgeClass = account.invitePledgeClass ?? null;
     out.updatedAt = account.updatedAt ?? null;
   }
   if (admin) out.googleSub = account.googleSub ?? null;

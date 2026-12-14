@@ -24,8 +24,12 @@ function requireProfile(principal) {
   return account.personId;
 }
 
-// The pledge class of the invite this session signed in with, when there was one.
+// The pledge class of the invite the account came in with: kept on the account when the link
+// or code is redeemed, or, for accounts redeemed before that, the invite this session signed
+// in with.
 async function invitePledgeClass(ctx) {
+  const kept = ctx.principal.account?.invitePledgeClass;
+  if (kept) return kept;
   const inviteId = ctx.principal.session?.inv;
   if (!inviteId) return null;
   const invites = await ctx.store.invites.list();
@@ -53,7 +57,8 @@ function profileTaken(error) {
 }
 
 // POST /me/profile: a member without a profile adds one and is linked to it. It starts as a new
-// member of the invite's pledge class unless the body says otherwise, and counts as reviewed:
+// member of the invite's pledge class unless the body names another class (an empty one, as the
+// site's form sends when nothing was typed, keeps the invite's), and counts as reviewed:
 // the member wrote it. Creating, linking and the review are one store call, so two saves at
 // once give one profile and a 409.
 export async function createProfile(ctx) {
@@ -61,9 +66,14 @@ export async function createProfile(ctx) {
   if (account.personId) throw conflict("You already have a profile.");
   const pledgeClass = await invitePledgeClass(ctx);
   const defaults = { status: "new_member", ...(pledgeClass ? { pledgeClass } : {}) };
+  const body = { ...ctx.body };
+  const given = body.pledgeClass;
+  if (pledgeClass && (given == null || (typeof given === "string" && !given.trim()))) {
+    delete body.pledgeClass;
+  }
   const values = validateRecord(
     "people",
-    { ...defaults, ...ctx.body },
+    { ...defaults, ...body },
     { mode: "create", isAdmin: isAdmin(ctx.principal), ownProfile: true },
   );
   await checkPhotoLinks(ctx, "people", values);

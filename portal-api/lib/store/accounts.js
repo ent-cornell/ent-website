@@ -18,6 +18,7 @@ const COLUMNS = {
   status: ["status", "text"],
   verifiedVia: ["verified_via", "text"],
   requestNote: ["request_note", "text"],
+  invitePledgeClass: ["invite_pledge_class", "text"],
 };
 
 const CREATABLE = new Set(["id", ...Object.keys(COLUMNS)]);
@@ -26,7 +27,8 @@ const UPDATABLE = new Set(Object.keys(COLUMNS).filter((key) => key !== "googleSu
 
 const FIELDS = `id, google_sub as "googleSub", email, email_verified as "emailVerified",
   name, picture_url as "pictureUrl", person_id as "personId", role, status,
-  verified_via as "verifiedVia", request_note as "requestNote", created_at as "createdAt",
+  verified_via as "verifiedVia", request_note as "requestNote",
+  invite_pledge_class as "invitePledgeClass", created_at as "createdAt",
   updated_at as "updatedAt", last_login_at as "lastLoginAt", version`;
 
 const SELECT = `select ${FIELDS} from accounts`;

@@ -419,7 +419,11 @@ function MemberProfile() {
           You don't have a profile yet. Add one so brothers can find you.
         </p>
         <ProfileForm
-          start={{ name: account?.name ?? "", status: "new_member" }}
+          start={{
+            name: account?.name ?? "",
+            status: "new_member",
+            pledgeClass: account?.invitePledgeClass ?? "",
+          }}
           onSaved={(result) => saved(result, "Your profile is in the directory.")}
           onCancel={() => {}}
         />

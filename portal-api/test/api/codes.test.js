@@ -166,6 +166,32 @@ describe("POST /auth/code", () => {
     expect(profile.json.person).toMatchObject({ pledgeClass: "Omicron", status: "new_member" });
   });
 
+  it("keeps the invite's class for the site's full form and for a later sign-in", async () => {
+    const { app, makeInvite, pending, redeem } = await codeApp();
+    const made = await makeInvite({ pledgeClass: "Omicron" });
+    const { account, cookie } = await pending();
+    const result = await redeem(cookie, made.code);
+    expect(result.status).toBe(200);
+
+    // GET /me tells the site the class, so its form starts with it.
+    const me = await app.call("GET", "me", { cookie: result.cookie });
+    expect(me.json.account.invitePledgeClass).toBe("Omicron");
+
+    // A new session without the invite, as signing in again gives.
+    const later = await app.sessionCookie({ accountId: account.id });
+    const form = {
+      name: "Code Member",
+      status: "new_member",
+      pledgeClass: "",
+      gradYear: null,
+      majors: "",
+      hobbies: "",
+    };
+    const profile = await app.call("POST", "me/profile", { cookie: later, body: form });
+    expect(profile.status).toBe(201);
+    expect(profile.json.person).toMatchObject({ pledgeClass: "Omicron", status: "new_member" });
+  });
+
   it("links the invite's person when it names a free one", async () => {
     const { app, makeInvite, pending, redeem } = await codeApp();
     const person = await app.addPerson({ name: "Named Brother" });

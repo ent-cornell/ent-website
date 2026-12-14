@@ -310,6 +310,10 @@ account in this order:
    already holds lets nobody in: the account stays pending, no use is taken, and the audit entry
    says `inviteRefused: "person_taken"`. An invite with no person leaves the member to create a
    profile with `POST /me/profile`, which starts as a new member of the invite's pledge class.
+   The class is kept on the account (`accounts.invite_pledge_class`, migration 0013) when the
+   link or code is used, so it survives signing in again, and `GET /me` gives it to the account
+   as `account.invitePledgeClass` for the site's form to start with. A body whose `pledgeClass`
+   is empty keeps the invite's class.
 4. **Anyone else**: a pending account. The person explains who they are with
    `PATCH /me/request`, and an admin approves, links or disables the account.
 

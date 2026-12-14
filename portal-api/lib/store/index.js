@@ -41,7 +41,7 @@ function mapErrors(methods) {
 
 // The newest migration in db/migrations: the schema this code expects. GET /health reports the
 // database as down until it has run, and test/store/schema.test.js keeps the two in step.
-export const SCHEMA_VERSION = "0012_people_site_note";
+export const SCHEMA_VERSION = "0013_account_invite_class";
 
 // Create one store per process (at module level in the API): its pool opens on the first
 // query, so importing the API never touches the database.

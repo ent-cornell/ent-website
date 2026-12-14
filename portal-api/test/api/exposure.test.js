@@ -217,6 +217,7 @@ describe("accounts", () => {
     status: "active",
     verifiedVia: "invite",
     requestNote: "note",
+    invitePledgeClass: "Xi",
     createdAt: "2026-12-01T00:00:00.000Z",
     updatedAt: "2026-12-01T00:00:00.000Z",
     lastLoginAt: null,
@@ -238,6 +239,7 @@ describe("accounts", () => {
     const seen = serializeAccount(stored, other);
     expect(seen).not.toHaveProperty("email");
     expect(seen).not.toHaveProperty("requestNote");
+    expect(seen).not.toHaveProperty("invitePledgeClass");
     expect(serializeAccount(stored, passwordPrincipal({}))).not.toHaveProperty("email");
   });
 
