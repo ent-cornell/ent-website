@@ -15,10 +15,14 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
   portal API runs the rules before the first request of each day, once a day across instances,
   and stores the last day it ran in `settings` (`semester_last_run`), so each date applies once
   and an admin's later change stays. The first run only records the day. A failed run is logged
-  and never fails the request. Each run that moves someone writes one "Semester update" audit
-  entry. The Admin page has a new Pledge classes section to add a class with its semester and
-  set the semester of existing ones, and it lists class names people carry with no class yet.
-  No migration.
+  and never fails the request; that instance tries again five minutes later. An instance that
+  finds another one mid-run skips it without waiting, and a run gives up after 2 seconds on a
+  lock. Each run that moves someone writes one "Semester update" audit entry. The Admin page has
+  a new Pledge classes section to add a class with its semester and set the semester of existing
+  ones. A new class gets the next semester it can still finish by default, and the form warns
+  when the semester typed has already ended. The section lists class names people carry with no
+  class yet and current members with no graduation year, and flags a class whose semester has
+  ended while it still has new members. Only admins set a class's semester. No migration.
 - Brothers add their own card to the public Brothers page from the portal, as founders put
   ventures on Student Ventures. The Account page has "Show my profile on entcornell.com", which
   says exactly what shows publicly (name, photo, pledge class, graduation year, majors and

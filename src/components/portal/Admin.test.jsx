@@ -513,6 +513,51 @@ describe("Admin tools", () => {
     );
   });
 
+  it("suggests a semester a new class can finish and flags people who won't move on their own", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    // 8 pm on November 30 in Ithaca: December 1 in UTC, when a new class would get Spring.
+    vi.setSystemTime(new Date("2026-12-01T01:00:00Z"));
+    const member = (id, name, extra) => ({ ...person(id, name), ...extra });
+    const { user } = openAdmin("classes", {
+      "GET bootstrap": {
+        ...BOOTSTRAP,
+        people: [
+          member("p_late000001", "Lee Late", { status: "new_member", pledgeClass: "Xi" }),
+          member("p_spaced0001", "Sky Spaced", { pledgeClass: "Alpha  Beta", gradYear: 2030 }),
+          member("p_noyear0001", "Noa Noyear", { status: "active" }),
+          member("p_alum000001", "Ari Alum", { status: "alumni" }),
+        ],
+        classes: [
+          { id: "k_xi00000000", name: "Xi", semester: "Spring 2026", version: 1 },
+          { id: "k_alphabeta0", name: "Alpha Beta", semester: "Fall 2026", version: 1 },
+        ],
+        suggestedNextClass: "Omicron",
+      },
+    });
+    expect(await screen.findByRole("heading", { name: "Pledge classes" })).toBeInTheDocument();
+    vi.useRealTimers();
+    const form = screen.getByRole("heading", { name: "Add a class" }).closest("form");
+    expect(within(form).getByLabelText("Semester")).toHaveValue("Fall 2026");
+    expect(screen.queryByText(/Named on people but not added yet/)).not.toBeInTheDocument();
+    const rows = screen.getByRole("list", { name: "Pledge classes" });
+    expect(
+      within(rows).getByText(
+        "Spring 2026 has ended, so its 1 new member will not turn active on their own. Move them to active by hand.",
+      ),
+    ).toBeInTheDocument();
+    expect(within(rows).queryAllByText(/has ended/)).toHaveLength(1);
+    expect(
+      screen.getByText(
+        "2 current members have no graduation year, so they will not become alumni on their own: Lee Late, Noa Noyear.",
+      ),
+    ).toBeInTheDocument();
+    await user.clear(within(form).getByLabelText("Semester"));
+    await user.type(within(form).getByLabelText("Semester"), "Fall 2020");
+    expect(
+      within(form).getByText(/^Fall 2020 has already ended, so this class's new members would not/),
+    ).toBeInTheDocument();
+  });
+
   it("saves the export as a JSON file", async () => {
     // jsdom has no object URLs.
     const createObjectURL = vi.fn(() => "blob:made-up");

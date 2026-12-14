@@ -48,10 +48,26 @@ export function semesterEnd(semester) {
 
 const graduationDay = (year) => `${year}-06-01`;
 
-const classKey = (name) =>
+// Class names match in any case and with any spacing: " Alpha  Beta " is "alpha beta".
+export const classKey = (name) =>
   String(name ?? "")
     .trim()
+    .replace(/\s+/g, " ")
     .toLowerCase();
+
+// The semester a class added on `day` should get: the next one it can still finish. January to
+// May is that year's Spring; June to November that year's Fall; December next year's Spring.
+// Never Summer, and never a semester that has already ended, whose new members would not move
+// on their own.
+export function semesterForNewClass(day) {
+  const match = /^(\d{4})-(\d{2})/.exec(String(day ?? ""));
+  if (!match) return "";
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  if (month <= 5) return `Spring ${year}`;
+  if (month <= 11) return `Fall ${year}`;
+  return `Spring ${year + 1}`;
+}
 
 const inWindow = (day, after, through) => day > after && day <= through;
 

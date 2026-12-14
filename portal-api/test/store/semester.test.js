@@ -154,6 +154,44 @@ describe("semester update on Postgres", () => {
     }
   });
 
+  it("skips, without waiting, a day another instance is running", async () => {
+    await seed(db.store);
+    await db.store.people.semesterUpdate("2027-05-31");
+    const holder = await db.sql.connect();
+    try {
+      await holder.query("begin");
+      await holder.query("select 1 from settings where key = 'semester_last_run' for update");
+      const started = Date.now();
+      const result = await db.store.people.semesterUpdate("2027-06-01");
+      expect(Date.now() - started).toBeLessThan(1500);
+      expect(result).toMatchObject({ ran: false, busy: true });
+    } finally {
+      await holder.query("rollback");
+      holder.release();
+    }
+    expect(await db.store.people.semesterUpdate("2027-06-01")).toMatchObject({ ran: true });
+  });
+
+  it("gives up on a person row locked for too long instead of waiting on it", async () => {
+    await seed(db.store);
+    await db.store.people.semesterUpdate("2027-05-31");
+    const holder = await db.sql.connect();
+    try {
+      await holder.query("begin");
+      await holder.query("select 1 from people where id = $1 for update", [id("p", 4)]);
+      const started = Date.now();
+      await expect(db.store.people.semesterUpdate("2027-06-01")).rejects.toThrow(/lock timeout/);
+      expect(Date.now() - started).toBeLessThan(6000);
+    } finally {
+      await holder.query("rollback");
+      holder.release();
+    }
+    const stored = await db.sql.query(
+      "select value #>> '{}' as day from settings where key = 'semester_last_run'",
+    );
+    expect(stored.rows[0].day).toBe("2027-05-31");
+  }, 15000);
+
   it("leaves settings.get as it was", async () => {
     await db.store.people.semesterUpdate("2026-12-14");
     expect(await db.store.settings.get()).toEqual({

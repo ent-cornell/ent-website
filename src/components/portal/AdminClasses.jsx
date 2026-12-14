@@ -1,15 +1,28 @@
 import { useState } from "react";
-import { semesterForDate } from "../../../portal-api/lib/schema.js";
-import { semesterEnd } from "../../../portal-api/lib/semester.js";
+import {
+  CURRENT_STATUSES,
+  classKey,
+  dayInNewYork,
+  semesterEnd,
+  semesterForNewClass,
+} from "../../../portal-api/lib/semester.js";
 import { api } from "./api";
 import { usePortal } from "./PortalContext";
 import { errorText } from "./useLoad";
 
-const today = () => new Date().toISOString().slice(0, 10);
+// The day in Ithaca, the one the semester update goes by.
+const today = () => dayInNewYork(new Date());
+
+const ended = (semester, day) => {
+  const end = semesterEnd(semester);
+  return end !== null && end <= day;
+};
+
+const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 // One class and its semester. The semester update turns the class's new members active when
 // it ends, so a class with no semester, or one it can't read, never moves on.
-function ClassRow({ item, onSaved }) {
+function ClassRow({ item, newMembers, onSaved }) {
   const [semester, setSemester] = useState(item.semester ?? "");
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
@@ -53,6 +66,12 @@ function ClassRow({ item, onSaved }) {
           No semester the update can read, so its new members stay new members.
         </p>
       )}
+      {newMembers > 0 && ended(item.semester, today()) && (
+        <p className="portal-admin-meta">
+          {item.semester.trim()} has ended, so its {count(newMembers, "new member", "new members")}{" "}
+          will not turn active on their own. Move them to active by hand.
+        </p>
+      )}
       <output className="portal-admin-status">{status}</output>
     </li>
   );
@@ -63,16 +82,23 @@ function ClassRow({ item, onSaved }) {
 export default function AdminClasses() {
   const { data, reload } = usePortal();
   const classes = data?.classes ?? [];
-  const known = new Set(classes.map((c) => c.name.trim().toLowerCase()));
+  const people = data?.people ?? [];
+  const known = new Set(classes.map((c) => classKey(c.name)));
   const missing = [
     ...new Set(
-      (data?.people ?? [])
-        .map((p) => p.pledgeClass?.trim())
-        .filter((name) => name && !known.has(name.toLowerCase())),
+      people.map((p) => p.pledgeClass?.trim()).filter((name) => name && !known.has(classKey(name))),
     ),
   ];
+  const newMembers = new Map();
+  for (const p of people) {
+    if (p.status !== "new_member" || !p.pledgeClass) continue;
+    const key = classKey(p.pledgeClass);
+    newMembers.set(key, (newMembers.get(key) ?? 0) + 1);
+  }
+  const noYear = people.filter((p) => CURRENT_STATUSES.includes(p.status) && !p.gradYear);
   const [name, setName] = useState(data?.suggestedNextClass ?? "");
-  const [semester, setSemester] = useState(semesterForDate(today()));
+  const [semester, setSemester] = useState(() => semesterForNewClass(today()));
+  const addingEnded = ended(semester, today());
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -127,6 +153,12 @@ export default function AdminClasses() {
             />
           </label>
         </div>
+        {addingEnded && (
+          <p className="portal-hint">
+            {semester.trim()} has already ended, so this class's new members would not turn active
+            on their own.
+          </p>
+        )}
         <output className="portal-admin-status">{status}</output>
         <div>
           <button type="submit" className="portal-button" disabled={busy}>
@@ -139,9 +171,20 @@ export default function AdminClasses() {
           Named on people but not added yet: {missing.join(", ")}. Add each with its semester.
         </p>
       )}
+      {noYear.length > 0 && (
+        <p className="portal-hint">
+          {count(noYear.length, "current member has", "current members have")} no graduation year,
+          so they will not become alumni on their own: {noYear.map((p) => p.name).join(", ")}.
+        </p>
+      )}
       <ul className="portal-list" aria-label="Pledge classes">
         {classes.map((item) => (
-          <ClassRow key={`${item.id}-${item.version}`} item={item} onSaved={reload} />
+          <ClassRow
+            key={`${item.id}-${item.version}`}
+            item={item}
+            newMembers={newMembers.get(classKey(item.name)) ?? 0}
+            onSaved={reload}
+          />
         ))}
       </ul>
     </section>

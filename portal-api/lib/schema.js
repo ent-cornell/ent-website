@@ -411,7 +411,9 @@ export const SCHEMA = {
     titleField: "name",
     fields: {
       name: { type: "string", label: "Name", max: 40, required: true },
-      semester: { type: "string", label: "Semester", max: 40 },
+      // When it ends, the class's new members turn active (lib/semester.js), so only admins
+      // set it.
+      semester: { type: "string", label: "Semester", max: 40, adminOnly: true },
       order: { type: "int", label: "Order", min: 0, max: 999 },
       notes: { type: "text", label: "Notes", max: 400 },
     },

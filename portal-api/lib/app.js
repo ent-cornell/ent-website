@@ -106,20 +106,28 @@ function createContext(request, url, match, deps, config) {
 // The semester update (lib/semester.js) runs before the first request of each day that uses the
 // database. checked remembers the day this instance already ran it, so the day's other requests
 // never ask the database; the store's own lock lets only one instance apply a day. A failed run
-// is logged and the request goes on; the next request tries again.
+// is logged and the request goes on; this instance tries again on a request five minutes later.
+const SEMESTER_RETRY_MS = 5 * 60 * 1000;
+
 function semesterUpdater() {
   let checked = null;
   let pending = null;
+  let retryAt = 0;
   return async function update(store, now) {
-    const today = dayInNewYork(now());
-    if (checked === today) return;
+    const at = now();
+    const today = dayInNewYork(at);
+    if (checked === today || at.getTime() < retryAt) return;
     if (!pending) {
       pending = Promise.resolve()
         .then(() => store.people.semesterUpdate(today))
-        .then(() => {
-          checked = today;
+        .then((result) => {
+          // busy: another instance is mid-run; the next request asks again.
+          if (!result?.busy) checked = today;
         })
         .catch((error) => {
+          // Wait a few minutes before this instance tries again, so a failing run doesn't
+          // slow every request.
+          retryAt = at.getTime() + SEMESTER_RETRY_MS;
           console.error(`portal: semester update failed (${errorCode(error)})`);
         })
         .finally(() => {

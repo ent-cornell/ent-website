@@ -30,16 +30,24 @@ const sortedIds = (rows) => rows.map((row) => row.id).sort();
 
 export function semesterMethods(ctx) {
   // today: "YYYY-MM-DD" in America/New_York. Returns { ran, first, alumniIds, activeIds,
-  // dates }; ran is false when another run already covered today.
+  // dates }; ran is false when another run already covered today, and busy is true when
+  // another instance is running it at that moment.
   async function semesterUpdate(today) {
     if (!isDay(today)) throw new Error("today is a YYYY-MM-DD day");
     return ctx.transaction(async (db) => {
       const idle = { ran: false, first: false, alumniIds: [], activeIds: [], dates: [] };
+      // A run that waits on locks (a long admin import) gives up and is retried later, rather
+      // than holding up the requests waiting for it.
+      await db.query("set local lock_timeout = '2s'");
+      await db.query("set local statement_timeout = '10s'");
+      // Another instance holding the row is running the day already: skip it without waiting.
       const { rows } = await db.query(
-        "select value #>> '{}' as day from settings where key = $1 for update",
+        "select value #>> '{}' as day from settings where key = $1 for update skip locked",
         [SEMESTER_SETTING],
       );
       if (rows.length === 0) {
+        const held = await db.query("select 1 from settings where key = $1", [SEMESTER_SETTING]);
+        if (held.rows.length > 0) return { ...idle, busy: true };
         const inserted = await db.query(
           `insert into settings (key, value, updated_by) values ($1, to_jsonb($2::text), $3)
            on conflict (key) do nothing`,

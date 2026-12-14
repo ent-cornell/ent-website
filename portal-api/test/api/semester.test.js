@@ -1,7 +1,14 @@
 // The semester update's rules (lib/semester.js) and how the API runs them: on the first request
 // of each day, once, with a failed run never failing the request. All data here is made up.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { dayInNewYork, planSemester, semesterAuditEntry, semesterEnd } from "../../lib/semester.js";
+import {
+  classKey,
+  dayInNewYork,
+  planSemester,
+  semesterAuditEntry,
+  semesterEnd,
+  semesterForNewClass,
+} from "../../lib/semester.js";
 import { createTestApp } from "../helpers/app.js";
 
 const person = (id, status, fields = {}) => ({
@@ -37,6 +44,27 @@ describe("semester ends", () => {
     expect(semesterEnd("Fall")).toBeNull();
     expect(semesterEnd("Autumn 2026")).toBeNull();
     expect(semesterEnd("Fall '26")).toBeNull();
+  });
+});
+
+describe("classKey", () => {
+  it("matches class names in any case and with any spacing", () => {
+    expect(classKey("  Alpha   Beta ")).toBe(classKey("alpha beta"));
+    expect(classKey("Xi\tClass")).toBe("xi class");
+  });
+});
+
+describe("semesterForNewClass", () => {
+  it("suggests the next semester a class can still finish, never one that has ended", () => {
+    expect(semesterForNewClass("2026-12-14")).toBe("Spring 2027");
+    expect(semesterForNewClass("2027-01-02")).toBe("Spring 2027");
+    expect(semesterForNewClass("2027-05-31")).toBe("Spring 2027");
+    expect(semesterForNewClass("2027-06-01")).toBe("Fall 2027");
+    expect(semesterForNewClass("2027-08-20")).toBe("Fall 2027");
+    expect(semesterForNewClass("2027-11-30")).toBe("Fall 2027");
+    for (const day of ["2026-12-01", "2027-03-01", "2027-07-01", "2027-10-01"]) {
+      expect(semesterEnd(semesterForNewClass(day)) > day).toBe(true);
+    }
   });
 });
 
@@ -246,6 +274,38 @@ describe("the API runs the semester update", () => {
     expect((await app.store.get("people", senior.id)).status).toBe("active");
   });
 
+  it("waits a few minutes after a failed run before it tries again on that instance", async () => {
+    const app = await createTestApp({ now: new Date("2027-05-31T16:00:00Z") });
+    await app.call("GET", "auth/session");
+    app.advance(24 * 3600);
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    app.store.semesterTest.fail();
+    const spy = vi.spyOn(app.store.people, "semesterUpdate");
+    await app.call("GET", "auth/session");
+    await app.call("GET", "auth/session");
+    app.advance(60);
+    await app.call("GET", "auth/session");
+    expect(spy).toHaveBeenCalledTimes(1);
+    app.advance(5 * 60);
+    await app.call("GET", "auth/session");
+    expect(spy).toHaveBeenCalledTimes(2);
+  });
+
+  it("asks again on the next request when another instance was mid-run", async () => {
+    const app = await createTestApp({ now: new Date("2027-05-31T16:00:00Z") });
+    await app.call("GET", "auth/session");
+    app.advance(24 * 3600);
+    const original = app.store.people.semesterUpdate;
+    const spy = vi
+      .spyOn(app.store.people, "semesterUpdate")
+      .mockResolvedValueOnce({ ran: false, busy: true, alumniIds: [], activeIds: [], dates: [] })
+      .mockImplementation(original);
+    await app.call("GET", "auth/session");
+    await app.call("GET", "auth/session");
+    await app.call("GET", "auth/session");
+    expect(spy).toHaveBeenCalledTimes(2);
+  });
+
   it("serves the request when the run fails, and tries again on the next one", async () => {
     const app = await createTestApp({ now: new Date("2027-05-31T16:00:00Z") });
     const senior = await app.addPerson({ gradYear: 2027 });
@@ -259,6 +319,7 @@ describe("the API runs the semester update", () => {
     expect((await app.store.get("people", senior.id)).status).toBe("active");
 
     app.store.semesterTest.fail(false);
+    app.advance(5 * 60);
     await app.call("GET", "auth/session");
     expect((await app.store.get("people", senior.id)).status).toBe("alumni");
   });
