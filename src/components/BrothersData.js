@@ -715,6 +715,7 @@ export const brotherhood = [
       {
         name: "Joshua Espinosa",
         major: "Hotel Administration",
+        involvement: "Cornell Equity Research, KKR Scholar",
         image: "/headshots-fall2026/JoshuaEspinosa-HeadshotFA26.webp",
         style: { objectPosition: "center 15%" },
       },
@@ -762,6 +763,7 @@ export const brotherhood = [
       {
         name: "Tanvi Saxena",
         major: "Electrical & Computer Engineering",
+        involvement: "Cornell Assistive Technology (engineer), EmPRISE Lab (research assistant)",
         image: "/headshots-fall2026/TanviSaxena-HeadshotFA26.webp",
         style: { objectPosition: "center 15%" },
       },
