@@ -61,6 +61,15 @@
   padding: 1.25rem 2rem 3rem; /* slightly more padding inside */
 }
 
+/* Shown while the portal's feed loads, in place of the cards. */
+.m-loading {
+  min-height: 60vh;
+  margin: 2rem 0;
+  text-align: center;
+  font-family: "Montserrat", system-ui, sans-serif;
+  color: #555;
+}
+
 /* ===== headings ===== */
 /* Section titles match Home ("What We Do", etc.) */
 .m-section-title {

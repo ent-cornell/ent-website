@@ -7,16 +7,17 @@ import { brotherhood, eboard } from "./BrothersData";
 const visible = (members) => members.filter((m) => !m.hidden);
 
 export default function Members() {
-  // The static list at once, then the portal's public feed in its place if it lists anyone. The
-  // feed's code loads only with this page.
-  const [page, setPage] = useState({ eboard, brotherhood });
+  // The portal's public feed, or the static list when the feed fails or lists nobody. Nothing
+  // shows while it loads, so a member who turned their card off is never shown from the static
+  // list on the way. The feed's code loads only with this page.
+  const [page, setPage] = useState(null);
 
   useEffect(() => {
     let live = true;
     import("./brothersFeed")
       .then(({ loadBrothers }) => loadBrothers())
-      .then((shown) => live && shown && setPage(shown))
-      .catch(() => {});
+      .catch(() => null)
+      .then((shown) => live && setPage(shown ?? { eboard, brotherhood }));
     return () => {
       live = false;
     };
@@ -35,9 +36,10 @@ export default function Members() {
         </div>
       </section>
 
-      <main className="m-container">
+      <main className="m-container" aria-busy={page === null}>
+        {page === null && <p className="m-loading">Loading the brotherhood.</p>}
         {/* E-BOARD: left out while the portal lists nobody with an e-board role. */}
-        {visible(page.eboard).length > 0 && (
+        {page && visible(page.eboard).length > 0 && (
           <>
             <h2 className="m-section-title">EXECUTIVE BOARD</h2>
             <div className="m-card-grid">
@@ -49,8 +51,8 @@ export default function Members() {
         )}
 
         {/* BROTHERHOOD */}
-        <h2 className="m-section-title">Brotherhood</h2>
-        {page.brotherhood.map((group, gi) => (
+        {page && <h2 className="m-section-title">Brotherhood</h2>}
+        {page?.brotherhood.map((group, gi) => (
           <section className="m-class-block" key={group.className ?? gi}>
             <h3 className="m-class-title">{group.className}</h3>
             <div className="m-card-grid">

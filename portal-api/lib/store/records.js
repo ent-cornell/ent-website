@@ -1,7 +1,13 @@
 // The seven record collections: list, get, create, update, soft delete and restore.
 // Records come back in the API's camelCase shape, field for field as lib/schema.js names
 // them, plus the system fields.
-import { COLLECTIONS, SCHEMA, SITE_APPROVAL, approvalNameKey } from "../schema.js";
+import {
+  COLLECTIONS,
+  SCHEMA,
+  SITE_APPROVAL,
+  SITE_PERSON_STATUSES,
+  approvalNameKey,
+} from "../schema.js";
 import { StoreError, invalid, lineageCycle, notFound, versionConflict } from "./errors.js";
 import { insertRow, isPlainObject, iso, unknownKeys, updateRow } from "./sql.js";
 import { DEFS, SQL_TYPES, ident } from "./tables.js";
@@ -521,14 +527,17 @@ function ventureNeedsApproval(stored, after) {
 }
 
 // A person's card goes back to an admin when the member changes their name in any way but letter
-// case and spacing, or their photo, or turns their email on, or changes the email the card shows.
-// Turning showOnSite off needs nothing: the feed leaves them out at once.
+// case and spacing, or their photo, or turns their email on, or changes the email the card shows,
+// or moves their status from one the page leaves out (alumni) to one it lists. Turning showOnSite
+// off needs nothing: the feed leaves them out at once.
 function personNeedsApproval(stored, after) {
   const named = approvalNameKey(after("name")) !== approvalNameKey(stored.name);
   const photo = (after("photo") ?? null) !== (stored.photo ?? null);
   const emailOn = after("showEmailOnSite") === true;
   const email = emailOn && (!stored.showEmailOnSite || after("email") !== stored.email);
-  return named || photo || email;
+  const shown = (status) => SITE_PERSON_STATUSES.includes(status);
+  const back = !shown(stored.status) && shown(after("status"));
+  return named || photo || email || back;
 }
 
 // What a write does to a venture's or a person's approval (siteApproved in schema.js): true
@@ -677,11 +686,17 @@ export function recordMethods(ctx) {
     });
   }
 
+  // Deleting a person takes their entcornell.com approval away, so a restore sends the card back
+  // to an admin instead of showing it at once.
   async function softDelete(collection, id, { actor, actorPersonId, actorAccountId } = {}) {
     const def = getDef(collection);
+    const approval =
+      collection === "people"
+        ? "site_approved_at = null, site_approved_by = null, site_approved_by_account_id = null, "
+        : "";
     return ctx.transaction(async (db) => {
       const { rowCount } = await db.query(
-        `update ${ident(def.table)} set deleted_at = now(), updated_by = $2, ` +
+        `update ${ident(def.table)} set deleted_at = now(), ${approval}updated_by = $2, ` +
           "updated_by_person_id = $3, updated_by_account_id = $4 " +
           "where id = $1 and deleted_at is null",
         [id, actor ?? null, actorPersonId ?? null, actorAccountId ?? null],

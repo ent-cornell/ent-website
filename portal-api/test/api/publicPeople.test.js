@@ -243,6 +243,38 @@ describe("a member's own card", () => {
     expect(renamed.json.item.siteApproved).toBe(true);
   });
 
+  it("goes back to an admin when a member moves their own status back to a shown one", async () => {
+    const app = await createTestApp();
+    const { cookie, person } = await app.member({
+      person: { name: "Al Alum", status: "alumni", email: "al@example.com", ...SHOWN },
+    });
+    const names = async () =>
+      (await visit(app, "public/people")).json.people.map((item) => item.name);
+    expect(await names()).toEqual([]);
+    const back = await app.call("PATCH", "me/profile", { cookie, body: { status: "active" } });
+    expect(back.status).toBe(200);
+    expect(back.json.person.siteApproved).toBe(false);
+    expect(await names()).toEqual([]);
+    // Moving between shown statuses keeps it.
+    const admin = await app.adminAccount();
+    await app.call("PATCH", `people/${person.id}`, {
+      cookie: admin.cookie,
+      body: { siteApproved: true },
+    });
+    const away = await app.call("PATCH", "me/profile", { cookie, body: { status: "away" } });
+    expect(away.json.person.siteApproved).toBe(true);
+    expect(await names()).toEqual(["Al Alum"]);
+  });
+
+  it("sends a deleted card back to an admin, so a restore doesn't show it at once", async () => {
+    const app = await createTestApp();
+    const ada = await app.addPerson({ name: "Ada Example", status: "active", ...SHOWN });
+    await app.store.softDelete("people", ada.id, { actor: "Admin" });
+    const restored = await app.store.restore("people", ada.id, { actor: "Admin" });
+    expect(restored.siteApprovedAt).toBe(null);
+    expect((await visit(app, "public/people")).json.people).toEqual([]);
+  });
+
   it("is the member's own choice: nobody else but an admin sets it, and only admins set the role", async () => {
     const app = await createTestApp();
     const { cookie } = await app.member();

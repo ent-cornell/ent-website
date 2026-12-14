@@ -20,6 +20,15 @@ export const isWaiting = (venture) => siteStatus(venture) === "waiting";
 export const canShowPerson = (person) =>
   !person.hidden && SITE_PERSON_STATUSES.includes(person.status);
 
+/**
+ * As siteStatus for a person's card, with "held" for an approved card the page leaves out
+ * because the person is hidden or alumni (canShowPerson).
+ */
+export function personSiteStatus(person) {
+  const status = siteStatus(person);
+  return status === "shown" && !canShowPerson(person) ? "held" : status;
+}
+
 /** How many ventures and people wait for an admin before they show on entcornell.com. */
 export const waitingCount = (data) =>
   data.ventures.filter(isWaiting).length +

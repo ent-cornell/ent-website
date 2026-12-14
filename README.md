@@ -238,8 +238,9 @@ name), then every pledge class, oldest first (`classIndex`), people in a class b
 people with no class last under "More brothers". A card shows the email line and the Contact
 button only with an email, a photo only from the site's image folders or
 `/api/portal/public/people/<id>/photo`, and the emblem otherwise. `BrothersData.js` is the
-fallback, shown at once while the feed loads and kept when the portal can't be reached, answers
-something unexpected or lists nobody. `npm run db:brothers-page` in `portal-api/` brings that
+fallback, shown when the portal can't be reached within 8 seconds, answers something unexpected
+or lists nobody. While the feed loads the page shows no cards, so a member who turned their card
+off never shows from the static list on the way. `npm run db:brothers-page` in `portal-api/` brings that
 file's people into the portal once (portal-api README, "Brothers page").
 
 Both ventures pages, `/studentVentures` and the portal's `/portal/ventures`, filter the same way

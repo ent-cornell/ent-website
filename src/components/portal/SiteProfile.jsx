@@ -2,13 +2,14 @@ import { useId, useState } from "react";
 import BrotherCard from "../BrotherCard";
 import { api, photoUrl, waitMessage } from "./api";
 import { SITE_PERSON_STATUSES } from "../../../portal-api/lib/schema.js";
-import { siteStatus } from "./siteApproval";
+import { personSiteStatus } from "./siteApproval";
 
 // Where the card's crop sits when the member hasn't chosen: the middle, as the page's CSS has it.
 const DEFAULT_FOCUS = 50;
 
 const STATUS_TEXT = {
   shown: "On entcornell.com/brothers now.",
+  held: "Approved, but not shown while your profile is hidden or you are alumni.",
   waiting: "Waiting for an admin to approve it. Your card shows once they do.",
   off: "Off. Nothing from your profile is on entcornell.com.",
 };
@@ -33,8 +34,8 @@ export default function SiteProfile({ person, onSaved, onRefresh }) {
   if (showEmail !== Boolean(person.showEmailOnSite)) body.showEmailOnSite = showEmail;
   if (focus !== (person.photoFocus ?? DEFAULT_FOCUS)) body.photoFocus = focus;
   const changed = Object.keys(body).length > 0;
-  const status = siteStatus(person);
-  const backToAdmin = status === "shown" && body.showEmailOnSite === true;
+  const status = personSiteStatus(person);
+  const backToAdmin = (status === "shown" || status === "held") && body.showEmailOnSite === true;
 
   const save = async () => {
     setBusy(true);
@@ -81,7 +82,8 @@ export default function SiteProfile({ person, onSaved, onRefresh }) {
         involvement and hobbies, and your e-board role if you have one. Your email shows only if you
         choose it below. Nothing else from your portal profile is shown. A new name or photo, or
         turning your email on, sends the card back to an admin first. Turning it off takes it off
-        the site within a few minutes.
+        the site within a few minutes. The site also keeps a fixed list of brothers that it shows
+        only when it can't reach the portal; if you are on it and want off, ask an admin.
       </p>
       {note && <p className="portal-site-what">{note}</p>}
       <label className="portal-check">

@@ -1,21 +1,28 @@
 // npm run db:brothers-page -- [--dry-run] [--data <file>]: brings the static Brothers page
-// (src/components/BrothersData.js) into the portal in DATABASE_URL, so /brothers can show the
-// portal's public feed (GET /public/people) with the same people on it.
+// (src/components/BrothersData.js) into the portal in DATABASE_URL once, so /brothers can show
+// the portal's public feed (GET /public/people) with the same people on it.
 //
 // Each visible entry (no `hidden: true`) is matched to one live person: by email, then by the
-// NetID in a cornell.edu email, then by the exact name. The person then gets:
-//   showOnSite and an approval by "brothers page"   (the page shows them today)
-//   showEmailOnSite                                 (the page shows their email today)
+// NetID in a cornell.edu email, then by the exact name. A current member (active, new member or
+// away, not hidden) who has made no choice about their card yet then gets:
+//   showOnSite                                      (the page shows them today)
+//   showEmailOnSite, only when their portal email is the one the page shows
 //   photoFocus                                      (from style.objectPosition "center 35%")
 //   siteRole and siteRoleOrder                      (e-board entries: the role, the list order)
 //   photo                                           (the page's image, only when they have none)
-// Only what differs is written, so a second run changes nothing. --dry-run writes nothing.
-// It prints counts and the names of the entries it could not match: those come from the public
-// file, never from the database. --data reads another file of the same shape (the tests use one
-// with made-up names).
+//   an approval by "brothers page", only when the card the portal would show has the page's
+//   name, class, year, majors, minors, involvement, hobbies and photo; otherwise the card waits
+//   for an admin in Admin, entcornell.com.
+// It is a one-time import: anyone an earlier run brought in, or with any card choice already
+// (shown, email, photo position, role, approval), is left as they are, so a second run never
+// undoes a member's or an admin's later choice. --dry-run writes nothing.
+// It prints counts and the names of the entries it could not match, left unapproved, left
+// without their email or skipped as not current members: those names come from the public file,
+// never from the database. --data reads another file of the same shape (the tests use one with
+// made-up names).
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { isSitePhoto } from "../lib/schema.js";
+import { SITE_PERSON_STATUSES, isSitePhoto } from "../lib/schema.js";
 import { createStore } from "../lib/store/index.js";
 import { resolveConnectionString } from "../lib/store/pool.js";
 import { validateRecord } from "../lib/validate.js";
@@ -54,7 +61,8 @@ function entriesOf({ eboard = [], brotherhood = [] }) {
     .forEach((entry, index) => entries.push({ ...entry, siteRoleOrder: index + 1 }));
   for (const group of brotherhood) {
     for (const entry of group?.members ?? []) {
-      if (entry && !entry.hidden) entries.push({ ...entry, role: undefined });
+      if (entry && !entry.hidden)
+        entries.push({ ...entry, role: undefined, className: group.className ?? "" });
     }
   }
   return entries;
@@ -87,27 +95,73 @@ function matcher(people) {
   };
 }
 
-// What an entry asks of a person, before comparing with what they have.
-function wanted(entry, person) {
-  const patch = { showOnSite: true };
-  if (clean(entry.email)) patch.showEmailOnSite = true;
-  const focus = focusOf(entry.style);
-  if (focus !== null) patch.photoFocus = focus;
-  if (clean(entry.role)) {
-    patch.siteRole = clean(entry.role);
-    patch.siteRoleOrder = entry.siteRoleOrder;
-  }
-  if (!person.photo && isSitePhoto(entry.image)) patch.photo = entry.image;
-  return patch;
+const lower = (value) => clean(value).toLowerCase();
+// "Xi Class" and "Xi" name the same class.
+const classKey = (value) => lower(value).replace(/\s+class$/, "");
+
+// Whether the person has made any choice about their card, or an admin has for them.
+function hasCardChoice(person) {
+  return Boolean(
+    person.showOnSite ||
+    person.showEmailOnSite ||
+    person.siteApprovedAt ||
+    clean(person.siteRole) ||
+    person.photoFocus != null ||
+    person.siteRoleOrder != null,
+  );
 }
 
-// The fields of `patch` that change `person`, with the approval when they have none.
-function changes(person, patch) {
-  const changed = Object.fromEntries(
-    Object.entries(patch).filter(([key, value]) => (person[key] ?? null) !== value),
+// Whether the card the portal would show differs from what an entry shows today.
+function differs(entry, person, photo) {
+  const same = (a, b) => clean(a) === clean(b);
+  const year = person.gradYear == null ? "" : String(person.gradYear);
+  return (
+    !same(entry.name, person.name) ||
+    (entry.className !== undefined && classKey(entry.className) !== classKey(person.pledgeClass)) ||
+    !same(entry.year, year) ||
+    !same(entry.major, person.majors) ||
+    !same(entry.minors, person.minors) ||
+    !same(entry.involvement, person.involvement) ||
+    !same(entry.hobbies, person.hobbies) ||
+    clean(entry.image) !== clean(photo)
   );
-  if (!person.siteApprovedAt) changed.siteApproved = true;
-  return changed;
+}
+
+// What a person's entries (e-board first) ask of them: the fields to write, whether the email
+// may show, and whether the portal's card is the page's.
+function plan(person, entries) {
+  const patch = { showOnSite: true };
+  const first = entries[0];
+  const focus = entries.map((entry) => focusOf(entry.style)).find((value) => value !== null);
+  if (focus !== undefined) patch.photoFocus = focus;
+  const role = entries.find((entry) => clean(entry.role));
+  if (role) {
+    patch.siteRole = clean(role.role);
+    patch.siteRoleOrder = role.siteRoleOrder;
+  }
+  if (!person.photo && isSitePhoto(first.image)) patch.photo = first.image;
+  const emails = entries.map((entry) => lower(entry.email)).filter(Boolean);
+  const emailMatches = emails.length > 0 && emails.every((email) => email === lower(person.email));
+  if (emailMatches) patch.showEmailOnSite = true;
+  const photo = patch.photo ?? person.photo;
+  const same = entries.every((entry) => !differs(entry, person, photo));
+  if (same) patch.siteApproved = true;
+  return { patch, emailDiffers: emails.length > 0 && !emailMatches, same };
+}
+
+// The people earlier runs brought in, from the audit log's brothers-page entries.
+async function broughtIn(store) {
+  const ids = new Set();
+  let beforeId;
+  for (;;) {
+    const page = await store.audit.list({ limit: 1000, beforeId });
+    for (const entry of page) {
+      if (entry.action === "brothers-page")
+        for (const id of entry.details?.people ?? []) ids.add(id);
+    }
+    if (page.length < 1000) return ids;
+    beforeId = page.at(-1).id;
+  }
 }
 
 async function run({ dryRun, data }) {
@@ -119,9 +173,10 @@ async function run({ dryRun, data }) {
   try {
     const people = await store.list("people");
     const match = matcher(people);
-    // One patch per person: an e-board member is also in their pledge class, and the e-board
-    // entry comes first, so its role and photo position win.
-    const patches = new Map();
+    const earlier = await broughtIn(store);
+    // Each matched person with their entries: an e-board member is also in their pledge class,
+    // and the e-board entry comes first, so its role and photo position win.
+    const found = new Map();
     const unmatched = [];
     for (const entry of entries) {
       const person = match(entry);
@@ -129,32 +184,65 @@ async function run({ dryRun, data }) {
         unmatched.push(clean(entry.name) || "(no name)");
         continue;
       }
-      const patch = wanted(entry, person);
-      patches.set(person.id, { person, patch: { ...patch, ...patches.get(person.id)?.patch } });
+      const seen = found.get(person.id) ?? { person, entries: [] };
+      seen.entries.push(entry);
+      found.set(person.id, seen);
     }
-    let updated = 0;
-    for (const { person, patch } of patches.values()) {
-      const body = changes(person, patch);
-      if (Object.keys(body).length === 0) continue;
-      const values = validateRecord("people", body, { mode: "patch", isAdmin: true });
+    const nameOf = (list) => clean(list[0].name) || "(no name)";
+    const changed = [];
+    const left = [];
+    const notCurrent = [];
+    const waiting = [];
+    const emailOff = [];
+    let approved = 0;
+    for (const { person, entries: own } of found.values()) {
+      if (earlier.has(person.id) || hasCardChoice(person)) {
+        left.push(person.id);
+        continue;
+      }
+      if (person.hidden || !SITE_PERSON_STATUSES.includes(person.status)) {
+        notCurrent.push(nameOf(own));
+        continue;
+      }
+      const { patch, emailDiffers, same } = plan(person, own);
+      if (emailDiffers) emailOff.push(nameOf(own));
+      if (same) approved += 1;
+      else waiting.push(nameOf(own));
+      const values = validateRecord("people", patch, { mode: "patch", isAdmin: true });
       if (!dryRun) await store.update("people", person.id, values, { actor: ACTOR });
-      updated += 1;
+      changed.push(person.id);
     }
     const counts = {
       entries: entries.length,
-      matched: patches.size,
-      changed: updated,
-      unchanged: patches.size - updated,
+      matched: found.size,
+      changed: changed.length,
+      approved,
+      waiting: waiting.length,
+      emailOff: emailOff.length,
+      notCurrent: notCurrent.length,
+      left: left.length,
       unmatched: unmatched.length,
     };
-    if (!dryRun)
-      await store.audit.append({ actor: ACTOR, action: "brothers-page", details: counts });
+    if (!dryRun) {
+      await store.audit.append({
+        actor: ACTOR,
+        action: "brothers-page",
+        details: { ...counts, people: changed },
+      });
+    }
+    const list = (label, names) => {
+      out(`  ${label}: ${names.length}`);
+      for (const name of names) out(`    ${name}`);
+    };
     out(`  entries on the page: ${counts.entries}`);
     out(`  people matched: ${counts.matched}`);
     out(`  ${dryRun ? "would change" : "changed"}: ${counts.changed}`);
-    out(`  already up to date: ${counts.unchanged}`);
-    out(`  not matched: ${counts.unmatched}`);
-    for (const name of unmatched) out(`    ${name}`);
+    out(`  approved: ${counts.approved}`);
+    list("waiting for an admin (the portal differs from the page)", waiting);
+    list("email left off (the portal's email is not the page's)", emailOff);
+    list("not current members, left off", notCurrent);
+    out(`  left as they are (brought in before, or chose already): ${counts.left}`);
+    list("not matched", unmatched);
     if (dryRun) out("Dry run: nothing was written.");
     return counts;
   } finally {

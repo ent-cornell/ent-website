@@ -303,6 +303,19 @@ describe("both stores", () => {
         ),
       );
       await step(async () => (await store.get("people", ada)).siteApprovedBy);
+      // A member moving from alumni back to a listed status takes it away; between listed
+      // statuses keeps it.
+      await step(() => store.update("people", bo, { status: "alumni" }, admin));
+      await step(approved);
+      await step(() => store.update("people", bo, { status: "active" }, member));
+      await step(approved);
+      await step(approve);
+      await step(() => store.update("people", bo, { status: "away" }, member));
+      await step(approved);
+      // Deleting takes it away, so a restore doesn't show the card at once.
+      await step(() => store.softDelete("people", bo, admin));
+      await step(() => store.restore("people", bo, admin));
+      await step(approved);
       await step(() => store.exportAll());
     });
     expect(memory).toEqual(postgres);
@@ -322,6 +335,7 @@ describe("both stores", () => {
       true,
       true,
     ]);
-    expect(memory.at(-2)).toBe("brothers page");
+    expect(memory[23]).toBe("brothers page");
+    expect([25, 27, 30, 33].map((index) => memory[index])).toEqual([true, false, true, false]);
   });
 });

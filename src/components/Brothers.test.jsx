@@ -114,7 +114,19 @@ describe("Brothers", () => {
     expect(cy.querySelector("img")).toHaveAttribute("src", "/emblem.svg");
   });
 
-  it("keeps the static list while the feed loads, and when it fails or lists nobody", async () => {
+  it("shows no static card while the feed loads, so a member who turned theirs off stays off", async () => {
+    let answer;
+    open(() => new Promise((resolve) => (answer = resolve)));
+    expect(screen.getByText("Loading the brotherhood.")).toBeInTheDocument();
+    expect(screen.queryByText("Pat Static")).not.toBeInTheDocument();
+    await waitFor(() => expect(answer).toBeTypeOf("function"));
+    answer(json({ people: FEED }));
+    await screen.findByRole("heading", { name: "Xi Class" });
+    expect(screen.queryByText("Loading the brotherhood.")).not.toBeInTheDocument();
+    expect(screen.queryByText("Pat Static")).not.toBeInTheDocument();
+  });
+
+  it("falls back to the static list when the feed fails or lists nobody", async () => {
     for (const answer of [
       json({ error: { code: "unavailable" } }, 503),
       json({ people: [] }),
@@ -122,10 +134,8 @@ describe("Brothers", () => {
       () => Promise.reject(new TypeError("offline")),
     ]) {
       const fetch = open(answer);
-      expect(names(section("EXECUTIVE BOARD"))).toEqual(["Pat Static"]);
       await waitFor(() => expect(fetch).toHaveBeenCalled());
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      expect(names(section("EXECUTIVE BOARD"))).toEqual(["Pat Static"]);
+      expect(names(await waitFor(() => section("EXECUTIVE BOARD")))).toEqual(["Pat Static"]);
       expect(names(section("Theta Class"))).toEqual(["Pat Static"]);
       expect(screen.queryByText("Hid Static")).not.toBeInTheDocument();
       expect(screen.getAllByRole("link", { name: "Contact" })[0]).toHaveAttribute(

@@ -110,7 +110,16 @@ describe("Account, the card on entcornell.com", () => {
     expect(screen.getByText(/Waiting for an admin to approve it/)).toBeInTheDocument();
   });
 
-  it("says when the card is on the site, and that alumni don't show", async () => {
+  it("says when the card is on the site", async () => {
+    open({
+      "GET auth/session": MEMBER,
+      "GET bootstrap": BOOTSTRAP,
+      "GET me": { ...ME, person: { ...ME.person, showOnSite: true, siteApproved: true } },
+    });
+    expect(await screen.findByText("On entcornell.com/brothers now.")).toBeInTheDocument();
+  });
+
+  it("says an approved card doesn't show for alumni, and why", async () => {
     open({
       "GET auth/session": MEMBER,
       "GET bootstrap": BOOTSTRAP,
@@ -119,7 +128,12 @@ describe("Account, the card on entcornell.com", () => {
         person: { ...ME.person, status: "alumni", showOnSite: true, siteApproved: true },
       },
     });
-    expect(await screen.findByText("On entcornell.com/brothers now.")).toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        "Approved, but not shown while your profile is hidden or you are alumni.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("On entcornell.com/brothers now.")).not.toBeInTheDocument();
     expect(screen.getByText(/Alumni don't show on the Brothers page/)).toBeInTheDocument();
   });
 });

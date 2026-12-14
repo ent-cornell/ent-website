@@ -78,9 +78,9 @@ export default function Privacy() {
             hobbies, an e-board role if they hold one, and their email only if they choose to show
             it. Cards start off, alumni and hidden profiles never show, an admin checks the card
             again after a new name or photo or when the email is turned on, and turning the card off
-            takes it off that page within a few minutes. While the page loads, and when the portal
-            can't be reached, it shows a list the club keeps by hand on the site. Nothing else in
-            the portal is public.
+            takes it off that page within a few minutes. When the portal can't be reached or lists
+            nobody, the page shows a list the club keeps by hand on the site instead; a member on
+            that list can ask an admin to take them off it. Nothing else in the portal is public.
           </p>
         </section>
 

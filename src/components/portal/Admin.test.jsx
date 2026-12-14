@@ -518,7 +518,14 @@ describe("Admin entcornell.com, brothers", () => {
   });
   const PEOPLE = [
     person("p_alexadmin", "Alex Admin"),
-    brother("p_waitingb01", "Wai Brother", { showOnSite: true, siteApproved: false }),
+    brother("p_waitingb01", "Wai Brother", {
+      showOnSite: true,
+      siteApproved: false,
+      majors: "Economics",
+      minors: "Music",
+      involvement: "Debate team",
+      hobbies: "Climbing",
+    }),
     brother("p_changedb01", "Cha Brother", {
       showOnSite: true,
       siteApproved: true,
@@ -553,6 +560,16 @@ describe("Admin entcornell.com, brothers", () => {
     expect(
       within(row).getByText(/President · Xi class · Class of 2028 · Shows cha@example.com/),
     ).toBeInTheDocument();
+    // The card's free text, so an admin sees what they approve.
+    const waiting = screen.getByText("Wai Brother", { selector: "strong" }).closest("li");
+    for (const text of [
+      "Majors: Economics",
+      "Minors: Music",
+      "Involvement: Debate team",
+      "Hobbies: Climbing",
+    ]) {
+      expect(within(waiting).getByText(text)).toBeInTheDocument();
+    }
   });
 
   it("approves a waiting brother and takes a changed one off, with the version it saw", async () => {

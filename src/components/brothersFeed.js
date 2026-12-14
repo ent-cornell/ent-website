@@ -1,11 +1,13 @@
 // The brothers shown on entcornell.com/brothers, from the portal's public feed
 // (GET /api/portal/public/people, see portal-api/lib/handlers/public.js): current members who
-// chose to show their card and an admin approved. BrothersData.js is the fallback, shown while
-// the feed loads and whenever it can't be read or lists nobody. The page loads this file only
-// when it opens.
+// chose to show their card and an admin approved. BrothersData.js is the fallback, shown
+// whenever the feed can't be read in time or lists nobody. The page loads this file only when it
+// opens.
 import { ID_PREFIX, classIndex, isSitePhoto } from "../../portal-api/lib/schema.js";
 
 const FEED = "/api/portal/public/people";
+// How long the page waits for the feed before it shows the static list.
+const WAIT_MS = 8000;
 // A card with no photo shows the club's emblem.
 const NO_PHOTO = "/emblem.svg";
 // The heading for people the feed lists without a pledge class.
@@ -107,10 +109,13 @@ export function feedBrothers(feed) {
  * lists nobody: the page then keeps the static list.
  */
 export async function loadBrothers() {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), WAIT_MS);
   try {
     const response = await fetch(FEED, {
       credentials: "omit",
       headers: { Accept: "application/json" },
+      signal: controller.signal,
     });
     if (!response.ok) return null;
     const { people } = (await response.json()) ?? {};
@@ -119,5 +124,7 @@ export async function loadBrothers() {
     return shown.brotherhood.length ? shown : null;
   } catch {
     return null;
+  } finally {
+    clearTimeout(timer);
   }
 }

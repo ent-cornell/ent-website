@@ -7,7 +7,8 @@ with Vite and deployed by Vercel.
 `src/components/**/*Data.js` and `recruitmentEvents.js`, except `/studentVentures` and
 `/brothers`, which show the portal's public feeds (ventures their founders chose to show, and
 current members who chose to show their card, once an admin approved them) and fall back to
-their static lists only while loading, when the portal can't be reached or when it lists none. `/portal` is the
+their static lists when the portal can't be reached or lists none (`/studentVentures` also
+while loading; `/brothers` shows no cards while loading). `/portal` is the
 member portal; its data and sign-in come from the portal API, a separate project in
 `portal-api/` (see its README). Who owns each hosted piece of the portal, how to move it to the
 club and the yearly checklist are in that README's "Keeping it running" section.

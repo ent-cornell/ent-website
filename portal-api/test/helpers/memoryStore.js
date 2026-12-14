@@ -360,6 +360,7 @@ export function createMemoryStore({ now = () => new Date() } = {}) {
       const next = {
         ...touch(liveRow(collection, id)),
         ...updatedBy(options),
+        ...(collection === "people" ? approvalValues(siteApprovalColumns(false)) : {}),
         deletedAt: iso(),
       };
       tables[collection].set(id, next);

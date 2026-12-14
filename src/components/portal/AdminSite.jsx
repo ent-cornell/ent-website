@@ -126,6 +126,13 @@ function PersonRow({ person, actions }) {
     person.gradYear && `Class of ${person.gradYear}`,
     person.showEmailOnSite ? `Shows ${person.email ?? "no email"}` : "Email not shown",
   ].filter(Boolean);
+  // The card's free text, so an admin sees what they approve.
+  const card = [
+    ["Majors", person.majors],
+    ["Minors", person.minors],
+    ["Involvement", person.involvement],
+    ["Hobbies", person.hobbies],
+  ].filter(([, value]) => value);
   return (
     <li className="portal-admin-item">
       <div className="portal-admin-head">
@@ -133,6 +140,11 @@ function PersonRow({ person, actions }) {
         <strong>{person.name}</strong>
       </div>
       <p className="portal-admin-meta">{about.join(" · ")}</p>
+      {card.map(([label, value]) => (
+        <p key={label} className="portal-admin-meta">
+          {`${label}: ${value}`}
+        </p>
+      ))}
       <p className="portal-admin-meta">{approvalMeta(person).join(" · ")}</p>
       <SiteActions
         name={person.name}
