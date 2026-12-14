@@ -28,7 +28,8 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,6})?)?(Z|[+-]\d{2}:\d{2})$/;
 const NETID = /^[a-z]{2,4}[0-9]{1,6}$/;
-const SITE_PHOTO = /^\/[A-Za-z0-9/_.-]+$/;
+// Apostrophes are allowed: the site has headshots named after surnames like O'Brien.
+const SITE_PHOTO = /^\/[A-Za-z0-9/_.'-]+$/;
 const UPLOAD_PHOTO = /^upload:[A-Za-z0-9_-]{22}$/;
 const LIST_TYPES = new Set(["urls", "enumList", "tags", "refs", "objects", "sources"]);
 const MAX_URL = 500;

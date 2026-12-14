@@ -319,6 +319,9 @@ describe("field types", () => {
     expect(createPerson({ photo: "/headshots/pat-brother.webp" }).photo).toBe(
       "/headshots/pat-brother.webp",
     );
+    expect(createPerson({ photo: "/headshots/pat-o'brien.webp" }).photo).toBe(
+      "/headshots/pat-o'brien.webp",
+    );
     expect(createPerson({ photo: "upload:AAAAAAAAAAAAAAAAAAAAAA" }).photo).toBe(
       "upload:AAAAAAAAAAAAAAAAAAAAAA",
     );
@@ -329,6 +332,8 @@ describe("field types", () => {
       "upload:short",
       "headshots/x.webp",
       "/x y.png",
+      '/x"y.png',
+      "/x(y).png",
     ];
     for (const photo of bad) {
       expect(problems(() => createPerson({ photo }))).toEqual({ photo: "not a valid photo" });
