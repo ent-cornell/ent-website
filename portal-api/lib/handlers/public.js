@@ -9,6 +9,7 @@ import { SIGNED_OUT } from "../auth/principal.js";
 import { notFound } from "../http/errors.js";
 import { API_PREFIX } from "../http/request.js";
 import { PHOTO_ID, recordIdPattern } from "../ids.js";
+import { isSitePhoto } from "../schema.js";
 import { viewFor } from "../serialize.js";
 
 // Browsers keep an answer a minute and the CDN five, so a venture taken off the site leaves the
@@ -45,11 +46,13 @@ function uploadId(logo) {
   return PHOTO_ID.test(id) ? id : null;
 }
 
-// A site image as stored ("/images/x.webp"), an uploaded logo as the public route that serves
-// it, or null.
+// A file in the site's image folders as stored ("/images/x.webp"), an uploaded logo as the
+// public route that serves it, or null: an older stored value that isSitePhoto refuses now is
+// never listed.
 function logoUrl(venture) {
   if (!venture.logo) return null;
-  if (!venture.logo.startsWith(UPLOAD_PREFIX)) return venture.logo;
+  if (!venture.logo.startsWith(UPLOAD_PREFIX))
+    return isSitePhoto(venture.logo) ? venture.logo : null;
   return uploadId(venture.logo) ? `${API_PREFIX}/public/ventures/${venture.id}/logo` : null;
 }
 

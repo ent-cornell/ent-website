@@ -183,12 +183,17 @@ to them (an author shows as "A member", a photo is a 404), and family names pass
 through people the reader can see. A member can't link a record to them either: the answer is
 the same as for an id that doesn't exist, even when an admin hides them while the write is
 under way. Nor to an uploaded photo they didn't upload: a new value in any photo field (a
-person's `photo`, a venture's `logo`) must be their own upload, else it is refused as an
-unknown photo (`{ "logo": "unknown photo" }`), even when a record they see shows it. So the
-photo id of someone hidden or deleted since can't be put back on show, a member's headshot
-can't become a public logo, and another venture's logo can't become someone's photo (which
-would take it off the public page, since the logo route never serves a person's photo). A photo
-field sent back unchanged is kept. Editing a list, a big or a competition's placements keeps the links the member can't
+person's `photo`, a venture's `logo`) must be their own upload that no live record links yet,
+else it is refused as an unknown photo (`{ "logo": "unknown photo" }`), even when a record they
+see shows it. So the photo id of someone hidden or deleted since can't be put back on show, a
+member's headshot can't become a public logo, and a venture's logo can't become someone's
+photo, not even the former founder's who uploaded it (which would take it off the public page,
+since the logo route never serves a person's photo). A photo field sent back unchanged is
+kept. A site path in a photo field, for everyone, admins included, must name a file in the
+site's image folders (`isSitePhoto` in `lib/schema.js`: `/images/`, `/studentbusinesses/`,
+`/ventures/` and the `/headshots` folders, no `.` or `..` segment and no `//`), else it is
+`400 { "photo": "not a valid photo" }`: a path like `/api/portal/photos/<id>` would load
+another member's photo and skip the upload rule. Editing a list, a big or a competition's placements keeps the links the member can't
 see. A list keeps them next to what was sent, so it can end up longer than a member may send;
 admins can still save and import it. A big stays unless the member names another person. Each
 placement sent is paired with a stored one: the row the member saw, sent back unchanged; else
@@ -242,7 +247,10 @@ they approve one before it shows there. For everyone else ([`lib/access.js`](lib
   name or its other founders (`otherFounders`, the names the public page adds to the founders)
   in any way but letter case and ASCII spacing, or its logo takes the approval away in the same write,
   so it goes back to an admin before it shows again. A venture's name and other founders can't
-  hold control, format (zero-width) or line and paragraph separator characters (`400 { "name":
+  hold control, format (zero-width) or line and paragraph separator characters, nor characters
+  that show as blank (the Hangul fillers U+115F, U+1160, U+3164 and U+FFA0, the blank Braille
+  pattern U+2800) or only change the one before them (the combining grapheme joiner U+034F and
+  the variation selectors), so an admin never approves a change they can't see (`400 { "name":
 "has a hidden character" }`, the same for `otherFounders`). Names are compared by
   `approvalNameKey` in `lib/schema.js` (NFC, lowercase, ASCII spaces and tabs trimmed and each
   run of them one space; any other space, such as a no-break or ideographic one, counts as a
@@ -373,7 +381,8 @@ until then. Its shape is the same either way, and it never carries the approval 
 `founders` holds the names of the
 founders in ENT that the brother password can see (no hidden or deleted members, no ids), in
 the venture's order; `otherFounders` is the free-text line. `logoUrl` is the site path as stored
-(`/images/x.webp`), `/api/portal/public/ventures/:id/logo` for an uploaded logo, or null. Both
+(`/images/x.webp`) when `isSitePhoto` takes it, `/api/portal/public/ventures/:id/logo` for an
+uploaded logo, or null (an older stored path outside the image folders included). Both
 answer with `Cache-Control: public, max-age=60, s-maxage=300`.
 
 ### Records

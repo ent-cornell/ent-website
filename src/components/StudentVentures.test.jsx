@@ -285,8 +285,22 @@ describe("feedVentures", () => {
     ["an encoded slash", "/api/portal/public/ventures/..%2fphotos"],
     ["a dot segment elsewhere", "/images/./../api/portal/photos/AAAA"],
     ["another API route", "/api/portal/photos/AAAA"],
+    ["a dot segment into the API", "/./api/portal/photos/AAAA"],
+    ["a file outside the image folders", "/favicon.ico"],
+    ["a logo route for no venture id", "/api/portal/public/ventures/x/../../photos/AAAA/logo"],
+    ["a public route that is not a logo", "/api/portal/public/ventures"],
   ])("refuses an image with %s", (_, logoUrl) => {
     const [venture] = feedVentures([], [{ name: "Odd", logoUrl }]);
     expect(venture.img).toBeUndefined();
+  });
+
+  it.each([
+    "/studentbusinesses/labs.webp",
+    "/ventures/logos/labs.png",
+    "/images/labs.webp",
+    "/api/portal/public/ventures/v_ledgerly00/logo",
+  ])("keeps an image at %s", (logoUrl) => {
+    const [venture] = feedVentures([], [{ name: "Fine", logoUrl }]);
+    expect(venture.img).toBe(logoUrl);
   });
 });

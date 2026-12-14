@@ -6,7 +6,7 @@
 // The server owns id, timestamps, versions and the people sign-in fields; sending them is an
 // error, as is any field schema.js doesn't define. `membersOnly` only affects output; `signIn`
 // fields (email, NetID) are admin only except on the member's own profile.
-import { COLLECTIONS, LIMITS, SCHEMA, ventureNameKey } from "./schema.js";
+import { COLLECTIONS, LIMITS, SCHEMA, cleanText, isSitePhoto, ventureNameKey } from "./schema.js";
 import { invalid } from "./http/errors.js";
 import { recordIdPattern } from "./ids.js";
 
@@ -35,13 +35,10 @@ const EMAIL = /^[a-z0-9._+'-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,6})?)?(Z|[+-]\d{2}:\d{2})$/;
 const NETID = /^[a-z]{2,4}[0-9]{1,6}$/;
-// Apostrophes are allowed: the site has headshots named after surnames like O'Brien.
-const SITE_PHOTO = /^\/[A-Za-z0-9/_.'-]+$/;
 const UPLOAD_PHOTO = /^upload:[A-Za-z0-9_-]{22}$/;
 const LIST_TYPES = new Set(["urls", "enumList", "tags", "refs", "objects", "sources"]);
 const MAX_URL = 500;
 const MAX_EMAIL = 254;
-const MAX_PHOTO_PATH = 300;
 const MAX_SOURCES = 10;
 const MAX_REPORTED_ERRORS = 50;
 // A field without a max still has one for raw input: see rawLimit.
@@ -83,22 +80,6 @@ const tooLong = (max) => (max ? `too long (max ${max} characters)` : "too long")
 // and folds whitespace, so a value that needs more than half of it removed to fit is refused
 // as it is, before any regex runs over up to a whole request body.
 const rawLimit = (max) => (max ?? MAX_UNBOUNDED_TEXT) * 2 + 64;
-
-// Trims and removes control characters (Postgres rejects NUL); one-line fields also turn each
-// run of line breaks and tabs, with the spaces around it, into one space. Splitting and
-// trimming is linear; a regex with \s* on both sides of the breaks backtracks quadratically
-// over long runs of spaces.
-function cleanText(value, multiline) {
-  let text = value.toWellFormed().replace(/\r\n?/g, "\n");
-  if (!multiline) {
-    text = text
-      .split(/[\t\n]+/)
-      .map((part) => part.trim())
-      .filter(Boolean)
-      .join(" ");
-  }
-  return text.replace(/\p{Cc}/gu, (char) => (char === "\n" || char === "\t" ? char : "")).trim();
-}
 
 function normalizeText(value, spec, path, errors, multiline) {
   if (value === null || value === undefined) return null;
@@ -275,14 +256,14 @@ function normalizeRefs(value, spec, path, errors, options = {}) {
   );
 }
 
-// A site image path ("/headshots/x.webp") or an uploaded photo ("upload:<22 characters>").
+// A file in the site's image folders ("/headshots/x.webp", isSitePhoto in schema.js) or an
+// uploaded photo ("upload:<22 characters>").
 function normalizePhoto(value, spec, path, errors) {
   if (value === null || value === undefined) return null;
   if (typeof value !== "string") return fail(errors, path, "not a valid photo");
   const text = value.trim();
   if (!text) return null;
-  const sitePath = SITE_PHOTO.test(text) && !text.includes("..") && !text.startsWith("//");
-  return text.length <= MAX_PHOTO_PATH && (sitePath || UPLOAD_PHOTO.test(text))
+  return isSitePhoto(text) || UPLOAD_PHOTO.test(text)
     ? text
     : fail(errors, path, "not a valid photo");
 }
@@ -389,7 +370,13 @@ function normalizeFields(fields, input, options) {
 }
 
 // Rules a type alone can't express.
-const HIDDEN_CHARACTERS = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u;
+// Control, format (zero-width), line and paragraph separator characters, and those that show
+// as blank or only change how the character before them looks: the Hangul fillers (U+115F,
+// U+1160, U+3164, U+FFA0), the blank Braille pattern (U+2800), the variation selectors
+// (U+180B to U+180D, U+180F, U+FE00 to U+FE0F, U+E0100 to U+E01EF) and the combining grapheme
+// joiner (U+034F, outside the class: a combining mark there reads as part of a sequence).
+const HIDDEN_CHARACTERS =
+  /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Variation_Selector}\u115F\u1160\u3164\uFFA0\u2800]|\u034F/u;
 const FIELD_RULES = {
   people: {
     netid: (value, path, errors) => {
@@ -399,9 +386,9 @@ const FIELD_RULES = {
     },
   },
   // Ventures are told apart by ventureNameKey, so a name needs a letter or a digit in it. The
-  // name and the other founders' names, which the public page shows too, have no control,
-  // format (zero-width) or line and paragraph separator characters either: they change how the
-  // page shows the text without a reader seeing what changed.
+  // name and the other founders' names, which the public page shows too, have no hidden
+  // character (HIDDEN_CHARACTERS) either: it changes how the page shows the text without a
+  // reader, or an admin approving the change, seeing what changed.
   ventures: {
     name: (value, path, errors) => {
       if (typeof value !== "string") return value;

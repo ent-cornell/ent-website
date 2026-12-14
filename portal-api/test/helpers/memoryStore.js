@@ -599,6 +599,15 @@ export function createMemoryStore({ now = () => new Date() } = {}) {
           PHOTO_FIELDS[collection].some((field) => row[field] === `upload:${id}`),
         ),
       ),
+    // A live record links the photo.
+    photoLinked: (id) =>
+      COLLECTIONS.some((collection) =>
+        [...tables[collection].values()].some(
+          (row) =>
+            !row.deletedAt &&
+            PHOTO_FIELDS[collection].some((field) => row[field] === `upload:${id}`),
+        ),
+      ),
     // Any person, live, hidden or deleted, has the photo as theirs.
     personPhoto: (id) => [...tables.people.values()].some((row) => row.photo === `upload:${id}`),
     // A live record uses the photo, and a viewer whose person is personId may see it, and no

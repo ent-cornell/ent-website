@@ -180,7 +180,8 @@ waiting for an admin to check it, or not shown) and that an admin checks a ventu
 first shows and again after its name, founders or logo change. When a member's unsaved edit would
 change an approved venture's founders, its logo, or its name or other founders in any way but
 case and ASCII spacing (`approvalNameKey`), the panel says it goes
-back to an admin once saved (`siteApproval.js` judges it as the API does). Admins get an
+back to an admin once saved (`siteApproval.js` judges it as the API does, on the values as a
+save stores them, so a character the form or the API trims or strips doesn't count). Admins get an
 "Approved for entcornell.com" box in the same panel, sent only when they change it. Founders
 and admins see "On entcornell.com" or "Waiting for approval" on the venture's card. The Admin
 page's entcornell.com section (`AdminSite.jsx`) lists the ventures waiting (ticked, not
@@ -203,8 +204,11 @@ at the CDN. `src/components/studentVenturesFeed.js` keeps the page's familiar or
 whose name matches an entry in `src/components/StudentVenturesData.js` (by `ventureNameKey`,
 ignoring case, spaces, punctuation and accents) come in that file's order, the rest after them
 in the feed's order; nothing else is taken from the file. Only http(s) links render, and only
-images that are a plain path on the site (no `.` or `..` segment, whitespace, backslash or
-encoded dot or slash) or a logo under `/api/portal/public/ventures/`. `StudentVenturesData.js`
+images that are a file in the site's image folders (`isSitePhoto` in `portal-api/lib/schema.js`:
+`/images/`, `/studentbusinesses/`, `/ventures/` and the `/headshots` folders, with no `.` or
+`..` segment, no `//` and nothing a browser would rewrite) or a venture's logo at
+`/api/portal/public/ventures/<id>/logo`. The portal shows a person's photo or a venture's logo
+by the same rule. `StudentVenturesData.js`
 is the fallback: the page shows it at once while the feed loads, and keeps it, with no error,
 when the portal can't be reached, answers something unexpected or lists no venture. A venture opens as a modal dialog: focus moves into
 it, the page behind it is inert, and closing it gives focus back to the card. The home page's wall of ventures reads only the static list.

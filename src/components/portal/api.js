@@ -8,6 +8,8 @@
   A failed call throws a PortalError with the API's error code (or "network" when the API
   can't be reached).
 */
+import { isSitePhoto } from "../../../portal-api/lib/schema.js";
+
 const BASE = "/api/portal/";
 
 // Sent on window when a call finds the session gone, so the gate can ask to sign in again.
@@ -73,18 +75,18 @@ export const api = {
   upload: (path, file) => request("POST", path, { file }),
 };
 
-// A site image as the API stores one (SITE_PHOTO in portal-api/lib/validate.js): a plain path
-// with no "//", "." or ".." that a browser could turn into another site or route.
-const SITE_PHOTO = /^\/[A-Za-z0-9_.'-][A-Za-z0-9/_.'-]*$/;
 // An email a mailto: link can't smuggle recipients or a message into: no ?, &, %, #, / or comma.
 const PLAIN_EMAIL = /^[A-Za-z0-9._+'-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/;
 
-/** The address of a person's photo or a venture's logo: a site image or an upload. */
+/**
+ * The address of a person's photo or a venture's logo: an upload, or a file in the site's image
+ * folders as the API takes one (isSitePhoto), so an older stored value that names an API route
+ * or another site is never loaded.
+ */
 export function photoUrl(photo) {
   if (typeof photo !== "string" || !photo) return null;
   if (photo.startsWith("upload:")) return `${BASE}photos/${encodeURIComponent(photo.slice(7))}`;
-  const plain = SITE_PHOTO.test(photo) && !photo.split("/").some((p) => p === "." || p === "..");
-  return plain && !photo.includes("//") ? photo : null;
+  return isSitePhoto(photo) ? photo : null;
 }
 
 /** A stored link as an href: http(s) only, else null. The API checks too; this is the backstop. */

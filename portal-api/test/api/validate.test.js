@@ -434,6 +434,28 @@ describe("field types", () => {
   });
 });
 
+describe("a venture's name and other founders", () => {
+  it("refuse characters that show as blank or only change the one before them", () => {
+    const blanks = ["\u115F", "\u1160", "\u3164", "\uFFA0", "\u2800", "\u034F"];
+    const selectors = ["\uFE0F", "\uFE00", "\u{E0100}", "\u180B", "\u180F"];
+    for (const char of [...blanks, ...selectors]) {
+      for (const [field, value] of [
+        ["name", `Fran${char}Labs`],
+        ["otherFounders", `Ann${char}Roe`],
+      ]) {
+        const fields = problems(() =>
+          validateRecord("ventures", { [field]: value }, { mode: "patch" }),
+        );
+        expect([JSON.stringify(value), fields]).toEqual([
+          JSON.stringify(value),
+          { [field]: "has a hidden character" },
+        ]);
+      }
+    }
+    expect(problems(() => validateRecord("ventures", { name: "Fran\u00A0Labs" }))).toBeNull();
+  });
+});
+
 describe("validateBody", () => {
   const fields = {
     password: { type: "secret", required: true, min: 8, max: 20 },

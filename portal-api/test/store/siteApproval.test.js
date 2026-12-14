@@ -186,6 +186,18 @@ describe("both stores", () => {
       await step(() => loads(face, { personId: ada, accountId: null, uploaded: true }));
       await step(() => loads(face, { personId: null, accountId: null, notPersonPhoto: true }));
       await step(() => loads(mine, { personId: null, accountId: null, notPersonPhoto: true }));
+      // With `unlinked`, only an upload no live record links, the uploader's own included.
+      const spare = "S".repeat(22);
+      await step(() =>
+        store.photos.put({
+          id: spare,
+          contentType: "image/png",
+          bytes: png,
+          createdByAccountId: account.id,
+        }),
+      );
+      await step(() => loads(mine, { ...uploader, uploaded: true, unlinked: true }));
+      await step(() => loads(spare, { ...uploader, uploaded: true, unlinked: true }));
       // An import keeps an approval current unless the file shows a change after it.
       const record = (venture, name, updatedAt) => ({
         id: venture,
@@ -223,6 +235,7 @@ describe("both stores", () => {
       expect.objectContaining({ logo: "upload:MMMMMMMMMMMMMMMMMMMMMM" }),
     ]);
     expect(memory.slice(10, 16)).toEqual([false, true, true, false, false, true]);
+    expect(memory.slice(17, 19)).toEqual([false, true]);
     expect(memory.slice(-2)).toEqual([true, false]);
   });
 });

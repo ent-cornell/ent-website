@@ -111,6 +111,26 @@ describe("api", () => {
     ]) {
       expect(photoUrl(unsafe)).toBeNull();
     }
+    // Only a file in the site's image folders: never an API route, by any spelling.
+    for (const alias of [
+      "/api/portal/photos/abc123",
+      "/x/../api/portal/photos/abc123",
+      "/./api/portal/photos/abc123",
+      "/images/./x.webp",
+      "/images/",
+      "/favicon.ico",
+      "/newsletters/issue1/page.webp",
+    ]) {
+      expect([alias, photoUrl(alias)]).toEqual([alias, null]);
+    }
+    for (const photo of [
+      "/headshots-fall2025/someone.webp",
+      "/images/year/someone.webp",
+      "/studentbusinesses/labs.webp",
+      "/ventures/logos/labs.png",
+    ]) {
+      expect(photoUrl(photo)).toBe(photo);
+    }
     expect(photoUrl("/headshots/O'Brien-Headshot.webp")).toBe("/headshots/O'Brien-Headshot.webp");
   });
 

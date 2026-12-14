@@ -249,9 +249,16 @@ describe("linking an uploaded photo", () => {
       body: { name: "Mo Labs", logo: own.json.photo },
     });
     expect(created.status).toBe(201);
-    const profile = await app.call("PATCH", "me/profile", {
+    // The venture links that upload now, so it can't become the member's photo too.
+    const twice = await app.call("PATCH", "me/profile", {
       cookie: member.cookie,
       body: { photo: own.json.photo },
+    });
+    expect([twice.status, twice.json.error?.fields]).toEqual([400, { photo: "unknown photo" }]);
+    const second = await app.call("POST", "photos", { cookie: member.cookie, raw: JPEG });
+    const profile = await app.call("PATCH", "me/profile", {
+      cookie: member.cookie,
+      body: { photo: second.json.photo },
     });
     expect(profile.status).toBe(200);
     // Vic's photo loads for the member, but it isn't theirs to link.
@@ -357,5 +364,162 @@ describe("linking an uploaded photo", () => {
       expect(logo.status).toBe(404);
     }
     expect(await status(member.cookie, ids.vic)).toBe(200);
+  });
+});
+
+// A site path a browser would load as something other than one of the site's own images: an
+// API route (another member's photo), dot segments that resolve to one, another host, or a
+// file outside the image folders.
+const ALIASES = (id) => [
+  `/api/portal/photos/${id}`,
+  `/x/../api/portal/photos/${id}`,
+  `/images/../api/portal/photos/${id}`,
+  `/./api/portal/photos/${id}`,
+  `/images/./x.webp`,
+  "//elsewhere.example/x.png",
+  "/images//elsewhere.example/x.png",
+  "/images/",
+  "/favicon.ico",
+  "/newsletters/issue1/page.webp",
+  "/api/portal/public/ventures/v_aaaaaaaaaa/logo",
+];
+
+describe("a site image path as a photo or logo", () => {
+  it("is refused unless it names a file in the site's image folders, on every write path", async () => {
+    const app = await createTestApp();
+    const admin = await app.adminAccount({ person: { name: "Ada Admin" } });
+    const member = await app.member({ person: { name: "Mo Member" } });
+    const own = (await app.call("POST", "photos", { cookie: member.cookie, raw: PNG })).json.photo;
+    const id = own.slice("upload:".length);
+    const venture = (
+      await app.call("POST", "ventures", { cookie: member.cookie, body: { name: "Mo Labs" } })
+    ).json.item;
+    for (const alias of ALIASES(id)) {
+      const writes = [
+        [member, "PATCH", `ventures/${venture.id}`, { logo: alias }],
+        [member, "POST", "ventures", { name: "Copy Co", logo: alias }],
+        [member, "PATCH", "me/profile", { photo: alias }],
+        [member, "PATCH", `people/${member.person.id}`, { photo: alias }],
+        [member, "POST", "people", { name: "New Person", status: "active", photo: alias }],
+        [admin, "PATCH", `ventures/${venture.id}`, { logo: alias }],
+        [admin, "PATCH", `people/${member.person.id}`, { photo: alias }],
+      ];
+      for (const [who, method, path, body] of writes) {
+        const result = await app.call(method, path, { cookie: who.cookie, body });
+        expect([alias, path, result.status, result.json.error?.code]).toEqual([
+          alias,
+          path,
+          400,
+          "invalid",
+        ]);
+        expect(Object.keys(result.json.error.fields)).toEqual(Object.keys(body).slice(-1));
+      }
+    }
+    expect((await app.store.get("ventures", venture.id)).logo ?? null).toBeNull();
+    expect((await app.store.get("people", member.person.id)).photo ?? null).toBeNull();
+  });
+
+  it("still works for an image in the site's folders", async () => {
+    const app = await createTestApp();
+    const member = await app.member({ person: { name: "Mo Member" } });
+    for (const photo of [
+      "/headshots/O'Brien-Headshot.webp",
+      "/headshots-fall2025/Mo-Member.webp",
+      "/headshots-fall2026/Mo-Member.webp",
+      "/images/year/mo.webp",
+    ]) {
+      const result = await app.call("PATCH", "me/profile", {
+        cookie: member.cookie,
+        body: { photo },
+      });
+      expect([photo, result.status, result.json.person?.photo]).toEqual([photo, 200, photo]);
+    }
+    for (const logo of ["/studentbusinesses/mo-labs.webp", "/ventures/logos/mo-labs.png"]) {
+      const result = await app.call("POST", "ventures", {
+        cookie: member.cookie,
+        body: { name: `Mo Labs ${logo.length}`, logo },
+      });
+      expect([logo, result.status, result.json.item?.logo]).toEqual([logo, 201, logo]);
+    }
+  });
+});
+
+describe("linking an upload another record already links", () => {
+  it("is refused to a member even for their own upload, so a former founder can't take a logo off the public page", async () => {
+    const app = await createTestApp();
+    const admin = await app.adminAccount({ person: { name: "Ada Admin" } });
+    const gus = await app.member({ person: { name: "Gus Grower" } });
+    const fran = await app.member({ person: { name: "Fran Founder" } });
+    const logo = (await app.call("POST", "photos", { cookie: gus.cookie, raw: PNG })).json.photo;
+    const venture = await app.call("POST", "ventures", {
+      cookie: gus.cookie,
+      body: {
+        name: "Gus Labs",
+        founderIds: [gus.person.id, fran.person.id],
+        logo,
+        showOnSite: true,
+      },
+    });
+    expect(venture.status).toBe(201);
+    const id = venture.json.item.id;
+    await app.call("PATCH", `ventures/${id}`, {
+      cookie: admin.cookie,
+      body: { siteApproved: true },
+    });
+    // Fran takes Gus off the founders; Gus uploaded the logo but is no longer a founder.
+    const dropped = await app.call("PATCH", `ventures/${id}`, {
+      cookie: fran.cookie,
+      body: { founderIds: [fran.person.id] },
+    });
+    expect(dropped.status).toBe(200);
+    await app.call("PATCH", `ventures/${id}`, {
+      cookie: admin.cookie,
+      body: { siteApproved: true },
+    });
+    const publicLogo = async () =>
+      (await app.call("GET", `public/ventures/${id}/logo`, { headers: { "X-ENT-Portal": null } }))
+        .status;
+    expect(await publicLogo()).toBe(200);
+    for (const [method, path, body] of [
+      ["PATCH", "me/profile", { photo: logo }],
+      ["PATCH", `people/${gus.person.id}`, { photo: logo }],
+      ["POST", "ventures", { name: "Gus Two", logo }],
+    ]) {
+      const result = await app.call(method, path, { cookie: gus.cookie, body });
+      expect([path, result.status, result.json.error?.fields]).toEqual([
+        path,
+        400,
+        { [Object.keys(body).at(-1)]: "unknown photo" },
+      ]);
+    }
+    expect((await app.store.get("people", gus.person.id)).photo ?? null).toBeNull();
+    expect(await publicLogo()).toBe(200);
+    // Fran, a founder, sends the logo back unchanged; an admin may link it anywhere.
+    const kept = await app.call("PATCH", `ventures/${id}`, {
+      cookie: fran.cookie,
+      body: { tagline: "Still growing", logo },
+    });
+    expect(kept.status).toBe(200);
+    const byAdmin = await app.call("POST", "ventures", {
+      cookie: admin.cookie,
+      body: { name: "Admin Copy", logo },
+    });
+    expect(byAdmin.status).toBe(201);
+  });
+
+  it("is allowed again once the record that linked it is deleted", async () => {
+    const app = await createTestApp();
+    const gus = await app.member({ person: { name: "Gus Grower" } });
+    const logo = (await app.call("POST", "photos", { cookie: gus.cookie, raw: PNG })).json.photo;
+    const venture = await app.call("POST", "ventures", {
+      cookie: gus.cookie,
+      body: { name: "Gus Labs", founderIds: [gus.person.id], logo },
+    });
+    await app.store.softDelete("ventures", venture.json.item.id, { actor: "Admin" });
+    const result = await app.call("PATCH", "me/profile", {
+      cookie: gus.cookie,
+      body: { photo: logo },
+    });
+    expect(result.status).toBe(200);
   });
 });

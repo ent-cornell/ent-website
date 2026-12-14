@@ -8,6 +8,20 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 
 ### Added
 
+- Third follow-up to the approval for entcornell.com. A site path in a person's photo or a
+  venture's logo must name a file in the site's image folders (`/images/`,
+  `/studentbusinesses/`, `/ventures/` and the `/headshots` folders), with no `.` or `..`
+  segment and no `//`, so a member can no longer link another member's photo through an API
+  route like `/api/portal/photos/<id>`; the public feed, the portal and the Student Ventures page
+  never show an older stored path that breaks the rule. Everyone but admins links an upload only
+  when no live record links it yet, their own included, so a former founder who uploaded a
+  venture's logo can't make it their photo and take it off the public page; a value sent back
+  unchanged still stays. The venture form's approval warning compares the values a save stores,
+  so a character the form or the API trims or strips no longer warns. Venture names and other
+  founders also refuse characters that show as blank (the Hangul fillers, the blank Braille
+  pattern) and those that only change the character before them (the combining grapheme joiner
+  and the variation selectors).
+
 - Second follow-up to the approval for entcornell.com. Everyone but admins may link only a
   photo they uploaded themselves, in a person's photo as in a venture's logo, so a member can no
   longer set their profile photo to another venture's uploaded logo and take that logo off the

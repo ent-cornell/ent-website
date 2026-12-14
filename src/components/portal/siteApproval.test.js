@@ -25,14 +25,9 @@ describe("needsApprovalAgain", () => {
     }
   });
 
-  it("is true for any other space or invisible character, in the name or the other founders", () => {
-    for (const char of [" ", "　", " ", " ", "﻿"]) {
-      for (const change of [
-        { name: `Fran${char}Labs` },
-        { name: `Fran Labs${char}` },
-        { otherFounders: `Ann${char}Roe` },
-        { otherFounders: `${char}Ann Roe` },
-      ]) {
+  it("is true for any other space or invisible character inside the name or the other founders", () => {
+    for (const char of ["\u00A0", "\u3000", "\u2028", "\u2029", "\uFEFF"]) {
+      for (const change of [{ name: `Fran${char}Labs` }, { otherFounders: `Ann${char}Roe` }]) {
         const label = JSON.stringify(change);
         expect([label, needsApprovalAgain(APPROVED, { ...APPROVED, ...change })]).toEqual([
           label,
@@ -40,5 +35,25 @@ describe("needsApprovalAgain", () => {
         ]);
       }
     }
+  });
+
+  it("is false for what the form and the API trim or strip before saving", () => {
+    for (const char of ["\u00A0", "\u3000", "\u2028", "\u2029", "\uFEFF", "\n", "\u0007"]) {
+      for (const change of [
+        { name: `Fran Labs${char}` },
+        { name: `${char}Fran Labs` },
+        { otherFounders: `Ann Roe${char}` },
+        { otherFounders: `${char}Ann Roe` },
+      ]) {
+        const label = JSON.stringify(change);
+        expect([label, needsApprovalAgain(APPROVED, { ...APPROVED, ...change })]).toEqual([
+          label,
+          false,
+        ]);
+      }
+    }
+    // A control character inside is stripped too, and a line break becomes a space.
+    expect(needsApprovalAgain(APPROVED, { ...APPROVED, name: "Fran\u0007 Labs" })).toBe(false);
+    expect(needsApprovalAgain(APPROVED, { ...APPROVED, name: "Fran\nLabs" })).toBe(false);
   });
 });

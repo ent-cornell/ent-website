@@ -165,7 +165,7 @@ export const RESOURCE_CATEGORIES = [
 //   ref     the id of one record in collection `of`
 //   refs    ids of records in collection `of`, at most `maxItems`, no repeats
 //   objects a list of objects shaped by `fields`, at most `maxItems`
-//   photo   a site image path ("/headshots-fall2026/x.webp") or an upload ("upload:<id>")
+//   photo   a site image path ("/headshots-fall2026/x.webp", isSitePhoto) or an upload ("upload:<id>")
 //   sources where a fact came from: [{ kind, ref, asOf }], at most 10
 // Fields marked `adminOnly` can only be set by an admin session.
 // Fields marked `virtual` have no column of their own: the store turns them into others.
@@ -468,6 +468,43 @@ export function approvalNameKey(name) {
     .toLowerCase()
     .replace(/^[ \t]+|[ \t]+$/g, "")
     .replace(/[ \t]+/g, " ");
+}
+
+// Trims and removes control characters (Postgres rejects NUL); one-line fields also turn each
+// run of line breaks and tabs, with the spaces around it, into one space. The API cleans every
+// text field this way before saving (validate.js), and the site cleans a value the same way to
+// judge what a save would change. Splitting and trimming is linear; a regex with \s* on both
+// sides of the breaks backtracks quadratically over long runs of spaces.
+export function cleanText(value, multiline = false) {
+  let text = value.toWellFormed().replace(/\r\n?/g, "\n");
+  if (!multiline) {
+    text = text
+      .split(/[\t\n]+/)
+      .map((part) => part.trim())
+      .filter(Boolean)
+      .join(" ");
+  }
+  return text.replace(/\p{Cc}/gu, (char) => (char === "\n" || char === "\t" ? char : "")).trim();
+}
+
+// A photo or logo may be a file in the site's own image folders (public/ in this repo): page
+// images, venture logos and the headshot folders, one per season. Nothing else: no API route
+// (a member's photo there would skip the rule that a member links only their own upload), no
+// "." or ".." segment a browser would resolve, no "//" and no other file the site serves.
+// Apostrophes are allowed: the site has headshots named after surnames like O'Brien.
+const SITE_PHOTO_FOLDER = /^(images|studentbusinesses|ventures|headshots(-[a-z]+[0-9]{4})?)$/;
+const SITE_PHOTO_PART = /^[A-Za-z0-9_.'-]+$/;
+export const MAX_SITE_PHOTO = 300;
+
+export function isSitePhoto(value) {
+  if (typeof value !== "string" || value.length > MAX_SITE_PHOTO) return false;
+  const [root, folder, ...rest] = value.split("/");
+  return (
+    root === "" &&
+    SITE_PHOTO_FOLDER.test(folder ?? "") &&
+    rest.length > 0 &&
+    rest.every((part) => SITE_PHOTO_PART.test(part) && part !== "." && part !== "..")
+  );
 }
 
 export function optionLabel(options, value) {

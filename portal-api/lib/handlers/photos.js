@@ -71,12 +71,13 @@ function photoViewer(principal) {
 const UPLOAD_PREFIX = "upload:";
 
 // Everyone but admins links an uploaded photo (in a create, or a change to a photo field: a
-// person's photo or a venture's logo) only when they uploaded it themselves. Anything else is
-// refused exactly like an unknown id, even a photo another record shows that they may load:
-// the old photo id of a member who was hidden or deleted since can't be put back on show, a
-// member's headshot can't become a public logo, and another venture's logo can't become
-// someone's photo, which would take it off the public page (the public logo route never
-// serves a person's photo). A value sent back unchanged stays.
+// person's photo or a venture's logo) only when they uploaded it themselves and no live record
+// links it yet. Anything else is refused exactly like an unknown id, even a photo another
+// record shows that they may load, and even their own upload that a record links already: the
+// old photo id of a member who was hidden or deleted since can't be put back on show, a
+// member's headshot can't become a public logo, and a venture's logo can't become someone's
+// photo, not even its former founder's who uploaded it, which would take it off the public page
+// (the public logo route never serves a person's photo). A value sent back unchanged stays.
 export async function checkPhotoLinks(ctx, collection, values, existing = null) {
   const viewer = photoViewer(ctx.principal);
   if (!viewer) return;
@@ -88,6 +89,7 @@ export async function checkPhotoLinks(ctx, collection, values, existing = null) 
     const photo = await ctx.store.photos.get(value.slice(UPLOAD_PREFIX.length), {
       ...viewer,
       uploaded: true,
+      unlinked: true,
     });
     if (!photo) fields[field] = "unknown photo";
   }

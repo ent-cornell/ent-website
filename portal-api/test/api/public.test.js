@@ -210,6 +210,26 @@ describe("GET /public/ventures", () => {
     expect(await names()).toEqual(["another venture", "Shown Labs"]);
   });
 
+  it("lists no logo for a stored site path outside the site's image folders", async () => {
+    const app = await createTestApp();
+    for (const logo of [
+      "/api/portal/photos/AAAAAAAAAAAAAAAAAAAAAA",
+      "/x/../api/portal/photos/AAAAAAAAAAAAAAAAAAAAAA",
+      "//elsewhere.example/x.png",
+      "/favicon.ico",
+    ]) {
+      const venture = await app.addRecord("ventures", {
+        name: `Old ${logo.length}`,
+        showOnSite: true,
+        siteApproved: true,
+      });
+      await app.store.update("ventures", venture.id, { logo }, { actor: "Seed" });
+      const listed = (await visit(app, "public/ventures")).json.ventures;
+      expect([logo, listed.find((item) => item.id === venture.id).logoUrl]).toEqual([logo, null]);
+      await app.store.softDelete("ventures", venture.id, { actor: "Seed" });
+    }
+  });
+
   it("answers an empty list when no venture is shown", async () => {
     const app = await createTestApp();
     await app.addRecord("ventures", { name: "Private Co" });

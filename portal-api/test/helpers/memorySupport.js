@@ -469,7 +469,16 @@ function toBuffer(bytes) {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-function photoMethods({ photos, accounts, iso, now, photoInUse, photoShown, personPhoto }) {
+function photoMethods({
+  photos,
+  accounts,
+  iso,
+  now,
+  photoInUse,
+  photoShown,
+  photoLinked,
+  personPhoto,
+}) {
   return {
     async put({ id, contentType, bytes, createdBy, createdByAccountId } = {}) {
       if (typeof id !== "string" || !PHOTO_ID.test(id)) {
@@ -517,7 +526,8 @@ function photoMethods({ photos, accounts, iso, now, photoInUse, photoShown, pers
     },
 
     // As in photos.js: with a viewer, only a photo they uploaded or may see on a record (only
-    // one they uploaded with `uploaded`), and never a person's photo with `notPersonPhoto`.
+    // one they uploaded with `uploaded`), only one no live record links with `unlinked`, and
+    // never a person's photo with `notPersonPhoto`.
     async get(id, viewer = null) {
       const photo = photos.get(id);
       if (!photo) return null;
@@ -526,6 +536,7 @@ function photoMethods({ photos, accounts, iso, now, photoInUse, photoShown, pers
         ? uploaded
         : uploaded || photoShown(id, viewer?.personId ?? null);
       if (viewer && !shown) return null;
+      if (viewer?.unlinked && photoLinked(id)) return null;
       if (viewer?.notPersonPhoto && personPhoto(id)) return null;
       return { contentType: photo.contentType, bytes: Buffer.from(photo.bytes) };
     },
