@@ -1,4 +1,11 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "entry": ["scripts/*.mjs"]
+  "workspaces": {
+    ".": {
+      "entry": ["scripts/*.mjs"]
+    },
+    "portal-api": {
+      "entry": ["api/*.js", "scripts/*.mjs", "lib/schema.js"]
+    }
+  }
 }
