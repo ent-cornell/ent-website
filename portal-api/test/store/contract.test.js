@@ -1,0 +1,441 @@
+// The API tests run on an in-memory store (test/helpers/memoryStore.js). These scenarios keep
+// it honest: each one runs on the memory store and on the Postgres store, and both must give
+// the same results, refusals included (code and details). Times and the account and invite ids
+// the stores generate differ by nature, so they become placeholders before the comparison.
+import { describe, expect, it } from "vitest";
+import { sha256Hex } from "../../lib/ids.js";
+import { StoreError } from "../../lib/store/errors.js";
+import { createMemoryStore } from "../helpers/memoryStore.js";
+import { testDatabase } from "./helpers.js";
+
+const db = testDatabase();
+
+const TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+const GENERATED = /^(a|inv)_[a-z0-9]{10}$/;
+
+// Record ids in creation order, so both stores list records in the same order whatever the
+// clock says: Postgres orders by created_at, then id.
+const id = (prefix, n) => `${prefix}_${String(n).padStart(10, "0")}`;
+
+// A clock that never repeats a millisecond, like Postgres's microsecond timestamps.
+function steadyClock() {
+  let last = 0;
+  return () => {
+    last = Math.max(Date.now(), last + 1);
+    return new Date(last);
+  };
+}
+
+function scrubber() {
+  const names = new Map();
+  const scrub = (value) => {
+    if (typeof value === "string") {
+      if (TIME.test(value)) return "<time>";
+      if (!GENERATED.test(value)) return value;
+      if (!names.has(value)) names.set(value, `<${value.split("_")[0]} ${names.size + 1}>`);
+      return names.get(value);
+    }
+    if (value instanceof Uint8Array) return `<bytes ${Buffer.from(value).toString("hex")}>`;
+    if (Array.isArray(value)) return value.map(scrub);
+    if (value && typeof value === "object") {
+      return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, scrub(item)]));
+    }
+    return value;
+  };
+  return scrub;
+}
+
+// What each step of `scenario` gave: its value, or its StoreError's code and details.
+async function outcomes(store, scenario) {
+  const scrub = scrubber();
+  const results = [];
+  const step = async (work) => {
+    try {
+      const value = await work();
+      results.push(scrub(value ?? null));
+      return value;
+    } catch (error) {
+      if (!(error instanceof StoreError)) throw error;
+      results.push({ error: error.code, details: scrub(error.details) });
+      return undefined;
+    }
+  };
+  await scenario(store, step);
+  return results;
+}
+
+async function onBothStores(scenario) {
+  const memory = await outcomes(createMemoryStore({ now: steadyClock() }), scenario);
+  const postgres = await outcomes(db.store, scenario);
+  return { memory, postgres };
+}
+
+describe("both stores", () => {
+  it("create, read, update, delete and restore records the same way", async () => {
+    const { memory, postgres } = await onBothStores(async (store, step) => {
+      const [ada, bo, venture] = [id("p", 1), id("p", 2), id("v", 1)];
+      await step(() =>
+        store.create(
+          "people",
+          {
+            id: ada,
+            name: "Ada Example",
+            status: "active",
+            email: "Ada@Example.com",
+            interests: ["Chess", "Climbing"],
+            experience: [{ title: "Intern", org: "Example Co" }],
+            sources: [{ kind: "linkedin", ref: "https://example.com/ada", asOf: "2026-12-01" }],
+            enrichedFields: ["interests", "interests"],
+          },
+          { actor: "Seed" },
+        ),
+      );
+      await step(() =>
+        store.create("people", { id: bo, name: "Bo Example", status: "alumni", bigId: ada }),
+      );
+      await step(() =>
+        store.create("ventures", { id: venture, name: "Example", founderIds: [bo, ada, bo] }),
+      );
+      await step(() =>
+        store.update(
+          "people",
+          ada,
+          { headline: "", hidden: true, gradYear: 2027, enrichedFields: [] },
+          { actor: "Editor", expectedVersion: 1 },
+        ),
+      );
+      await step(() => store.update("ventures", venture, { founderIds: [ada] }));
+      await step(() => store.list("people"));
+      await step(() => store.get("people", id("p", 9)));
+      await step(() => store.softDelete("people", bo, { actor: "Admin" }));
+      await step(() => store.get("people", bo));
+      await step(() => store.get("people", bo, { includeDeleted: true }));
+      await step(() => store.list("people", { includeDeleted: true }));
+      await step(() => store.listDeleted());
+      await step(() => store.lineage());
+      await step(() => store.restore("people", bo, { actor: "Admin" }));
+      await step(() => store.restore("people", bo));
+      await step(() => store.lineage());
+    });
+    expect(memory).toEqual(postgres);
+  });
+
+  it("refuse the same writes with the same details", async () => {
+    const { memory, postgres } = await onBothStores(async (store, step) => {
+      const [ada, bo, cy, dee, eve] = [1, 2, 3, 4, 5].map((n) => id("p", n));
+      const person = (fields) => ({ id: cy, name: "Cy", status: "active", ...fields });
+      await step(() =>
+        store.create("people", {
+          id: ada,
+          name: "Ada",
+          status: "active",
+          email: "ada@example.com",
+          netid: "ae1",
+        }),
+      );
+      await step(() =>
+        store.create("people", { id: bo, name: "Bo", status: "active", bigId: ada }),
+      );
+      await step(() => store.create("people", { id: ada, name: "Again", status: "active" }));
+      await step(() => store.create("people", person({ email: "ADA@example.com" })));
+      await step(() => store.create("people", person({ netid: "AE1" })));
+      await step(() => store.create("people", person({ id: "p_BAD" })));
+      await step(() => store.create("people", { id: cy, status: "active" }));
+      await step(() => store.create("people", person({ secret: 1, claimed: true })));
+      await step(() => store.create("people", person({ gradYear: "2027" })));
+      await step(() => store.create("people", person({ bigId: id("p", 9) })));
+      await step(() => store.create("people", person({ bigId: cy })));
+      await step(() => store.create("people", person({ enrichedFields: ["salary"] })));
+      await step(() => store.create("ventures", { id: id("v", 1), name: "V", enrichedFields: [] }));
+      await step(() => store.create("nope", { id: cy }));
+      await step(() => store.create("people", "not a record"));
+      await step(() => store.update("people", ada, { bigId: bo }));
+      await step(() => store.update("people", ada, { bigId: ada }));
+      await step(() => store.update("people", ada, {}));
+      await step(() => store.update("people", ada, { name: "" }));
+      await step(() => store.update("people", ada, { headline: "x" }, { expectedVersion: 5 }));
+      await step(() => store.update("people", id("p", 9), { headline: "x" }));
+      await step(() => store.softDelete("people", bo));
+      await step(() => store.update("people", bo, { headline: "x" }));
+      await step(() => store.softDelete("people", bo));
+      await step(() => store.restore("people", id("p", 9)));
+      await step(() => store.create("ventures", { id: id("v", 2), name: "V", founderIds: [bo] }));
+      await step(() =>
+        store.create("competitions", {
+          id: id("pc", 1),
+          name: "Pitch Night",
+          placements: [{ place: "1st", ventureId: id("v", 9), personIds: [ada] }],
+        }),
+      );
+      // A deleted person frees their email; bringing them back while it is taken is refused.
+      await step(() =>
+        store.create("people", { id: dee, name: "Dee", status: "active", email: "d@example.com" }),
+      );
+      await step(() => store.softDelete("people", dee));
+      await step(() =>
+        store.create("people", { id: eve, name: "Eve", status: "active", email: "D@example.com" }),
+      );
+      await step(() => store.restore("people", dee));
+      await step(() => store.create("classes", { id: id("k", 1), name: "Xi" }));
+      await step(() => store.create("classes", { id: id("k", 2), name: "xi" }));
+    });
+    expect(memory).toEqual(postgres);
+  });
+
+  it("match sign-ins to the roster and record reviews the same way", async () => {
+    const { memory, postgres } = await onBothStores(async (store, step) => {
+      const [ada, bo] = [id("p", 1), id("p", 2)];
+      await step(() =>
+        store.create("people", {
+          id: ada,
+          name: "Ada",
+          status: "active",
+          email: "Ada@Example.com",
+          netid: "ae123",
+          hidden: true,
+          enrichedFields: ["headline"],
+        }),
+      );
+      await step(() =>
+        store.create("people", { id: bo, name: "Bo", status: "alumni", netid: "bo45" }),
+      );
+      await step(() => store.softDelete("people", bo));
+      await step(() => store.people.findForSignIn({ email: " ada@example.com " }));
+      await step(() => store.people.findForSignIn({ email: "x@cornell.edu", netid: "AE123" }));
+      await step(() => store.people.findForSignIn({ netid: "bo45" }));
+      await step(() => store.people.findForSignIn({ email: " ", netid: "" }));
+      await step(() => store.people.findForSignIn());
+      await step(() => store.people.setReviewed(ada, { actor: "Ada" }));
+      await step(() => store.people.setReviewed(bo));
+    });
+    expect(memory).toEqual(postgres);
+  });
+
+  it("keep accounts the same way", async () => {
+    const { memory, postgres } = await onBothStores(async (store, step) => {
+      const person = id("p", 1);
+      const base = { googleSub: "g2", email: "b@example.com", emailVerified: true };
+      await step(() => store.create("people", { id: person, name: "Linked", status: "active" }));
+      const first = await step(() =>
+        store.accounts.create({ googleSub: "g1", email: "a@example.com", emailVerified: true }),
+      );
+      await step(() => store.accounts.create({ ...base, googleSub: "g1" }));
+      await step(() => store.accounts.create({ ...base, email: "" }));
+      await step(() => store.accounts.create({ ...base, emailVerified: "yes" }));
+      await step(() => store.accounts.create({ ...base, role: "owner" }));
+      await step(() => store.accounts.create({ ...base, verifiedVia: "magic" }));
+      await step(() => store.accounts.create({ ...base, token: "x" }));
+      await step(() => store.accounts.create({ ...base, personId: id("p", 9) }));
+      await step(() => store.accounts.create({ ...base, id: "a_BAD" }));
+      const second = await step(() =>
+        store.accounts.create({
+          ...base,
+          personId: person,
+          status: "active",
+          verifiedVia: "admin",
+        }),
+      );
+      await step(() => store.get("people", person));
+      await step(() => store.accounts.update(first.id, { name: null }));
+      await step(() => store.accounts.update(first.id, { name: "A" }, { expectedVersion: 1 }));
+      await step(() =>
+        store.accounts.update(first.id, { status: "active" }, { expectedVersion: 1 }),
+      );
+      await step(() => store.accounts.update(first.id, { googleSub: "g9" }));
+      await step(() => store.accounts.update(first.id, { role: null }));
+      await step(() => store.accounts.update(first.id, {}));
+      await step(() => store.accounts.update("a_zzzzzzzzzz", { name: "x" }));
+      await step(() => store.accounts.linkPerson(first.id, person));
+      await step(() => store.accounts.linkPerson("a_zzzzzzzzzz", null));
+      await step(() => store.accounts.touchLogin(first.id));
+      await step(() => store.accounts.touchLogin("a_zzzzzzzzzz"));
+      await step(() => store.accounts.list({ status: "active" }));
+      await step(() => store.accounts.list());
+      await step(() => store.accounts.getByPersonId(person));
+      await step(() => store.accounts.findByGoogleSub("g2"));
+      await step(() => store.accounts.get("a_zzzzzzzzzz"));
+      await step(() => store.accounts.linkPerson(second.id, null));
+      await step(() => store.get("people", person));
+      await step(() => store.accounts.linkPerson(first.id, person));
+      await step(() => store.get("people", person));
+    });
+    expect(memory).toEqual(postgres);
+  });
+
+  it("issue, use and revoke invites the same way", async () => {
+    const { memory, postgres } = await onBothStores(async (store, step) => {
+      const person = id("p", 1);
+      const [hash, other] = [sha256Hex("token one"), sha256Hex("token two")];
+      const future = new Date(Date.now() + 86_400_000).toISOString();
+      const past = new Date(Date.now() - 60_000).toISOString();
+      const fields = { tokenHash: other, label: "Other", expiresAt: future };
+      await step(() => store.create("people", { id: person, name: "Invited", status: "active" }));
+      const invite = await step(() =>
+        store.invites.create({
+          tokenHash: hash,
+          label: "Xi class",
+          pledgeClass: "Xi",
+          personId: person,
+          maxUses: 2,
+          expiresAt: future,
+          createdBy: "Admin",
+        }),
+      );
+      await step(() => store.invites.create({ ...fields, tokenHash: hash }));
+      await step(() => store.invites.create({ ...fields, tokenHash: "not hex" }));
+      await step(() => store.invites.create({ ...fields, label: " " }));
+      await step(() => store.invites.create({ ...fields, maxUses: 501 }));
+      await step(() => store.invites.create({ ...fields, maxUses: 1.5 }));
+      await step(() => store.invites.create({ ...fields, role: "owner" }));
+      await step(() => store.invites.create({ ...fields, role: null }));
+      await step(() => store.invites.create({ ...fields, expiresAt: "soon" }));
+      await step(() => store.invites.create({ ...fields, personId: id("p", 9) }));
+      await step(() => store.invites.create({ ...fields, pledgeClass: 7 }));
+      await step(() => store.invites.create({ ...fields, secret: 1 }));
+      await step(() => store.invites.create({ ...fields, expiresAt: past }));
+      await step(() => store.invites.consume(other));
+      await step(() => store.invites.consume(hash));
+      await step(() => store.invites.consume(hash));
+      await step(() => store.invites.consume(hash));
+      await step(() => store.invites.findByTokenHash(hash));
+      await step(() => store.invites.findByTokenHash("0".repeat(64)));
+      await step(() => store.invites.list());
+      await step(() => store.invites.revoke(invite.id));
+      await step(() => store.invites.revoke(invite.id));
+      await step(() => store.invites.revoke("inv_zzzzzzzzzz"));
+    });
+    expect(memory).toEqual(postgres);
+  });
+
+  it("keep settings, the audit log, photos and rate limits the same way", async () => {
+    const { memory, postgres } = await onBothStores(async (store, step) => {
+      await step(() => store.settings.get());
+      await step(() => store.settings.set({ announcement: "Chapter at 7" }, { actor: "Admin" }));
+      await step(() => store.settings.set({ announcement: "", passwordHash: "scrypt:x" }));
+      await step(() => store.settings.set({ sessionEpoch: -1 }));
+      await step(() => store.settings.set({ passwordHash: 5 }));
+      await step(() => store.settings.set({ theme: "dark" }));
+      await step(() => store.settings.bumpEpoch({ actor: "Admin" }));
+      await step(() => store.settings.bumpEpoch());
+      await step(() => store.settings.get());
+
+      await step(() =>
+        store.audit.append({
+          action: "record.update",
+          actor: "Admin",
+          details: { changed: ["x"] },
+        }),
+      );
+      await step(() => store.audit.append({ action: "auth.login", ipHash: "abc" }));
+      await step(() => store.audit.append({ action: "" }));
+      await step(() => store.audit.append({ action: "x", details: "text" }));
+      await step(() => store.audit.append({ action: "x", actor: 5 }));
+      await step(() => store.audit.append({ action: "x", ip: "203.0.113.7" }));
+      await step(() => store.audit.list());
+      await step(() => store.audit.list({ limit: 1 }));
+      await step(() => store.audit.list({ beforeId: 2 }));
+      await step(() => store.audit.list({ beforeId: "two" }));
+
+      const photo = "A".repeat(22);
+      const bytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
+      await step(() =>
+        store.photos.put({ id: photo, contentType: "image/png", bytes, createdBy: "Admin" }),
+      );
+      await step(() => store.photos.put({ id: photo, contentType: "image/png", bytes }));
+      await step(() => store.photos.put({ id: "B".repeat(22), contentType: "image/gif", bytes }));
+      await step(() => store.photos.put({ id: "B".repeat(22), bytes }));
+      await step(() => store.photos.put({ id: "short", contentType: "image/png", bytes }));
+      await step(() =>
+        store.photos.put({ id: "C".repeat(22), contentType: "image/png", bytes: "x" }),
+      );
+      await step(() =>
+        store.photos.put({ id: "C".repeat(22), contentType: "image/png", bytes: Buffer.alloc(0) }),
+      );
+      await step(() => store.photos.get(photo));
+      await step(() => store.photos.get("D".repeat(22)));
+
+      const options = { windowSeconds: 900, max: 2 };
+      const hit = async (key) => {
+        const result = await store.rateLimit.hit(key, options);
+        return { ...result, retryAfterSeconds: result.retryAfterSeconds > 0 };
+      };
+      for (let round = 0; round < 3; round += 1) await step(() => hit("login:k"));
+      await step(() => store.rateLimit.refund("login:k"));
+      await step(() => hit("login:k"));
+      for (let round = 0; round < 5; round += 1) await store.rateLimit.refund("login:k");
+      await step(() => hit("login:k"));
+      await step(() => store.rateLimit.clear("login:k"));
+      await step(() => hit("login:k"));
+      await step(() => store.rateLimit.refund("login:none"));
+      await step(() => store.rateLimit.hit("login:k", { windowSeconds: 0, max: 1 }));
+      await step(() => store.rateLimit.hit("login:k", { windowSeconds: 60 }));
+    });
+    expect(memory).toEqual(postgres);
+  });
+
+  it("import and export the same way, refusals rolling everything back", async () => {
+    const { memory, postgres } = await onBothStores(async (store, step) => {
+      const [ada, bo, cy, old] = [1, 2, 3, 4].map((n) => id("p", n));
+      const [venture, other] = [id("v", 1), id("v", 2)];
+      await step(() =>
+        store.importCollections(
+          {
+            people: [
+              { id: ada, name: "Ada", status: "active", bigId: bo },
+              { id: bo, name: "Bo", status: "alumni", email: "bo@example.com" },
+            ],
+            ventures: [{ id: venture, name: "Example", founderIds: [ada, bo] }],
+          },
+          { actor: "Import" },
+        ),
+      );
+      await step(() =>
+        store.importCollections({
+          people: [{ id: bo, headline: "Partial", enrichedFields: ["headline"] }],
+        }),
+      );
+      await step(() => store.get("people", bo));
+      await step(() => store.importCollections({ people: [{ id: cy, headline: "No name" }] }));
+      await step(() =>
+        store.importCollections({
+          people: [
+            { id: ada, bigId: bo },
+            { id: bo, bigId: ada },
+          ],
+        }),
+      );
+      await step(() =>
+        store.importCollections({
+          ventures: [{ id: other, name: "Orphan", founderIds: [id("p", 9)] }],
+        }),
+      );
+      await step(() => store.importCollections({ members: [] }));
+      await step(() => store.importCollections({ people: [{ id: "p_BAD", name: "Bad" }] }));
+      await step(() =>
+        store.importCollections({
+          people: [{ id: cy, name: "Twin", status: "active", email: "BO@example.com" }],
+        }),
+      );
+      await step(() =>
+        store.importCollections({
+          people: [
+            {
+              id: old,
+              name: "Old Member",
+              status: "alumni",
+              createdAt: "2025-01-01T00:00:00.000Z",
+              createdBy: "Old Admin",
+              deletedAt: "2026-01-01T00:00:00.000Z",
+              reviewedAt: null,
+              updatedAt: "2026-01-01T00:00:00.000Z",
+              version: 7,
+              claimed: false,
+            },
+          ],
+        }),
+      );
+      await step(() => store.exportAll());
+    });
+    expect(memory).toEqual(postgres);
+  });
+});
