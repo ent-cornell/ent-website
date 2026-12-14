@@ -367,8 +367,10 @@ an applied file changed.
    connection string must ask for TLS (`sslmode=require`).
 3. Set `PORTAL_SESSION_SECRET` and `PORTAL_PASSWORD_HASH`, and optionally
    `PORTAL_ADMIN_PASSWORD_HASH` and `GOOGLE_CLIENT_ID`.
-4. Deploy the project with `portal-api` as its root directory, then check
-   `https://<deployment>/api/portal/health` answers `{"ok":true,"db":true}`.
+4. Deploy the project with `portal-api` as its root directory (`npx vercel deploy --prod` from
+   this folder), then check `https://<deployment>/api/portal/health` answers
+   `{"ok":true,"db":true}`. [`.vercelignore`](.vercelignore) uploads only `api/`, `lib/` and
+   the package and Vercel files, so `.env.local`, tests and dev scripts never leave the machine.
 5. At launch, add the external rewrite of `/api/portal/:path*` to this project in the site's
    root `vercel.json`.
 
