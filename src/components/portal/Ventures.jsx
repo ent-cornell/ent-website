@@ -18,7 +18,12 @@ import {
   statusOf,
 } from "./ventureFilters";
 import { STAGE_OPTIONS, VENTURE_SECTORS, VENTURE_STATUSES } from "./ventureOptions";
-import { ActiveFilters, FilterPopover, VentureFilterFields } from "../VentureFilters";
+import {
+  ActiveFilters,
+  FilterPopover,
+  VentureFilterFields,
+  VentureSearch,
+} from "../VentureFilters";
 import { useVentureFilters } from "../useVentureFilters";
 import "./Ventures.css";
 
@@ -159,12 +164,11 @@ export default function Ventures() {
       )}
 
       <div className="portal-search">
-        <input
-          type="search"
+        <VentureSearch
           aria-label="Search ventures"
           placeholder="Search ventures"
           value={filters.q}
-          onChange={(e) => change({ q: e.target.value })}
+          onSearch={(q) => change({ q })}
         />
         <FilterPopover
           className="portal-venture-filters"

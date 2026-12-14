@@ -14,6 +14,7 @@ import {
 } from "./ventureFilters";
 import * as schema from "../../../portal-api/lib/schema.js";
 import {
+  MAX_PROGRAM_LENGTH,
   MAX_SECTORS,
   PROGRAM_SUGGESTIONS,
   SECTOR_RUBRIC,
@@ -94,6 +95,17 @@ describe("venture filters", () => {
     expect(canClearFilters({ ...all, sort: "name" })).toBe(true);
     expect({ ...filters, ...clearedFilters() }).toEqual({ ...all, q: "lab" });
     expect(clearedFilters(PUBLIC_SORTS).sort).toBe("featured");
+  });
+
+  it("trims a hand-written program, drops an empty one and caps a long one", () => {
+    const program = (value) => readFilters(new URLSearchParams({ program: value })).program;
+    expect(program("  eLab  ")).toBe("eLab");
+    expect(program(" \t ")).toBe("");
+    expect(filterCount(readFilters(new URLSearchParams({ program: "   " })))).toBe(0);
+    expect(MAX_PROGRAM_LENGTH).toBe(schema.SCHEMA.ventures.fields.programs.max);
+    expect(program("x".repeat(500))).toHaveLength(MAX_PROGRAM_LENGTH);
+    // Cut by characters, never in the middle of one.
+    expect(program("😀".repeat(100))).toBe("😀".repeat(MAX_PROGRAM_LENGTH));
   });
 
   it("shows a venture under any of the chosen sectors", () => {

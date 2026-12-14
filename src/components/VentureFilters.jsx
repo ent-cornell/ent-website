@@ -6,11 +6,32 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { clearedFilters, programName, statusLabel } from "./portal/ventureFilters";
 import "./VentureFilters.css";
 
-// Phones get the sheet from the bottom (VentureFilters.css), with the page held still behind it.
+// Phones get the sheet from the bottom (VentureFilters.css), modal, with the page held still
+// behind it. The popup follows the query while it is open, as when a phone turns.
 const PHONE = "(max-width: 600px)";
-// The least room the panel keeps under the button; with less, the page scrolls to show it.
-const MIN_PANEL_HEIGHT = 280;
+// The panel gets this much height when the window has it; with less room under the button, the
+// page scrolls to show it.
+const PANEL_HEIGHT = 420;
 const EDGE = 16;
+
+// The bottom of the site's sticky navbar, which covers the top of the window.
+const navbarBottom = () =>
+  Math.max(0, document.querySelector(".navbar")?.getBoundingClientRect().bottom ?? 0);
+
+// Makes everything on the page but `keep` inert, and returns what undoes it.
+function inertAround(keep) {
+  const changed = [];
+  for (let node = keep[0]; node?.parentElement && node !== document.body;) {
+    const parent = node.parentElement;
+    for (const sibling of parent.children) {
+      if (sibling === node || keep.includes(sibling) || sibling.hasAttribute("inert")) continue;
+      sibling.setAttribute("inert", "");
+      changed.push(sibling);
+    }
+    node = parent;
+  }
+  return () => changed.forEach((element) => element.removeAttribute("inert"));
+}
 
 function FilterPanel({ id, showLabel, canClear, onClear, onClose, buttonRef, children }) {
   const panelRef = useRef(null);
@@ -28,20 +49,39 @@ function FilterPanel({ id, showLabel, canClear, onClear, onClose, buttonRef, chi
     const button = buttonRef.current;
     const backdrop = backdropRef.current;
     const html = document.documentElement;
-    const phone = window.matchMedia?.(PHONE).matches;
     const overflow = html.style.overflow;
-    // The page behind the sheet stays where it is.
-    if (phone) html.style.overflow = "hidden";
-    // Under the button, the panel fits the room left in the window, so its buttons stay in view.
+    const media = window.matchMedia?.(PHONE);
+    let release = null;
+    // Under the button, the panel fits the room left in the window, so its buttons stay in view,
+    // and gets at least PANEL_HEIGHT, or all there is under the navbar in a short window.
     const fit = () => {
       const room = window.innerHeight - panel.getBoundingClientRect().top - EDGE;
-      panel.style.setProperty("--filter-fit", `${Math.max(room, MIN_PANEL_HEIGHT)}px`);
+      const most = window.innerHeight - navbarBottom() - 2 * EDGE;
+      panel.style.setProperty("--filter-fit", `${Math.max(room, Math.min(PANEL_HEIGHT, most))}px`);
     };
-    fit();
+    // A sheet on phones: modal, with the page behind it still and inert. A panel otherwise, which
+    // the page scrolls to show, clear of the navbar, when it has too little room.
+    const layOut = (phone) => {
+      release?.();
+      release = null;
+      html.style.overflow = phone ? "hidden" : overflow;
+      if (phone) {
+        panel.setAttribute("aria-modal", "true");
+        release = inertAround([panel, backdrop]);
+      } else {
+        panel.removeAttribute("aria-modal");
+      }
+      fit();
+      if (phone) return;
+      panel.style.scrollMarginTop = `${navbarBottom() + EDGE}px`;
+      panel.style.scrollMarginBottom = `${EDGE}px`;
+      panel.scrollIntoView({ block: "nearest" });
+    };
+    layOut(Boolean(media?.matches));
     // In place: the page doesn't jump to bring the panel into view, unless it has too little
     // room under the button.
     panel.focus({ preventScroll: true });
-    if (!phone) panel.scrollIntoView({ block: "nearest" });
+    const onMedia = (event) => layOut(event.matches);
     const outside = (target) =>
       target instanceof Node && !panel.contains(target) && !button?.contains(target);
     // A click or tap outside, or Tab past the panel, closes it. The phone's backdrop closes it
@@ -54,18 +94,21 @@ function FilterPanel({ id, showLabel, canClear, onClear, onClose, buttonRef, chi
       event.preventDefault();
       closeToButton();
     };
+    media?.addEventListener?.("change", onMedia);
     document.addEventListener("pointerdown", onPointer);
     document.addEventListener("focusin", onFocus);
     document.addEventListener("keydown", onKey);
     window.addEventListener("resize", fit);
     window.addEventListener("scroll", fit, { passive: true });
     return () => {
+      media?.removeEventListener?.("change", onMedia);
       document.removeEventListener("pointerdown", onPointer);
       document.removeEventListener("focusin", onFocus);
       document.removeEventListener("keydown", onKey);
       window.removeEventListener("resize", fit);
       window.removeEventListener("scroll", fit);
-      if (phone) html.style.overflow = overflow;
+      release?.();
+      html.style.overflow = overflow;
       // Focus that was inside the panel would be lost with it: the button takes it back.
       const current = document.activeElement;
       if (!current || current === document.body || !current.isConnected) button?.focus();
@@ -81,7 +124,7 @@ function FilterPanel({ id, showLabel, canClear, onClear, onClose, buttonRef, chi
         aria-hidden="true"
         onClick={onClose}
       />
-      {/* Not modal: open in place under the button, with no top layer or inert page. */}
+      {/* Opened in place, with no top layer: the effect above makes it modal on phones. */}
       <dialog
         ref={panelRef}
         open
@@ -198,7 +241,8 @@ const asOptions = (values) => values.map((value) => ({ value, label: value }));
 
 /**
  * The popup's fields: sectors (several at once), status, program, hiring and sort. A group
- * with no option is left out. `change` takes the fields that change.
+ * with no option is left out. `change` takes the fields that change, or a function from the
+ * filters to them: each toggle reads the filters as the last change left them.
  */
 export function VentureFilterFields({
   filters,
@@ -218,11 +262,11 @@ export function VentureFilterFields({
           options={asOptions(sectors)}
           isOn={(sector) => filters.sectors.includes(sector)}
           onToggle={(sector) =>
-            change({
-              sectors: filters.sectors.includes(sector)
-                ? filters.sectors.filter((s) => s !== sector)
-                : [...filters.sectors, sector],
-            })
+            change((now) => ({
+              sectors: now.sectors.includes(sector)
+                ? now.sectors.filter((s) => s !== sector)
+                : [...now.sectors, sector],
+            }))
           }
         />
       )}
@@ -231,7 +275,7 @@ export function VentureFilterFields({
           legend="Status"
           options={statuses}
           isOn={(value) => filters.status === value}
-          onToggle={(value) => change({ status: filters.status === value ? "" : value })}
+          onToggle={(value) => change((now) => ({ status: now.status === value ? "" : value }))}
         />
       )}
       {programs.length > 0 && (
@@ -239,7 +283,9 @@ export function VentureFilterFields({
           legend="Program"
           options={asOptions(programs)}
           isOn={(name) => program === name}
-          onToggle={(name) => change({ program: program === name ? "" : name })}
+          onToggle={(name) =>
+            change((now) => ({ program: programName(now.program) === name ? "" : name }))
+          }
         />
       )}
       {showHiring && (
@@ -247,7 +293,7 @@ export function VentureFilterFields({
           legend="Hiring"
           options={[{ value: "hiring", label: "Hiring now" }]}
           isOn={() => filters.hiring}
-          onToggle={() => change({ hiring: !filters.hiring })}
+          onToggle={() => change((now) => ({ hiring: !now.hiring }))}
         />
       )}
       <fieldset className="filter-group">
@@ -279,7 +325,7 @@ export function ActiveFilters({ filters, change, sorts, buttonRef }) {
     ...filters.sectors.map((sector) => ({
       key: `sector-${sector}`,
       label: sector,
-      remove: { sectors: filters.sectors.filter((s) => s !== sector) },
+      remove: (now) => ({ sectors: now.sectors.filter((s) => s !== sector) }),
     })),
     filters.status && {
       key: "status",
@@ -347,5 +393,37 @@ export function ActiveFilters({ filters, change, sorts, buttonRef }) {
         </li>
       )}
     </ul>
+  );
+}
+
+/**
+ * The search box. It keeps what is typed in its own state and writes the address after: the
+ * address changes in a transition, and a box that showed it would drop keys typed quickly.
+ * `value` is the search in the address; when something else changes it, as Back does, the box
+ * follows. Every other prop goes to the input.
+ */
+export function VentureSearch({ value, onSearch, ...input }) {
+  const [text, setText] = useState(value);
+  // The search last written, until the address shows it.
+  const writing = useRef(null);
+
+  useEffect(() => {
+    if (value === writing.current) writing.current = null;
+    else if (writing.current === null) setText(value);
+  }, [value]);
+
+  return (
+    <input
+      {...input}
+      type="search"
+      value={text}
+      onChange={(e) => {
+        const next = e.target.value;
+        setText(next);
+        // The address may already show it, with nothing left to wait for.
+        writing.current = next === value ? null : next;
+        onSearch(next);
+      }}
+    />
   );
 }

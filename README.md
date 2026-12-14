@@ -232,12 +232,19 @@ Both ventures pages, `/studentVentures` and the portal's `/portal/ventures`, fil
 (`src/components/VentureFilters.jsx`). A search box and a Filters button, which shows how many
 filters are on, sit above the list; the filters that are on show under them as small chips, each
 with an × that removes it. The button opens a popup: a panel under it on wide screens, a sheet
-from the bottom on phones (600 px and narrower). Focus moves into it and back to the button when
+from the bottom on phones (600 px and narrower), and it follows that width while open, so turning
+a phone switches between the two. Focus moves into it and back to the button when
 it closes, with Escape, a click outside, × or "Show N ventures"; the filters apply as they change
 and "Show N ventures" counts what is left. On wide screens the panel fits the room under the
-button, and the page scrolls to show it when there is too little. On phones the page behind the
-sheet holds still, and a tap on the dimmed page closes the sheet without reaching the link under
-it. Removing a chip gives focus to the next chip, or to the Filters button after the last one. It offers sectors (several at once), status (active,
+button, with at least 420 px (or all the height under the navbar in a shorter window), and the
+page scrolls to show it when there is too little, keeping its heading clear of the sticky navbar.
+On phones the sheet is modal (`aria-modal`, the rest of the page `inert`), the page behind it
+holds still, and a tap on the dimmed page closes the sheet without reaching the link under
+it. Removing a chip gives focus to the next chip, or to the Filters button after the last one.
+Each choice reads the filters as the last change left them, so two quick clicks both count, and
+the search box keeps what is typed in its own state and writes the address after, so no key is
+lost to typing fast. A program written into the address by hand is trimmed and cut to 60
+characters, an empty one is dropped, and a long chip wraps. It offers sectors (several at once), status (active,
 acquired, closed), program (eLab, Pre-eLab and the other tags the ventures carry), hiring and a
 sort, with Clear all, which keeps the search. On `/studentVentures` the search reads names, one-liners and founders, the
 popup offers only the sectors, statuses, programs and hiring the shown ventures carry (so the

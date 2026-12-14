@@ -227,6 +227,17 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
   it stays in a ring around it, either way round and with some slack; leaving the ring for more
   than half a second or running out of time starts over quietly. While it waits, a drag on the
   portrait doesn't scroll the page. There is still no hint on the page.
+- Fixes to the ventures filters popup. Turning a phone with the sheet open now switches between
+  the sheet and the panel, with the page's scroll lock and the sheet's modal state following.
+  On wide screens the panel's heading stays clear of the sticky navbar when the page scrolls to
+  show it, the panel gets at least 420 px when the window has it (it showed about 141 px of
+  choices in a 640 to 768 px window), or all the height under the navbar in a shorter one. Two
+  quick changes to the same field both count: `change()` in `useVentureFilters.js` also takes a
+  function of the pending filters. A program written into the address by hand is trimmed, cut to
+  60 characters, dropped when empty, and a long chip wraps. The search box keeps what is typed in
+  its own state and writes the address after, so typing fast no longer drops keys. On phones the
+  sheet is modal for screen readers: `aria-modal`, with the rest of the page `inert` while it is
+  open.
 - The ventures filters open in a popup on both ventures pages, so the list keeps the page. On
   `/studentVentures` the row of sector buttons gives way to a search box (names, one-liners,
   founders), a Filters button with how many are on and chips for the filters that are on, each

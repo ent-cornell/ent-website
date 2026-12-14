@@ -181,8 +181,11 @@
   list-style: none;
 }
 .filter-choice {
+  max-width: 100%;
   min-height: 36px;
-  padding: 0 14px;
+  padding: 6px 14px;
+  overflow-wrap: anywhere;
+  text-align: left;
   border: 1.5px solid var(--filter-red);
   border-radius: var(--ent-radius-button);
   background: transparent;
@@ -239,12 +242,20 @@
   padding: 0;
   list-style: none;
 }
+/* A long program from a hand-written address wraps instead of running off the page. */
+.filter-tags li {
+  min-width: 0;
+  max-width: 100%;
+}
 .filter-tag {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  max-width: 100%;
   min-height: 32px;
-  padding: 0 10px 0 14px;
+  padding: 4px 10px 4px 14px;
+  overflow-wrap: anywhere;
+  text-align: left;
   border: 0;
   border-radius: var(--ent-radius-button);
   background: #f3e6e2;

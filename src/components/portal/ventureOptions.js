@@ -12,6 +12,9 @@ export {
 // Up to this many sectors per venture, most important first.
 export const MAX_SECTORS = SCHEMA.ventures.fields.sectors.maxItems;
 
+// The longest program name a venture can list.
+export const MAX_PROGRAM_LENGTH = SCHEMA.ventures.fields.programs.max;
+
 // What each sector covers, shown when a member picks one. A test checks it names every sector.
 export const SECTOR_RUBRIC = {
   AI: "The product's core is machine learning.",

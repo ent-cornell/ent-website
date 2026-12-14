@@ -2,7 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import ReactDOM from "react-dom";
 import "./StudentVentures.css";
 import { studentventures } from "./StudentVenturesData";
-import { ActiveFilters, FilterPopover, VentureFilterFields } from "./VentureFilters";
+import { ActiveFilters, FilterPopover, VentureFilterFields, VentureSearch } from "./VentureFilters";
 import { useVentureFilters } from "./useVentureFilters";
 import {
   canClearFilters,
@@ -419,13 +419,12 @@ export default function StudentVentures() {
       <main className="student-ventures">
         {/* ===== SEARCH AND FILTERS ===== */}
         <div className="ventures-toolbar">
-          <input
-            type="search"
+          <VentureSearch
             className="ventures-search"
             aria-label="Search ventures"
             placeholder="Search by name, idea or founder"
             value={filters.q}
-            onChange={(e) => change({ q: e.target.value })}
+            onSearch={(q) => change({ q })}
           />
           <FilterPopover
             className="ventures-filters"
