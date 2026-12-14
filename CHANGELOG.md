@@ -278,8 +278,9 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
   1200 like the other portraits. An image edit put each person in front of the bright stone
   archway most of the other portraits stand in, and each face was checked against the original
   shot. Each card's `objectPosition` puts the face at the height it has in the other portraits'
-  cards. Evan Xu and JP Coogan were not in the shoot, so their cards show the
-  club's emblem until they add a photo from the portal.
+  cards. Evan Xu was not in the shoot, so the same edit was made from their LinkedIn photo
+  (`EvanXu-Headshot.webp`). JP Coogan was not in it either and has no LinkedIn photo, so their
+  card shows the club's emblem until they add a photo from the portal.
 
 ### Removed
 
@@ -294,6 +295,12 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 
 ### Changed
 
+- The headshots of Christine Zhou, Olivia Buvanova, Jad Alsouss, Lester Larbie and Raghav
+  Singhal stand in the same stone archway as the Xi class's now, made from their earlier photos
+  with the same image edit and kept under the same file names. Christine's and Raghav's cards had
+  shown them small near the bottom of the photo.
+- Graduation years for six Xi members, Elle Bryant's major, and Umang Sharma's involvements and
+  hobbies in `BrothersData.js`.
 - `/brothers` is a grid of square photos, four a row on a wide screen, three on a narrower one
   and two on a phone, with the name under each and one line: the e-board role on the Executive
   Board, elsewhere the major and graduation year ("Information Science '30"), and the card's

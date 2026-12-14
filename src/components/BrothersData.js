@@ -70,7 +70,7 @@ export const eboard = [
       "Cornell Global Business, Claude Builders, Chinese Students Association, SWIB, CSSC",
     hobbies: "Hospitality, Jazz Club, Digital Creation, Ceramic Sculpture",
     image: "/headshots-fall2026/ChristineZhou-HeadshotFA26.webp",
-    style: { objectPosition: "center 90%" },
+    style: { objectPosition: "center 42%" },
   },
   {
     role: "VP Finance",
@@ -127,7 +127,7 @@ export const eboard = [
       "Psych and law research lab, Cornell Ballet Club, Cornell Ethics Team, Social Sorority",
     hobbies: "Music, Pickleball, Fashion, Ballet",
     image: "/headshots/OliviaBuvanova-Headshot.webp",
-    style: { objectPosition: "center 15%" },
+    style: { objectPosition: "center 38%" },
   },
 ];
 
@@ -475,7 +475,7 @@ export const brotherhood = [
         involvement: "Cornell Pickleball Club",
         hobbies: "UFC, Pickleball, Travis Scott, Cooking/Grilling",
         image: "/headshots/JadAlsouss-Headshot.webp",
-        style: { objectPosition: "center 35%" },
+        style: { objectPosition: "center 43%" },
       },
       {
         name: "Melissa Chowdhury",
@@ -620,7 +620,7 @@ export const brotherhood = [
         hobbies: "Basketball, Music, Gym",
         image: "/headshots/LesterLarbie-Headshot.webp",
         extra: "Currently Away",
-        style: { objectPosition: "center 25%" },
+        style: { objectPosition: "center 45%" },
       },
       {
         name: "Shruti Goteti",
@@ -641,7 +641,7 @@ export const brotherhood = [
           "Psych and Law Research Lab, Cornell Ballet Club, Cornell Ethics Team, Social Sorority",
         hobbies: "Music, Pickleball, Fashion, Ballet",
         image: "/headshots/OliviaBuvanova-Headshot.webp",
-        style: { objectPosition: "center 15%" },
+        style: { objectPosition: "center 38%" },
       },
       {
         name: "Christine Zhou",
@@ -652,7 +652,7 @@ export const brotherhood = [
           "Cornell Global Business, Claude Builders, Chinese Students Association, SWIB, CSSC",
         hobbies: "Hospitality, Jazz Club, Digital Creation, Ceramic Sculpture",
         image: "/headshots-fall2026/ChristineZhou-HeadshotFA26.webp",
-        style: { objectPosition: "center 90%" },
+        style: { objectPosition: "center 42%" },
       },
       {
         name: "Jiya Choudhary",
@@ -673,7 +673,7 @@ export const brotherhood = [
           "Founder at Nova, Independent Research, Business Club for Emerging Economies, DysonConnects Mentor, Cornell ECO, Cornell Cricket Club",
         hobbies: "Bollywood, Pickleball, Travelling, Royal Challengers Bengaluru (IPL)",
         image: "/headshots-fall2026/RaghavSinghal-Headshot.webp",
-        style: { objectPosition: "center 40%" },
+        style: { objectPosition: "center 37%" },
       },
     ],
   },
@@ -696,12 +696,15 @@ export const brotherhood = [
       },
       {
         name: "Asa Miller",
+        year: "2030",
         major: "Biology",
         image: "/headshots-fall2026/AsaMiller-HeadshotFA26.webp",
         style: { objectPosition: "center 38%" },
       },
       {
         name: "Elle Bryant",
+        year: "2030",
+        major: "Dyson (Applied Economics and Management)",
         image: "/headshots-fall2026/ElleBryant-HeadshotFA26.webp",
         style: { objectPosition: "center 45%" },
       },
@@ -709,11 +712,12 @@ export const brotherhood = [
         name: "Evan Xu",
         year: "2030",
         major: "Biological Sciences (CALS)",
-        // Not in the fall 2026 headshot shoot: the club's emblem until they add a photo.
-        image: "/emblem.svg",
+        image: "/headshots-fall2026/EvanXu-Headshot.webp",
+        style: { objectPosition: "center 40%" },
       },
       {
         name: "Joshua Espinosa",
+        year: "2029",
         major: "Hotel Administration",
         involvement: "Cornell Equity Research, KKR Scholar",
         image: "/headshots-fall2026/JoshuaEspinosa-HeadshotFA26.webp",
@@ -721,6 +725,7 @@ export const brotherhood = [
       },
       {
         name: "JP Coogan",
+        year: "2029",
         major: "Economics",
         // Not in the fall 2026 headshot shoot: the club's emblem until they add a photo.
         image: "/emblem.svg",
@@ -748,6 +753,7 @@ export const brotherhood = [
       },
       {
         name: "Saghyna Ibraev",
+        year: "2029",
         major: "Engineering",
         image: "/headshots-fall2026/SaghynaIbraev-HeadshotFA26.webp",
         style: { objectPosition: "center 36%" },
@@ -762,6 +768,7 @@ export const brotherhood = [
       },
       {
         name: "Tanvi Saxena",
+        year: "2029",
         major: "Electrical & Computer Engineering",
         involvement: "Cornell Assistive Technology (engineer), EmPRISE Lab (research assistant)",
         image: "/headshots-fall2026/TanviSaxena-HeadshotFA26.webp",
@@ -771,6 +778,9 @@ export const brotherhood = [
         name: "Umang Sharma",
         year: "2030",
         major: "Information Science",
+        involvement: "Cornell Assistive Technologies, Baker House Board, Jdable (Founder & CEO)",
+        hobbies:
+          "Tennis, Golf, Gaming, Photography, Videography, PC Building, Travel, Pickleball, Magic",
         image: "/headshots-fall2026/UmangSharma-HeadshotFA26.webp",
         style: { objectPosition: "center 55%" },
       },
