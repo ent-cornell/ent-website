@@ -237,7 +237,7 @@ export const brotherhood = [
         involvement: "Cornell Bhangra, Engineering World Health",
         hobbies: "Hiking, Travel, Coffee, Food, Dance, Music",
         image: "/headshots-fall2026/AnishaRoy-Headshot.webp",
-        style: { objectPosition: "center 30" },
+        style: { objectPosition: "center 30%" },
       },
       {
         name: "Polly Parsons",

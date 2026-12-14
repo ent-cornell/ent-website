@@ -164,7 +164,8 @@ function plan(person, entries) {
   const emailMatches = emails.length > 0 && emails.every((email) => email === lower(person.email));
   if (emailMatches) patch.showEmailOnSite = true;
   // An e-board member's two entries can show different photos or text (an e-board and a class
-  // card); the portal's one card is fine when it shows what one of them shows.
+  // card). The portal's one card is fine when its text is one entry's and its photo one entry's,
+  // not necessarily the same one: the page already shows both.
   const photo = clean(patch.photo ?? person.photo);
   const photoShown = entries.some((entry) => clean(entry.image) === photo);
   const same = photoShown && entries.some((entry) => !differs(entry, person));

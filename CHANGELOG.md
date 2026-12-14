@@ -26,8 +26,9 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
   with everyone off the site, and `npm run db:brothers-page -- [--dry-run]` brings the static
   page's people into the portal once (matched by email, NetID, then name). It leaves anyone it
   brought in before or who already chose alone, skips alumni, shows an email only when the
-  portal's is the page's, and approves only cards that match the page (spacing and a page "N/A" aside, and either of an
-  e-board member's two entries); the rest wait in Admin,
+  portal's is the page's, and approves only cards whose text matches one of the person's entries on the page and whose
+  photo is one the page shows for them (spacing and a page "N/A" aside; an e-board member has two
+  entries, which can differ); the rest wait in Admin,
   which now shows each card's majors, minors, involvement and hobbies. A member's move from
   alumni back to a listed status, and a delete, take the approval away, and the card's status
   says when an approved card is held back because the person is hidden or alumni. The
@@ -246,6 +247,9 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
   venture starts as active.
 - A Hospitality sector (travel, stays, restaurants, bars, venues and events) in
   `portal-api/lib/schema.js`.
+- Card images in `public/studentbusinesses/` for the ten portal ventures that had no logo: Bryfd,
+  ENT Small Business Collective, Meridies, Oxto, Pareto, Reva, Seven48, SudsWell, Tenet and
+  Wardstone. Each is the logo from the venture's own site, centered on its own colors.
 
 ### Removed
 
@@ -495,6 +499,8 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
   the `/studentVentures` cards drop their caption when the box already shows the name, keep a
   logo shown whole above the caption, and wrap a long name in the caption to two lines instead
   of running it past the card's edge.
+- One brother's photo crop on `/brothers` read `center 30`, which browsers ignore; it is now
+  `center 30%`, as the portal feed already had it.
 - Admin, Accounts no longer offers Remove admin or Disable on the admin's own row, which the
   API always refused; a hint says another admin has to make that change.
 - Portal dialogs (venture, professional, interaction and person) give focus back to the button
