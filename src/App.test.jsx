@@ -12,6 +12,7 @@ const ROUTES = [
   ["/SBC", /small business collective/i],
   ["/recruitment", /fall \d{4}/i],
   ["/brothers", /brothers/i],
+  ["/brothers/nobody-example", /brother not found/i],
   ["/newsletter", /newsletter/i],
   ["/portal", /member portal/i],
 ];

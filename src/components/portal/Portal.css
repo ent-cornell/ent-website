@@ -1037,9 +1037,19 @@ html:has(.portal-dialog[open]) {
   accent-color: #a91c1c;
   max-width: 320px;
 }
+/* The card as /brothers shows it, and beside it the page it opens. */
 .portal-site-preview {
-  max-width: 320px;
+  display: grid;
+  grid-template-columns: minmax(0, 220px) minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+  max-width: 680px;
   margin: 0;
+}
+@media (max-width: 640px) {
+  .portal-site-preview {
+    grid-template-columns: minmax(0, 260px);
+  }
 }
 .portal-site-profile .portal-error {
   margin: 0;

@@ -1,71 +1,54 @@
 import React from "react";
+import { Link } from "react-router-dom";
+import { EMBLEM, cardLine } from "./brothersPage";
 
 const filled = (value) => String(value ?? "").trim() !== "";
-// What a card with no photo shows (brothersFeed.js, the Account page's preview): the club's
-// emblem, shown whole instead of cropped to fill the box like a photo.
-const EMBLEM = "/emblem.svg";
-
-/** A card's labeled line, left out when its value is empty. */
-function Line({ label, children }) {
-  if (!filled(children)) return null;
-  return (
-    <p className="m-line">
-      <span>{label}:</span> {children}
-    </p>
-  );
-}
 
 /**
- * One brother's card on /brothers, also the preview on the portal's Account page. The email
- * line and the Contact button show only when there is an email, and a labeled line only when
- * it has a value.
+ * One brother's card on /brothers, also the preview on the portal's Account page: a square
+ * photo, the name, then the e-board role (on the Executive Board) or the major and year, and the
+ * card's note. With a `slug` the whole card links to the brother's own page (BrotherProfile).
  */
 export default function BrotherCard({
-  role,
   name,
-  email,
-  year,
-  major,
-  minors,
-  involvement,
-  hobbies,
-  image,
-  extra,
+  role,
   showRole = false,
+  major,
+  year,
+  extra,
+  image,
   style,
+  slug,
 }) {
-  return (
-    <article className="m-card">
+  const line = showRole ? role : cardLine(major, year);
+  const body = (
+    <>
       <div className="m-card-media">
+        {/* The name is the card's text, so the photo needs no description of its own. */}
         <img
           src={image}
           style={style}
-          alt={name}
+          alt=""
           loading="lazy"
           className={image === EMBLEM ? "m-card-emblem" : undefined}
         />
       </div>
       <div className="m-card-body">
-        {showRole && (
-          <p className="m-role">
-            <strong>{role}</strong>
-          </p>
-        )}
-        {extra && <p className="member-extra">{extra}</p>}
-        <p className="m-name">
-          <strong>{name}</strong>
-        </p>
-        <p className="m-email-line">{email}</p>
-        <Line label="Year">{year}</Line>
-        <Line label="Major/Minor">{[major, minors].filter(filled).join("; ")}</Line>
-        <Line label="Involvements">{involvement}</Line>
-        <Line label="Hobbies">{hobbies}</Line>
-        {email && (
-          <a className="m-btn" href={`mailto:${email}`}>
-            Contact
-          </a>
-        )}
+        <p className="m-name">{name}</p>
+        {filled(line) && <p className={showRole ? "m-role" : "m-sub"}>{line}</p>}
+        {filled(extra) && <p className="member-extra">{extra}</p>}
       </div>
+    </>
+  );
+  return (
+    <article className="m-card">
+      {slug ? (
+        <Link className="m-card-link" to={`/brothers/${slug}`}>
+          {body}
+        </Link>
+      ) : (
+        body
+      )}
     </article>
   );
 }

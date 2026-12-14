@@ -63,8 +63,9 @@ const byName = (a, b) =>
 // Within a class: the card's class order (siteOrder) first, then cards without one, by name.
 const inClass = (a, b) => a.classOrder - b.classOrder || byName(a, b);
 
-// "Xi" is shown as "Xi Class", the way the page names its classes.
-const classTitle = (name) => (/\bclass$/i.test(name) ? name : `${name} Class`);
+// "Xi" is shown as "Xi Class", the way the page names its classes (also the Account page's
+// preview).
+export const classTitle = (name) => (/\bclass$/i.test(name) ? name : `${name} Class`);
 
 // Oldest class first, as the page lists them (classIndex: Theta before Iota), then names that
 // aren't Greek letters, then people with no class.

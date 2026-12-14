@@ -24,7 +24,13 @@ describe("vercel.json", () => {
     for (const path of ["/api/portal/", "/api/portal/bootstrap/", "/api/other"]) {
       expect(path).not.toMatch(SPA_SOURCE);
     }
-    for (const path of ["/", "/brothers", "/portal/join", "/newsletter/3"]) {
+    for (const path of [
+      "/",
+      "/brothers",
+      "/brothers/ada-example",
+      "/portal/join",
+      "/newsletter/3",
+    ]) {
       expect(path).toMatch(SPA_SOURCE);
     }
   });

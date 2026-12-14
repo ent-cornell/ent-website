@@ -107,111 +107,261 @@
 }
 
 /* ===== card grid ===== */
+/* Square photos: four a row on a wide screen, three on a narrower one, two on a phone. */
 .m-card-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 18px;
-  margin-bottom: 50px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 40px 28px;
+  margin-bottom: 56px;
 }
 
 /* ===== cards ===== */
+/* A square photo, the name and one line under it. The whole card links to the brother's page. */
 .m-card {
-  background: #fff;
-  border: 1px solid var(--border);
+  min-width: 0;
+}
+
+.m-card-link {
+  display: block;
+  color: inherit;
+  text-decoration: none;
   border-radius: var(--ent-radius-card);
-  box-shadow: var(--shadow);
+}
+
+.m-card-link:focus-visible {
+  outline: 3px solid #6e1010;
+  outline-offset: 4px;
+}
+
+.m-card-media {
+  aspect-ratio: 1 / 1;
   overflow: hidden;
-  display: grid;
-  grid-template-rows: 250px auto; /* image then body */
+  border-radius: var(--ent-radius-card);
+  background: #000;
+  box-shadow: 0 2px 10px rgb(0 0 0 / 12%);
 }
 
 .m-card-media img {
   width: 100%;
-  height: 250px;
+  height: 100%;
   object-fit: cover;
   display: block;
-  background: #000;
+  transition: transform 0.35s ease;
 }
 
-/* No photo: the club's emblem, whole and centered. */
-.m-card-media img.m-card-emblem {
+.m-card-link:hover .m-card-media img,
+.m-card-link:focus-visible .m-card-media img {
+  transform: scale(1.04);
+}
+
+/* No photo: the club's emblem, whole and centered on a light ground. */
+.m-card-media img.m-card-emblem,
+.m-profile-photo img.m-card-emblem {
   object-fit: contain;
   box-sizing: border-box;
-  padding: 40px;
+  padding: 22%;
+  background: #f4efee;
 }
 
 .m-card-body {
-  padding: 1rem 1.2rem 1.1rem;
-  font-size: 0.96rem;
-  line-height: 1.2;
+  padding: 0.85rem 0.1rem 0;
+}
 
-  display: flex; /* make body a column flexbox */
-  flex-direction: column;
+.m-name {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.m-card-link:hover .m-name {
+  color: #6e1010;
+}
+
+.m-sub {
+  margin: 0.3rem 0 0;
+  color: #555;
+  font-size: 0.92rem;
+  font-style: italic;
+  line-height: 1.35;
 }
 
 .m-role {
   color: #6e1010;
-  margin: 0 0 0.15rem 0;
-  font-size: 1rem;
-  font-weight: bold;
+  margin: 0.3rem 0 0;
+  font-size: 0.95rem;
+  font-weight: 700;
 }
 
 .member-extra {
   color: #6e1010;
-  margin: 0 0 0.15rem 0;
-  font-size: 1rem;
-  font-weight: bold;
+  margin: 0.25rem 0 0;
+  font-size: 0.9rem;
+  font-weight: 600;
 }
 
-.m-name {
-  margin: 0 0 0.15rem 0;
-  font-size: 1.5rem;
+/* ===== a brother's own page ===== */
+.m-profile-page {
+  max-width: 1100px;
+  min-height: 60vh;
+  padding-top: 2.5rem;
+}
+
+.m-back {
+  display: inline-block;
+  margin-bottom: 2rem;
+  color: #6e1010;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.m-back::before {
+  content: "\2039\00a0";
+}
+
+.m-back:hover {
+  text-decoration: underline;
+}
+
+/* The photo on the left, the details on the right; one column on a phone. */
+.m-profile {
+  display: grid;
+  grid-template-columns: minmax(0, 380px) minmax(0, 1fr);
+  gap: 3rem;
+  align-items: start;
+}
+
+/* The Account page's preview: the details alone, next to the card. */
+.m-profile-text {
+  display: block;
+}
+
+.m-profile-photo {
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
+  border-radius: var(--ent-radius-card);
+  background: #000;
+  box-shadow: var(--shadow);
+}
+
+.m-profile-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.m-profile-name {
+  margin: 0 0 0.4rem;
+  font-family: "Kaisei Opti", serif;
+  font-size: clamp(2rem, 4vw, 2.8rem);
+  line-height: 1.1;
+  color: #6e1010;
+  overflow-wrap: anywhere;
+}
+
+.m-profile-text .m-profile-name {
+  font-size: 1.6rem;
+}
+
+.m-profile-body .m-role {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.m-profile-body .member-extra {
+  margin: 0 0 0.6rem;
+  font-size: 1rem;
+}
+
+.m-profile-class {
+  margin: 0.2rem 0 1.4rem;
+  font-weight: 700;
+  color: #333;
 }
 
 .m-line {
-  margin: 0.3rem 0;
+  margin: 0 0 0.85rem;
   color: #333;
-}
-.m-email-line {
-  padding-bottom: 1rem;
-  margin: 0.15rem 0;
-  color: #333;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 .m-line span {
   font-weight: 700;
 }
 
+.m-line a {
+  color: #6e1010;
+}
+
+.m-profile-note p {
+  line-height: 1.6;
+}
+
 .m-btn {
-  display: block; /* full-width button */
-  width: 100%; /* match card width */
-  text-align: center; /* center the text */
-  margin-top: auto;
+  display: inline-block;
+  margin-top: 0.6rem;
+  padding: 0.6rem 2.6rem;
   background: #6e1010;
   color: #fff;
   text-decoration: none;
-  padding: 0.6rem 0; /* vertical padding only */
+  text-align: center;
   border-radius: var(--ent-radius-button);
   font-family: "Kaisei Opti", serif;
   font-size: 1rem;
   font-weight: 600;
-  box-shadow: 0 -1px 0 var(--border) inset;
 }
+
 .m-btn:hover {
   background: #a91c1c;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .m-card-media img {
+    transition: none;
+  }
+  .m-card-link:hover .m-card-media img,
+  .m-card-link:focus-visible .m-card-media img {
+    transform: none;
+  }
+}
+
 /* ===== responsive ===== */
 
-@media (max-width: 1000px) {
+@media (max-width: 1100px) {
   .m-card-grid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 760px) {
+  .m-card-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 28px 16px;
+  }
+  .m-name {
+    font-size: 1rem;
+  }
+  .m-sub,
+  .m-role,
+  .member-extra {
+    font-size: 0.85rem;
+  }
+  .m-profile {
+    grid-template-columns: 1fr;
+    gap: 1.6rem;
+  }
+  .m-profile-photo {
+    max-width: 340px;
+  }
+  .m-profile-page {
+    padding-top: 1.5rem;
   }
 }
 @media (max-width: 640px) {
-  .m-card-grid {
-    grid-template-columns: 1fr; /* one column, full width */
-  }
   .m-hero-clip {
     height: 220px;
   }
@@ -250,21 +400,5 @@
     height: 3.6rem;
     padding: 0 1rem;
     text-align: center;
-  }
-
-  /* prevent long names/emails from overflowing */
-  .m-name,
-  .m-line,
-  .m-email-line {
-    overflow-wrap: anywhere;
-    word-break: break-word;
-  }
-
-  /* card image slightly shorter so card isn't enormous */
-  .m-card {
-    grid-template-rows: 220px auto;
-  }
-  .m-card-media img {
-    height: 220px;
   }
 }

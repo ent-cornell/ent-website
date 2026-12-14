@@ -1,32 +1,59 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useLayoutEffect } from "react";
+import { useNavigationType } from "react-router-dom";
 import "./Brothers.css";
 import ApplyNowButton from "./ApplyNowButton";
 import BrotherCard from "./BrotherCard";
+import { useBrothersPage } from "./brothersPage";
 
-const visible = (members) => members.filter((m) => !m.hidden);
+/**
+ * /brothers: the Executive Board, then every pledge class, as a grid of square photos with the
+ * name and one line under each. Each card opens the brother's own page (BrotherProfile.jsx).
+ */
+// Where the visitor was on the page when they opened a brother's page, so Back returns there.
+const SPOT = "brothers-scroll";
+
+function remember(value) {
+  try {
+    if (value === null) sessionStorage.removeItem(SPOT);
+    else sessionStorage.setItem(SPOT, String(value));
+  } catch {
+    // Storage can be off (a private window): Back then opens the page at its top.
+  }
+}
+
+function remembered() {
+  try {
+    return Number(sessionStorage.getItem(SPOT)) || 0;
+  } catch {
+    return 0;
+  }
+}
 
 export default function Members() {
-  // The portal's public feed, or the static list when the feed fails or lists nobody. Nothing
-  // shows while it loads, so a member who turned their card off is never shown from the static
-  // list on the way. The feed's code loads only with this page, and the static list only when
-  // it is needed, so neither adds to the download of every other page.
-  const [page, setPage] = useState(null);
+  // The portal's public feed, or the static list when the feed fails or lists nobody
+  // (brothersPage.js). Nothing shows while it loads.
+  const page = useBrothersPage();
+  const arrival = useNavigationType();
 
+  // A brother's page loads now, so a click on a card shows it at once.
   useEffect(() => {
-    let live = true;
-    import("./brothersFeed")
-      .then(({ loadBrothers }) => loadBrothers())
-      .catch(() => null)
-      .then((shown) => shown ?? import("./BrothersData"))
-      .then(({ eboard, brotherhood }) => ({ eboard, brotherhood }))
-      // The static list can't load either only when the site's own files can't: offline, or a
-      // tab opened before a deploy that renamed them. A reload fetches them again.
-      .catch(() => ({ eboard: [], brotherhood: [], failed: true }))
-      .then((shown) => live && setPage(shown));
-    return () => {
-      live = false;
-    };
+    import("./BrotherProfile").catch(() => {});
   }, []);
+
+  // Leaving the page keeps the spot, before the next page opens at its top (ScrollToTop in
+  // App.jsx); coming back with Back, once the cards are there, returns to it once.
+  useLayoutEffect(
+    () => () => {
+      if (window.scrollY > 0) remember(window.scrollY);
+    },
+    [],
+  );
+  useEffect(() => {
+    if (!page) return;
+    const spot = arrival === "POP" ? remembered() : 0;
+    remember(null);
+    if (spot) window.scrollTo(0, spot);
+  }, [page, arrival]);
 
   return (
     <div className="members-page">
@@ -49,12 +76,12 @@ export default function Members() {
           </p>
         )}
         {/* E-BOARD: left out while the portal lists nobody with an e-board role. */}
-        {page && visible(page.eboard).length > 0 && (
+        {page && page.eboard.length > 0 && (
           <>
             <h2 className="m-section-title">EXECUTIVE BOARD</h2>
             <div className="m-card-grid">
-              {visible(page.eboard).map((m, i) => (
-                <BrotherCard key={m.id ?? `e-${i}`} {...m} showRole />
+              {page.eboard.map((m) => (
+                <BrotherCard key={`e-${m.slug}`} {...m} showRole />
               ))}
             </div>
           </>
@@ -66,8 +93,8 @@ export default function Members() {
           <section className="m-class-block" key={group.className ?? gi}>
             <h3 className="m-class-title">{group.className}</h3>
             <div className="m-card-grid">
-              {visible(group.members).map((m, i) => (
-                <BrotherCard key={m.id ?? `${group.className}-${i}`} {...m} />
+              {group.members.map((m) => (
+                <BrotherCard key={m.slug} {...m} />
               ))}
             </div>
           </section>

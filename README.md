@@ -111,6 +111,7 @@ flowchart LR
 | `/SBC`                  | `src/components/SBC.jsx`                   | Small Business Collective, links to [sbc.entcornell.com](https://sbc.entcornell.com) |
 | `/recruitment`          | `src/components/Recruitment.jsx`           | Recruitment timeline, application rounds and FAQ                                     |
 | `/brothers`             | `src/components/Brothers.jsx`              | Executive board, members by pledge class, from the portal's feed                     |
+| `/brothers/:slug`       | `src/components/BrotherProfile.jsx`        | One brother's page, opened from their card on `/brothers`                            |
 | `/newsletter`           | `src/components/Newsletter.jsx`            | Newsletter archive (hidden from the navbar, linked from the footer)                  |
 | `/privacy`              | `src/components/Privacy.jsx`               | What the member portal stores and who sees it (linked from the footer)               |
 | `/new`                  | `src/App.jsx`                              | Old preview link of the redesign; redirects to `/`                                   |
@@ -279,8 +280,8 @@ cached the same way): current members (active, new members and those away) who t
 "Show my profile on entcornell.com" on the portal's Account page and whom an admin approved.
 The Account page says exactly what the card shows (name, photo, pledge class, graduation year,
 majors and minors, campus involvement and hobbies, an e-board role if they hold one, and the
-email only if they choose it), shows a preview of the card (`src/components/BrotherCard.jsx`,
-the page's own card), a choice to show their email and a Contact button, a slider for where the
+email only if they choose it), shows a preview of the card and of the page it opens
+(`src/components/BrotherCard.jsx` and `BrotherDetails.jsx`, the site's own), a choice to show their email and a Contact button, a slider for where the
 photo is cropped (`photoFocus`, 0 for its top to 100 for its bottom) and the card's status: on
 the site, waiting for approval, or off. A new name, pledge class or photo, or turning the email on, sends
 the card back to an admin; turning it off takes it off the page within a few minutes. Admins set
@@ -295,9 +296,20 @@ the Admin page's Pledge classes section (`AdminClasses.jsx`). The details are in
 `src/components/brothersFeed.js`, loaded only with the page, lays the feed out as
 `BrothersData.js` does: the Executive Board first (everyone with a role, by its order then
 name), then every pledge class, oldest first (`classIndex`), people in a class by their class order
-(`siteOrder`) and then by name, and people with no class last under "More brothers". A card shows its note (`siteNote`) as the line above the name, the
-email line and the Contact button only with an email, a photo only from the site's image folders or
-`/api/portal/public/people/<id>/photo`, and the emblem otherwise. `BrothersData.js` is the
+(`siteOrder`) and then by name, and people with no class last under "More brothers". The page is
+a grid of square photos (`BrotherCard.jsx`), four a row on a wide screen, three on a narrower one
+and two on a phone, each with the name and one line under it: the e-board role on the Executive
+Board, elsewhere the major and graduation year ("Information Science '30"), and the card's note
+(`siteNote`) under that. A photo comes only from the site's image folders or
+`/api/portal/public/people/<id>/photo`, and a card with none shows the club's emblem. Each card
+opens the brother's own page, `/brothers/<name>` (`BrotherProfile.jsx`, `BrotherDetails.jsx`):
+the name in lowercase letters and digits joined by hyphens (`brotherSlug` in
+`src/components/brothersPage.js`, so "Abe Zinn-Lippard" is `/brothers/abe-zinn-lippard`), `-2`
+and on for a second brother of the same name. It shows the photo, the e-board role and note,
+the pledge class and graduation year, majors and minors, involvements, hobbies, and the email
+with a Contact button only when the member shows it. It reads the same list as the grid, so a
+member who takes their card off the site loses their page too ("Brother not found"). Back from a
+brother's page returns to the same spot on `/brothers`. `BrothersData.js` is the
 fallback, shown when the portal can't be reached within 8 seconds, answers something unexpected
 or lists nobody. While the feed loads the page shows no cards, so a member who turned their card
 off never shows from the static list on the way. `npm run db:brothers-page` in `portal-api/` brings that
@@ -426,14 +438,14 @@ nobody.
      involvement: "Clubs, teams",
      hobbies: "Hobbies",
      image: "/headshots-fall2026/FirstLast-Headshot.webp",
-     style: { objectPosition: "center 30%" }, // optional: moves the crop up or down
+     style: { objectPosition: "center 30%" }, // optional: moves the square crop up or down
    },
    ```
 
    E-board entries also take a `role`, for example `"VP Recruitment"`.
 
-3. Run `npm run dev` and check the card on `/brothers`. `npm test` fails if the image path
-   doesn't match a file in `public/`.
+3. Run `npm run dev` and check the card on `/brothers` and the page it opens. `npm test` fails
+   if the image path doesn't match a file in `public/`.
 
 To take someone off the page without deleting their details, add `hidden: true` to their
 entry. E-board members are also in their pledge class, so hide both. The portal's directory,

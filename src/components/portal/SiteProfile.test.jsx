@@ -84,9 +84,11 @@ describe("Account, the card on entcornell.com", () => {
     expect(show).toHaveAccessibleDescription(
       /name, photo, pledge class, graduation year, majors and minors, campus involvement and hobbies/,
     );
-    // The preview: the card as the page shows it, the email only once chosen.
+    // The preview: the card as the page shows it and the page it opens, the email only once
+    // chosen.
     const preview = within(section).getByRole("figure", { name: "Preview of your card" });
-    expect(within(preview).getByText("Pat Example")).toBeInTheDocument();
+    expect(within(preview).getByRole("heading", { name: "Pat Example" })).toBeInTheDocument();
+    expect(preview.querySelector(".m-card .m-name")).toHaveTextContent("Pat Example");
     expect(within(preview).queryByRole("link", { name: "Contact" })).not.toBeInTheDocument();
     const save = within(section).getByRole("button", { name: "Save these choices" });
     expect(save).toBeDisabled();
@@ -99,7 +101,7 @@ describe("Account, the card on entcornell.com", () => {
     );
     const focus = within(section).getByLabelText("Photo position");
     fireEvent.change(focus, { target: { value: "30" } });
-    expect(within(preview).getByRole("img").style.objectPosition).toBe("center 30%");
+    expect(preview.querySelector(".m-card img").style.objectPosition).toBe("center 30%");
     await user.click(save);
     expect(
       await screen.findByText("Your choices for entcornell.com are saved."),

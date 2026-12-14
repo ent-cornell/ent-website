@@ -23,6 +23,8 @@ import EventPopUp from "./components/EventPopUp";
 import FoundersHome from "./components/founders/FoundersHome";
 import "./index.css";
 
+// A brother's own page, opened from their card on /brothers: its own download.
+const BrotherProfile = lazy(() => import("./components/BrotherProfile"));
 // Few visitors open the privacy page, so it is its own download too.
 const Privacy = lazy(() => import("./components/Privacy"));
 // Its own download, with the venture options it shares with the portal.
@@ -101,6 +103,14 @@ export default function App() {
           <Route path="/newsletter" element={<Newsletter />} />
           <Route path="/newsletter/:id" element={<NewsletterPage />} />
           <Route path="/brothers" element={<Brothers />} />
+          <Route
+            path="/brothers/:slug"
+            element={
+              <Suspense fallback={null}>
+                <BrotherProfile />
+              </Suspense>
+            }
+          />
           <Route path="/members" element={<Navigate to="/brothers" replace />} />
           <Route path="/recruitment" element={<Recruitment />} />
           <Route

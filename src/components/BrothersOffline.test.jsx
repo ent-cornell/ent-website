@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import Brothers from "./Brothers";
 
@@ -13,7 +14,11 @@ vi.mock("./BrothersData", () => {
 
 describe("Brothers, when its own files can't load", () => {
   it("offers a reload of the page instead of an empty list", async () => {
-    render(<Brothers />);
+    render(
+      <MemoryRouter>
+        <Brothers />
+      </MemoryRouter>,
+    );
     expect(await screen.findByText(/The brotherhood didn't load/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Reload the page" })).toHaveAttribute(
       "href",

@@ -1,5 +1,7 @@
 import { useId, useState } from "react";
 import BrotherCard from "../BrotherCard";
+import BrotherDetails from "../BrotherDetails";
+import { classTitle } from "../brothersFeed";
 import { api, photoUrl, waitMessage } from "./api";
 import { SITE_PERSON_STATUSES } from "../../../portal-api/lib/schema.js";
 import { personSiteStatus } from "./siteApproval";
@@ -55,6 +57,21 @@ export default function SiteProfile({ person, onSaved, onRefresh }) {
     }
   };
 
+  const card = {
+    name: person.name,
+    role: person.siteRole,
+    className: person.pledgeClass ? classTitle(person.pledgeClass) : undefined,
+    email: showEmail ? person.email : undefined,
+    year: person.gradYear ? String(person.gradYear) : undefined,
+    major: person.majors,
+    minors: person.minors,
+    involvement: person.involvement,
+    hobbies: person.hobbies,
+    image: photoUrl(person.photo) ?? "/emblem.svg",
+    extra: person.siteNote,
+    style: { objectPosition: `center ${focus}%` },
+  };
+
   const note = person.hidden
     ? "An admin has hidden your profile, so it doesn't show while it is hidden."
     : SITE_PERSON_STATUSES.includes(person.status)
@@ -79,11 +96,12 @@ export default function SiteProfile({ person, onSaved, onRefresh }) {
       <p id={`${id}-what`} className="portal-site-what">
         Anyone on the internet can see this card on entcornell.com/brothers once an admin approves
         it. It shows your name, photo, pledge class, graduation year, majors and minors, campus
-        involvement and hobbies, and your e-board role if you have one. Your email shows only if you
-        choose it below. Nothing else from your portal profile is shown. A new name, pledge class or
-        photo, or turning your email on, sends the card back to an admin first. Turning it off takes
-        it off the site within a few minutes. The site also keeps a fixed list of brothers that it
-        shows only when it can't reach the portal; if you are on it and want off, ask an admin.
+        involvement and hobbies, and your e-board role if you have one, on the card and on your own
+        page that the card opens. Your email shows only if you choose it below. Nothing else from
+        your portal profile is shown. A new name, pledge class or photo, or turning your email on,
+        sends the card back to an admin first. Turning it off takes it off the site within a few
+        minutes. The site also keeps a fixed list of brothers that it shows only when it can't reach
+        the portal; if you are on it and want off, ask an admin.
       </p>
       {note && <p className="portal-site-what">{note}</p>}
       <label className="portal-check">
@@ -117,21 +135,10 @@ export default function SiteProfile({ person, onSaved, onRefresh }) {
           Your card has no photo yet. Add your headshot in Photo above.
         </p>
       )}
+      {/* The card as /brothers shows it, and the page it opens. */}
       <figure className="portal-site-preview" aria-label="Preview of your card">
-        <BrotherCard
-          name={person.name}
-          role={person.siteRole}
-          showRole={Boolean(person.siteRole)}
-          email={showEmail ? person.email : undefined}
-          year={person.gradYear ? String(person.gradYear) : undefined}
-          major={person.majors}
-          minors={person.minors}
-          involvement={person.involvement}
-          hobbies={person.hobbies}
-          image={photoUrl(person.photo) ?? "/emblem.svg"}
-          extra={person.siteNote}
-          style={{ objectPosition: `center ${focus}%` }}
-        />
+        <BrotherCard {...card} showRole={Boolean(person.siteRole)} />
+        <BrotherDetails {...card} heading="h4" showPhoto={false} />
       </figure>
       {backToAdmin && (
         <p className="portal-site-what">Turning your email on sends your card back to an admin.</p>

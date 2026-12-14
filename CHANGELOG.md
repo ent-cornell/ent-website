@@ -8,6 +8,13 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 
 ### Added
 
+- Every brother on `/brothers` has their own page, `/brothers/<name>` (such as
+  `/brothers/abe-zinn-lippard`), opened by a click on their card: their photo, e-board role and
+  note, pledge class and graduation year, majors and minors, involvements, hobbies, and their
+  email with a Contact button when they show it. Back returns to the same spot on `/brothers`.
+  A member who takes their card off the site loses the page too. The Account page's preview
+  shows the card and the page it opens.
+
 - Member statuses update on their own after each semester. When a pledge class's semester ends
   (Fall on January 1, Spring on June 1, Summer on September 1, in America/New_York), its new
   members become active brothers, and on June 1 of their graduation year current members become
@@ -283,6 +290,12 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 
 ### Changed
 
+- `/brothers` is a grid of square photos, four a row on a wide screen, three on a narrower one
+  and two on a phone, with the name under each and one line: the e-board role on the Executive
+  Board, elsewhere the major and graduation year ("Information Science '30"), and the card's
+  note. The other details moved to each brother's own page, so a card no longer crops a photo to
+  a wide strip or grows with its text. A card with no photo shows the club's emblem on a light
+  background.
 - `/brothers` loads its static list (`BrothersData.js`) only when it falls back to it, when the
   portal can't be reached in time or lists nobody, so the list no longer adds to every page's
   download and the main bundle keeps room under its 500 kB limit as classes are added. When the
