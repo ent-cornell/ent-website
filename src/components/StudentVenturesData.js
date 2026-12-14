@@ -1,7 +1,7 @@
 // Every venture founded by ENT members that the site lists by hand: the Ventures page and the
 // wall of ventures on the home page. The Ventures page also reads the portal's public feed and
-// merges it with this list by name (a venture there fills in or replaces these fields; see
-// studentVenturesFeed.js). Join founders with " & ", written as in BrothersData.js. `link` and
+// merges it with this list by name: a venture there only fills in fields an entry here lacks,
+// and an entry here stays on the page until it is deleted here (see studentVenturesFeed.js). Join founders with " & ", written as in BrothersData.js. `link` and
 // `sectors` are optional. `sectors` takes up to three, most important first, from
 // VENTURE_SECTORS in portal-api/lib/schema.js (portal/ventureOptions.js explains each one);
 // the page's filter bar shows a venture under each of its sectors.

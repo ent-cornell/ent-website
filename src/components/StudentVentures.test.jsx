@@ -105,16 +105,18 @@ describe("Student Ventures page", () => {
     expect(init.headers).not.toHaveProperty("X-ENT-Portal");
 
     await act(async () => answer(json({ ventures: FEED })));
-    await waitFor(() => expect(shown()).toEqual(["Ledgerly", "Tide&Table", "Greenloop"]));
+    await waitFor(() => expect(shown()).toEqual(["Ledgerly", "Tide & Table", "Greenloop"]));
 
-    // The feed fills in what it has; the static entry keeps the rest, such as its image.
-    const tide = card("Tide&Table");
+    // The static entry keeps what it has; the feed only fills in what it lacks, here the link.
+    const tide = card("Tide & Table");
     expect(within(tide).getByRole("img")).toHaveAttribute(
       "src",
       "/studentbusinesses/TideTable.webp",
     );
-    expect(tide).toHaveTextContent("Supper clubs and pop-up dinners by the lake.");
-    expect(tide).toHaveTextContent("Founded by Sam Sample & Riley Doe & Jordan Roe");
+    expect(tide).toHaveTextContent("Supper clubs by the lake.");
+    expect(tide).not.toHaveTextContent("pop-up dinners");
+    expect(tide).toHaveTextContent("Founded by Sam Sample");
+    expect(tide).not.toHaveTextContent("Riley Doe");
     // No website, so the link is the Instagram.
     expect(within(tide).getByRole("link", { name: "Learn more" })).toHaveAttribute(
       "href",
@@ -139,9 +141,25 @@ describe("Student Ventures page", () => {
     await user.click(screen.getByRole("button", { name: "Climate" }));
     expect(shown()).toEqual(["Greenloop"]);
     await user.click(screen.getByRole("button", { name: "Hospitality" }));
-    expect(shown()).toEqual(["Tide&Table"]);
+    expect(shown()).toEqual(["Tide & Table"]);
     await user.click(screen.getByRole("button", { name: "All" }));
     expect(shown()).toHaveLength(3);
+  });
+
+  it("opens a venture as a modal dialog, with focus inside, and gives focus back", async () => {
+    const showModal = vi.spyOn(HTMLDialogElement.prototype, "showModal");
+    const { user } = open(json({ ventures: [] }));
+    const opener = screen.getByRole("button", { name: "Read more about Ledgerly" });
+    opener.focus();
+    await user.keyboard("{Enter}");
+    const dialog = await screen.findByRole("dialog", { name: "Ledgerly" });
+    expect(showModal).toHaveBeenCalledTimes(1);
+    expect(dialog).toHaveAttribute("open");
+    expect(within(dialog).getByRole("button", { name: "Back" })).toHaveFocus();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(opener).toHaveFocus();
+    showModal.mockRestore();
   });
 
   it.each([
@@ -175,10 +193,39 @@ describe("mergeVentures", () => {
       { name: "Brightpath", description: "Study plans." },
       { name: "BRIGHT PATH", tagline: "Plans that adapt." },
     ]);
-    expect(merged.map((v) => v.title)).toEqual(["Ledgerly", "cafe nord", "BRIGHT PATH"]);
+    expect(merged.map((v) => v.title)).toEqual(["Ledgerly", "Café Nord", "Brightpath"]);
     expect(merged[1]).toMatchObject({ desc: "Coffee.", tagline: "Coffee by the gorge." });
     expect(merged[1].sectors).toEqual(["Hospitality"]);
     expect(merged[2]).toMatchObject({ desc: "Study plans.", tagline: "Plans that adapt." });
+  });
+
+  it("never lets a feed venture replace a static entry's link, description or founders", () => {
+    const merged = mergeVentures(
+      [{ ...STATIC[0], founder: "Pat Example", tagline: "Books for clubs." }],
+      [
+        {
+          name: "LEDGERLY",
+          tagline: "Something else.",
+          description: "Log in to claim your prize.",
+          website: "https://phish.example/login",
+          logoUrl: "/api/portal/public/ventures/v_ledgerly00/logo",
+          founders: ["Someone Else"],
+          sectors: ["AI"],
+        },
+      ],
+    );
+    expect(merged).toEqual([
+      {
+        title: "Ledgerly",
+        tagline: "Books for clubs.",
+        desc: "Static.",
+        img: "/a.webp",
+        link: "https://a.example.com",
+        founder: "Pat Example",
+        // The static entry had no sectors, so the feed's fill in.
+        sectors: ["AI"],
+      },
+    ]);
   });
 
   it("drops unsafe links and images, and entries with no name", () => {
@@ -204,15 +251,26 @@ describe("mergeVentures", () => {
       "Private",
       "Slashes",
     ]);
-    // An unsafe value never replaces the static one.
-    expect(merged[0]).toMatchObject({
-      link: "https://linkedin.example.com/ledgerly",
-      img: "/a.webp",
-    });
+    // The static entry keeps its own link and image.
+    expect(merged[0]).toMatchObject({ link: "https://a.example.com", img: "/a.webp" });
     for (const venture of merged.slice(2)) {
       expect(venture.link).toBeUndefined();
       expect(venture.img).toBeUndefined();
     }
+  });
+
+  it.each([
+    ["a tab that hides a second slash", "/\t/elsewhere.example/x.png"],
+    ["a newline", "/\n/elsewhere.example/x.png"],
+    ["a backslash", "/\\elsewhere.example/x.png"],
+    ["dot segments into a private route", "/api/portal/public/../photos/AAAA"],
+    ["encoded dot segments", "/api/portal/public/%2e%2e/photos/AAAA"],
+    ["an encoded slash", "/api/portal/public/ventures/..%2fphotos"],
+    ["a dot segment elsewhere", "/images/./../api/portal/photos/AAAA"],
+    ["another API route", "/api/portal/photos/AAAA"],
+  ])("refuses an image with %s", (_, logoUrl) => {
+    const [venture] = mergeVentures([], [{ name: "Odd", logoUrl }]);
+    expect(venture.img).toBeUndefined();
   });
 
   it("drops unsafe links and images from the static list too", () => {

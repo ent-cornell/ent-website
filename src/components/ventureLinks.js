@@ -12,8 +12,28 @@ export function safeLink(value) {
   }
 }
 
-/** An image path on this site; under /api/ only the public feed's logos. */
+// Whitespace (a browser strips tabs and newlines from a URL), backslashes (read as "/") and
+// encoded dots and slashes: any of them could turn a path into another site or a private route
+// once the browser normalizes it.
+const UNSAFE_PATH = /[\s\\]|%2e|%2f|%5c/i;
+
+/**
+ * An image path on this site, as written: it starts with one "/", has no "." or ".." segment
+ * and nothing a browser would rewrite. Under /api/ only the public feed's logos.
+ */
 export function safeImage(value) {
-  if (typeof value !== "string" || !/^\/[^/\\]/.test(value)) return undefined;
-  return !value.startsWith("/api/") || value.startsWith("/api/portal/public/") ? value : undefined;
+  if (typeof value !== "string" || !/^\/[^/]/.test(value) || UNSAFE_PATH.test(value)) {
+    return undefined;
+  }
+  if (
+    value
+      .split(/[?#]/)[0]
+      .split("/")
+      .some((part) => part === "." || part === "..")
+  ) {
+    return undefined;
+  }
+  return !value.startsWith("/api/") || value.startsWith("/api/portal/public/ventures/")
+    ? value
+    : undefined;
 }

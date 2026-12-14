@@ -330,6 +330,8 @@ body {
   padding: 0;
   border: 0;
   right: auto;
+  bottom: auto;
+  max-width: none;
   color: inherit;
   z-index: 1001;
   position: fixed;
@@ -343,6 +345,11 @@ body {
   border-radius: var(--ent-radius-card);
   box-shadow: 0 30px 70px rgba(0, 0, 0, 0.4);
   will-change: transform;
+}
+
+/* The page's own backdrop (.venture-modal-backdrop) dims the page and fades out on close. */
+.venture-modal::backdrop {
+  background: transparent;
 }
 
 .venture-modal-img {

@@ -203,6 +203,17 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 
 ### Security
 
+- The Student Ventures page no longer lets a portal venture replace a card from
+  `StudentVenturesData.js`: a feed venture with the same name only fills in what the static
+  entry lacks, never its name, description, link or founders, since any member can edit a
+  portal venture without review. The page also refuses image paths with whitespace,
+  backslashes, `.` or `..` segments or encoded dots and slashes, and under `/api/` takes only
+  `/api/portal/public/ventures/`, so no stored value can load an image from another site or a
+  private portal route.
+- A new venture in the portal starts with "Show on entcornell.com" unticked, since the public
+  page names its founders. The checkbox's hint says what becomes public (name, description,
+  links, logo and the founders' names), that changes take a few minutes to show, and that
+  ventures the site listed before the portal stay until the club takes them off.
 - Invite tokens no longer travel in URLs. Invite links are now `/portal/join#invite=…`, so the
   token after `#` never reaches a server; links with `?invite=` still work. The portal takes the
   token out of the address before its first API call, keeps it in the tab's `sessionStorage`
@@ -216,6 +227,9 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 
 ### Fixed
 
+- The Student Ventures modal is a modal dialog for keyboards and screen readers: it opens with
+  `showModal()`, so the page behind it is inert, focus moves to its Back button, Escape and a
+  click outside still close it with its animation, and focus goes back to the card.
 - An invite link opened by a brother already reading with the password is no longer lost on
   the way to `/portal`: the invite note and a Google button show at the top of the portal, and
   the Account page's Google sign-in sends the invite too, so the account joins instead of

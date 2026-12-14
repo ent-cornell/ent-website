@@ -182,11 +182,11 @@ describe("Ventures page", () => {
     }
     // Three is the most.
     expect(within(sectors).getByRole("button", { name: "AI" })).toBeDisabled();
-    // A new venture starts active and on the public page.
+    // A new venture starts active and off the public page, which would name its founders.
     expect(within(form).getByLabelText("Status")).toHaveValue("active");
-    expect(within(form).getByLabelText("Show on entcornell.com")).toBeChecked();
+    expect(within(form).getByLabelText("Show on entcornell.com")).not.toBeChecked();
     expect(within(form).getByLabelText("Show on entcornell.com")).toHaveAccessibleDescription(
-      "The venture then appears on the public Student Ventures page.",
+      /names of its founders.*few minutes.*listed before the portal/,
     );
     // Status says acquired or closed, so the stages stop before them.
     const stage = within(form).getByLabelText("Stage");
@@ -209,7 +209,6 @@ describe("Ventures page", () => {
       sectors: ["Climate", "Consumer goods", "B2B"],
       status: "active",
       stage: "building",
-      showOnSite: true,
       founderIds: ["p_patexample", "p_samexample"],
       programs: ["eLab"],
     });

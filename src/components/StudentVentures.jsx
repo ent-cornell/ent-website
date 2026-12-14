@@ -181,8 +181,23 @@ function VentureCard({ venture, onOpen, cardRef }) {
 
 function VentureModal({ venture, originRect, onClose }) {
   const modalRef = useRef(null);
+  const backRef = useRef(null);
   const [phase, setPhase] = useState("opening"); // "opening" -> "open" -> "closing"
   const closingRef = useRef(false);
+
+  // A modal dialog: the page behind it is inert, focus moves to Back and, once the modal is
+  // gone, back to the card that opened it.
+  useLayoutEffect(() => {
+    const el = modalRef.current;
+    const opener = document.activeElement;
+    if (el && !el.open) el.showModal();
+    backRef.current?.focus();
+    return () => {
+      // Closed before it leaves the page, so the card behind it can take focus again.
+      if (el?.open) el.close?.();
+      if (opener instanceof HTMLElement) opener.focus();
+    };
+  }, []);
 
   // Lock page scroll while the modal is open
   useEffect(() => {
@@ -259,11 +274,20 @@ function VentureModal({ venture, originRect, onClose }) {
   };
 
   useEffect(() => {
+    const el = modalRef.current;
     const onKey = (e) => {
       if (e.key === "Escape") handleClose();
     };
+    // A click outside the modal lands on its ::backdrop, which belongs to the dialog itself.
+    const onBackdrop = (e) => {
+      if (e.target === el) handleClose();
+    };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    el?.addEventListener("click", onBackdrop);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      el?.removeEventListener("click", onBackdrop);
+    };
     // Mount only: handleClose guards itself with closingRef, so the first instance is enough.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -278,12 +302,15 @@ function VentureModal({ venture, originRect, onClose }) {
         tabIndex={-1}
         onClick={handleClose}
       />
+      {/* Escape cancels the dialog: handleClose runs the closing animation instead. */}
       <dialog
-        open
         className="venture-modal"
         ref={modalRef}
-        aria-modal="true"
         aria-label={venture.title}
+        onCancel={(e) => {
+          e.preventDefault();
+          handleClose();
+        }}
       >
         {venture.img && <img src={venture.img} alt={venture.title} className="venture-modal-img" />}
 
@@ -308,7 +335,7 @@ function VentureModal({ venture, originRect, onClose }) {
             </a>
           )}
 
-          <button type="button" className="venture-modal-back" onClick={handleClose}>
+          <button type="button" ref={backRef} className="venture-modal-back" onClick={handleClose}>
             Back
           </button>
         </div>

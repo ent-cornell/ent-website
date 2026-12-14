@@ -11,8 +11,8 @@ import { API_PREFIX } from "../http/request.js";
 import { PHOTO_ID, recordIdPattern } from "../ids.js";
 import { viewFor } from "../serialize.js";
 
-// Browsers keep an answer a minute and the CDN five, so a venture taken off the site leaves it
-// within about five minutes.
+// Browsers keep an answer a minute and the CDN five, so a venture taken off the site leaves the
+// feed within about five minutes (the site's own static list may still show it).
 const PUBLIC_CACHE_CONTROL = "public, max-age=60, s-maxage=300";
 
 // The venture fields the public page gets as they are stored.

@@ -33,10 +33,11 @@ const MAX_FOUNDERS = 10;
 function initialValues(venture, me) {
   const values = {
     sectors: venture ? sectorsOf(venture).filter((s) => VENTURE_SECTORS.includes(s)) : [],
-    // A new venture starts active and on the public page; an edit starts from what is saved.
+    // A new venture starts active and off the public page, which names its founders: someone
+    // has to choose to publish it. An edit starts from what is saved.
     status: venture ? (statusOf(venture) ?? "") : "active",
     stage: STAGE_OPTIONS.some(({ value }) => value === venture?.stage) ? venture.stage : "",
-    showOnSite: venture ? Boolean(venture.showOnSite) : true,
+    showOnSite: Boolean(venture?.showOnSite),
     foundedYear: venture?.foundedYear ? String(venture.foundedYear) : "",
     founderIds: venture ? (venture.founderIds ?? []) : me ? [me.id] : [],
     programs: venture?.programs ?? [],
@@ -584,7 +585,9 @@ export default function VentureForm({ venture, onClose, onDeleted = onClose }) {
             Show on entcornell.com
           </label>
           <span id="portal-venture-on-site" className="portal-form-hint">
-            The venture then appears on the public Student Ventures page.
+            Anyone can then see it on the public Student Ventures page: its name, description,
+            links, logo and the names of its founders. Changes take a few minutes to show there.
+            Ventures the site listed before the portal stay there until the club takes them off.
           </span>
         </div>
 

@@ -151,14 +151,20 @@ Deletes are soft: Admin, Deleted restores them.
 
 `/studentVentures` shows the static list in `src/components/StudentVenturesData.js` at once,
 then reads the portal's public feed (`GET /api/portal/public/ventures`, no session): the
-ventures members marked "Show on entcornell.com" in the portal's venture form, which ticks it
-for a new venture. `src/components/studentVenturesFeed.js` merges the two by name, ignoring
-case, spaces and punctuation: a feed venture fills in or replaces a static one field by field
-(one-liner, description, logo, sectors, founders and link, which is the website, else the
-Instagram, else the LinkedIn), the static entry keeps what the feed lacks, such as its image,
-and ventures only one of them has stay. Only http(s) links and images on the site or under
-`/api/portal/public/` render. If the feed fails or answers something unexpected, the page keeps
-the static list and shows no error. The home page's wall of ventures reads only the static list.
+ventures members marked "Show on entcornell.com" in the portal's venture form, which starts
+unticked for a new venture because the page names its founders. `src/components/studentVenturesFeed.js`
+merges the two by name, ignoring case, spaces and punctuation. The static list wins: any member
+can edit a portal venture without review, so a feed venture with a static entry's name only
+fills in what that entry lacks (one-liner, logo, sectors, founders or link, which is the
+website, else the Instagram, else the LinkedIn) and never replaces its name, description, link
+or founders. Ventures only one of them has stay. So unticking "Show on entcornell.com" takes a
+venture off the page only when it is not in `StudentVenturesData.js`; to take a listed one off,
+delete its entry there. The feed is cached for up to five minutes, so changes take that long to
+show. Only http(s) links render, and only images that are a plain path on the site (no `.` or
+`..` segment, whitespace, backslash or encoded dot or slash) or a logo under
+`/api/portal/public/ventures/`. If the feed fails or answers something unexpected, the page
+keeps the static list and shows no error. A venture opens as a modal dialog: focus moves into
+it, the page behind it is inert, and closing it gives focus back to the card. The home page's wall of ventures reads only the static list.
 
 <table>
   <tr>
@@ -299,7 +305,8 @@ past it stays hidden, so an old season never advertises itself.
    `sectors` come from `VENTURE_SECTORS` in `portal-api/lib/schema.js`, and
    `src/components/portal/ventureOptions.js` says what each one covers. A sector no venture has
    gets no filter button. A member can also add the venture in the portal and tick "Show on
-   entcornell.com": the page then shows it with no change here.
+   entcornell.com": the page then shows it with no change here. An entry here always wins over
+   the portal's, and stays on the page until it is deleted here.
 
 </details>
 

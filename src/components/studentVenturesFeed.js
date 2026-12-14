@@ -33,27 +33,31 @@ function fromFeed(venture) {
 const FIELDS = ["title", "tagline", "desc", "img", "link", "founder", "sectors"];
 
 /**
- * The static ventures, each filled in field by field from the feed venture of the same name,
- * then the feed's other ventures. Only safe links and images are kept.
+ * The static ventures, then the feed's other ventures. A feed venture with the name of a
+ * static one only fills in what the static entry lacks: any member can edit a portal venture
+ * without review, so the feed never replaces a static entry's name, description, link or
+ * founders, and unticking "Show on entcornell.com" doesn't take a static entry off the page.
+ * Only safe links and images are kept.
  */
 export function mergeVentures(staticVentures, feedVentures) {
-  const merged = new Map(staticVentures.map((venture) => [nameKey(venture.title), venture]));
+  const clean = (venture) => ({
+    ...venture,
+    img: safeImage(venture.img),
+    link: safeLink(venture.link),
+  });
+  const merged = new Map(staticVentures.map((venture) => [nameKey(venture.title), clean(venture)]));
   for (const item of feedVentures) {
     if (!item || typeof item !== "object") continue;
-    const venture = fromFeed(item);
+    const venture = clean(fromFeed(item));
     if (!venture.title) continue;
     const key = nameKey(venture.title);
     const known = merged.get(key) ?? {};
     merged.set(
       key,
-      Object.fromEntries(FIELDS.map((field) => [field, venture[field] ?? known[field]])),
+      Object.fromEntries(FIELDS.map((field) => [field, known[field] ?? venture[field]])),
     );
   }
-  return [...merged.values()].map((venture) => ({
-    ...venture,
-    img: safeImage(venture.img),
-    link: safeLink(venture.link),
-  }));
+  return [...merged.values()];
 }
 
 /** The merged list, or null when the feed can't be read: the page keeps the static list. */
