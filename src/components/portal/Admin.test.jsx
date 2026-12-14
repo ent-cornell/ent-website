@@ -2,6 +2,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "../../App";
+import { loadImage, mockCanvas, wordmark } from "../../test/images";
 
 // A fake portal API. Every name, email and id here is made up: the repository is public.
 const ADMIN = {
@@ -436,10 +437,13 @@ describe("Admin entcornell.com", () => {
     const row = screen.getByText("Waiting Labs", { selector: "strong" }).closest("li");
     expect(within(row).getByText(/Founded by Pat Example/)).toBeInTheDocument();
     // The logo the public page would show, so an admin sees it before approving.
-    expect(within(row).getByRole("img", { name: "Waiting Labs logo" })).toHaveAttribute(
-      "src",
-      "/api/portal/photos/WaitingLabsLogo0000000",
-    );
+    const logo = within(row).getByRole("img", { name: "Waiting Labs logo" });
+    expect(logo).toHaveAttribute("src", "/api/portal/photos/WaitingLabsLogo0000000");
+    // Fitted as the cards fit it: a light wordmark on transparency, whole on the dark tile.
+    mockCanvas(wordmark([255, 255, 255, 255]));
+    loadImage(logo, 900, 169);
+    expect(logo).toHaveClass("portal-admin-logo", "is-shown", "is-contain");
+    expect(logo).toHaveStyle({ backgroundColor: "#111111" });
     expect(
       within(row).getByRole("link", { name: "https://v_waiting001.example.com" }),
     ).toHaveAttribute("href", "https://v_waiting001.example.com");

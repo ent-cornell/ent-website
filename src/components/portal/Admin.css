@@ -27,12 +27,14 @@
   font-family: "Kaisei Opti", serif;
   font-size: 1.15rem;
 }
+/* The logo in a 3:2 box, fitted as the venture cards fit it (VentureImage). */
 .portal-admin-logo {
-  width: 36px;
+  --venture-image-pad: 3px;
+  width: 54px;
   height: 36px;
   border-radius: 6px;
-  object-fit: contain;
-  background: #fff;
+  object-fit: cover;
+  background: #f6efe9;
 }
 .portal-admin-meta {
   margin: 0;
