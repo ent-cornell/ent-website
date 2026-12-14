@@ -1,0 +1,11 @@
+# Dependency updates. The portal API (portal-api/) gets one pull request a month that groups its
+# minor and patch updates; major versions arrive one pull request each, to be read before merging.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /portal-api
+    schedule:
+      interval: monthly
+    groups:
+      portal-api-minor-and-patch:
+        update-types: [minor, patch]

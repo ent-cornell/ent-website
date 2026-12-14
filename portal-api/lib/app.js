@@ -6,10 +6,11 @@
 //   const response = await handle(request); // a Web Request in, a Web Response out
 //
 // Dependencies are injected: getStore({ connectionString }) resolves the store, getConfig()
-// returns lib/config.js's result (read once), now() is the clock and google { jwks, issuer }
-// replaces Google's keys in tests.
+// returns lib/config.js's result (read once), now() is the clock, google { jwks, issuer }
+// replaces Google's keys in tests and getBlob() resolves the backups' blob client.
 import { accessError, isAdmin } from "./access.js";
 import { clientIp, hashIp } from "./auth/clientIp.js";
+import { getBlob as defaultGetBlob } from "./blob.js";
 import { SIGNED_OUT, resolvePrincipal } from "./auth/principal.js";
 import { SESSION_COOKIE, clearSessionCookie } from "./auth/session.js";
 import {
@@ -85,6 +86,7 @@ function createContext(request, url, match, deps, config) {
     store: null,
     body: undefined,
     getStore: () => deps.getStore({ connectionString: config.databaseUrl }),
+    getBlob: deps.getBlob,
   };
   let settings = null;
   ctx.settings = () => (settings ??= ctx.store.settings.get());
@@ -175,8 +177,14 @@ function failure(error, request, state, started) {
   });
 }
 
-export function createHandler({ getStore, getConfig, now = () => new Date(), google = {} }) {
-  const deps = { getStore, now, google };
+export function createHandler({
+  getStore,
+  getConfig,
+  now = () => new Date(),
+  google = {},
+  getBlob = defaultGetBlob,
+}) {
+  const deps = { getStore, now, google, getBlob };
   let config = null;
   return async function handle(request) {
     const started = Date.now();

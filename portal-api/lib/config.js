@@ -10,6 +10,8 @@
 //   PORTAL_PUBLIC_URL           the site's address, for invite links
 //   DATABASE_URL                Postgres (required on Vercel, over TLS unless it is on the
 //                               same machine; the local container otherwise)
+//   CRON_SECRET                 what Vercel Cron sends to GET /cron/backup (optional; at
+//                               least 16 characters, or the backup refuses every request)
 import { randomBytes } from "node:crypto";
 import { parsePasswordHash } from "./auth/password.js";
 import { DEFAULT_DATABASE_URL } from "./store/pool.js";
@@ -18,6 +20,7 @@ const DEFAULT_PUBLIC_URL = "https://www.entcornell.com";
 const DEFAULT_ORIGINS = ["https://www.entcornell.com", "https://entcornell.com"];
 const LOCAL_ORIGINS = ["http://localhost:3000", "http://127.0.0.1:3000"];
 const MIN_SECRET_BYTES = 32;
+const MIN_CRON_SECRET_LENGTH = 16;
 
 function normalizeOrigin(value) {
   return value.trim().replace(/\/+$/, "").toLowerCase();
@@ -110,6 +113,7 @@ export function loadConfig(env = process.env) {
     passwordHash: brotherHash,
     adminPasswordHash: passwordHash(read, "PORTAL_ADMIN_PASSWORD_HASH", {}, problems),
     googleClientId: read("GOOGLE_CLIENT_ID") || null,
+    cronSecret: read("CRON_SECRET").length >= MIN_CRON_SECRET_LENGTH ? read("CRON_SECRET") : null,
     allowedOrigins: onVercel ? origins : [...new Set([...origins, ...LOCAL_ORIGINS])],
     publicUrl: (publicUrl?.href ?? DEFAULT_PUBLIC_URL).replace(/\/+$/, ""),
     errors: problems.errors,
