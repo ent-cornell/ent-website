@@ -710,4 +710,18 @@ describe("Admin entcornell.com, brothers", () => {
     expect(call.body).toEqual({ siteRole: "VP Finance", siteRoleOrder: 3 });
     expect(call.init.headers["If-Match"]).toBe("4");
   });
+
+  it("sets the note a brother's card shows and its place in the pledge class", async () => {
+    const { fetch, user } = openAdmin("site", routes());
+    await user.click(await screen.findByRole("button", { name: "Open Cha Brother" }));
+    const dialog = await screen.findByRole("dialog", { name: "Cha Brother" });
+    await user.type(within(dialog).getByLabelText("Card note"), "Currently Away");
+    await user.type(within(dialog).getByLabelText("Order in pledge class"), "2");
+    await user.click(within(dialog).getByRole("button", { name: "Save role" }));
+    await waitFor(() => expect(calls(fetch, "PATCH people/p_changedb01")).toHaveLength(1));
+    expect(calls(fetch, "PATCH people/p_changedb01")[0].body).toEqual({
+      siteNote: "Currently Away",
+      siteOrder: 2,
+    });
+  });
 });

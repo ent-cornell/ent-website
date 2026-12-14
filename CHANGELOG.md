@@ -440,6 +440,11 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 
 ### Fixed
 
+- `/brothers` from the portal's feed kept neither the static page's card notes ("Currently
+  Away", "Director of Alumni Relations") nor its order within each pledge class. Cards now have
+  a note and a place in their class (`siteNote` and `siteOrder`, migration 0012), which admins
+  set in the person dialog, `GET /public/people` sends and the page shows as before, by class
+  order and then name. `npm run db:brothers-page` brings both in from `BrothersData.js`.
 - Sign-in races in the invite link and roster paths. A pending account's invite link now takes
   its use and activates the account in one transaction that holds the account and goes ahead
   only while it is still pending, as a typed code does, so a link and a code sent at once take

@@ -10,8 +10,8 @@
 // hidden or deleted member never shows.
 //
 // A person brings only their card: name, pledge class, graduation year, majors, minors,
-// involvement, hobbies, the e-board role and its order, the photo and where it is cropped, and
-// the email only when they chose to show it (showEmailOnSite). Never their NetID, status, bio,
+// involvement, hobbies, the e-board role and its order, the card's note and its place in the
+// class, the photo and where it is cropped, and the email only when they chose to show it (showEmailOnSite). Never their NetID, status, bio,
 // work, links, big, sources, authors or versions. Only current members show: active, new
 // members and those away, never alumni, hidden or deleted people.
 import { SIGNED_OUT } from "../auth/principal.js";
@@ -137,6 +137,8 @@ const PUBLIC_PERSON_FIELDS = [
   "hobbies",
   "siteRole",
   "siteRoleOrder",
+  "siteNote",
+  "siteOrder",
   "photoFocus",
 ];
 

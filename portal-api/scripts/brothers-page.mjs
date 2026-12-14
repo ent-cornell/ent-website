@@ -9,12 +9,14 @@
 //   showEmailOnSite, only when their portal email is the one the page shows
 //   photoFocus                                      (from style.objectPosition "center 35%")
 //   siteRole and siteRoleOrder                      (e-board entries: the role, the list order)
+//   siteNote                                        (an entry's `extra`, such as "Currently Away")
+//   siteOrder                                       (the entry's place in its class, from 1)
 //   photo                                           (the page's image, only when they have none)
 //   an approval by "brothers page", only when the card the portal would show has the page's
 //   name, class, year, majors, minors, involvement, hobbies and photo; otherwise the card waits
 //   for an admin in Admin, entcornell.com.
 // It is a one-time import: anyone an earlier run brought in, or with any card choice already
-// (shown, email, photo position, role, approval), is left as they are, so a second run never
+// (shown, email, photo position, role, note, class order, approval), is left as they are, so a second run never
 // undoes a member's or an admin's later choice. --dry-run writes nothing.
 // It prints counts and the names of the entries it could not match, left unapproved, left
 // without their email or skipped as not current members: those names come from the public file,
@@ -60,10 +62,16 @@ function entriesOf({ eboard = [], brotherhood = [] }) {
     .filter((entry) => entry && !entry.hidden)
     .forEach((entry, index) => entries.push({ ...entry, siteRoleOrder: index + 1 }));
   for (const group of brotherhood) {
-    for (const entry of group?.members ?? []) {
-      if (entry && !entry.hidden)
-        entries.push({ ...entry, role: undefined, className: group.className ?? "" });
-    }
+    (group?.members ?? [])
+      .filter((entry) => entry && !entry.hidden)
+      .forEach((entry, index) =>
+        entries.push({
+          ...entry,
+          role: undefined,
+          className: group.className ?? "",
+          siteOrder: index + 1,
+        }),
+      );
   }
   return entries;
 }
@@ -106,8 +114,10 @@ function hasCardChoice(person) {
     person.showEmailOnSite ||
     person.siteApprovedAt ||
     clean(person.siteRole) ||
+    clean(person.siteNote) ||
     person.photoFocus != null ||
-    person.siteRoleOrder != null,
+    person.siteRoleOrder != null ||
+    person.siteOrder != null,
   );
 }
 
@@ -145,6 +155,10 @@ function plan(person, entries) {
     patch.siteRole = clean(role.role);
     patch.siteRoleOrder = role.siteRoleOrder;
   }
+  const note = entries.map((entry) => clean(entry.extra)).find(Boolean);
+  if (note) patch.siteNote = note.slice(0, 60);
+  const place = entries.find((entry) => entry.siteOrder != null);
+  if (place) patch.siteOrder = Math.min(place.siteOrder, 999);
   if (!person.photo && isSitePhoto(first.image)) patch.photo = first.image;
   const emails = entries.map((entry) => lower(entry.email)).filter(Boolean);
   const emailMatches = emails.length > 0 && emails.every((email) => email === lower(person.email));

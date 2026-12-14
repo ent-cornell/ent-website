@@ -13,8 +13,9 @@ const STATUS_TEXT = {
 
 /**
  * An admin's controls for a person's card on entcornell.com/brothers, in the person dialog: the
- * e-board role it shows (siteRole) and where it comes in the e-board (siteRoleOrder), with the
- * card's status. Renders nothing for anyone but admins.
+ * e-board role it shows (siteRole) and where it comes in the e-board (siteRoleOrder), the note
+ * the card shows (siteNote) and where it comes in its pledge class (siteOrder), with the card's
+ * status. Renders nothing for anyone but admins.
  */
 export default function AdminSiteRole({ id }) {
   const { isAdmin, peopleById, reload } = usePortal();
@@ -23,6 +24,8 @@ export default function AdminSiteRole({ id }) {
   const [order, setOrder] = useState(
     person?.siteRoleOrder == null ? "" : String(person.siteRoleOrder),
   );
+  const [note, setNote] = useState(person?.siteNote ?? "");
+  const [place, setPlace] = useState(person?.siteOrder == null ? "" : String(person.siteOrder));
   const [error, setError] = useState("");
   const [saved, setSaved] = useState("");
   const [busy, setBusy] = useState(false);
@@ -33,6 +36,9 @@ export default function AdminSiteRole({ id }) {
   if (role.trim() !== (person.siteRole ?? "")) body.siteRole = role.trim();
   const orderValue = order.trim() === "" ? null : Number(order);
   if (orderValue !== (person.siteRoleOrder ?? null)) body.siteRoleOrder = orderValue;
+  if (note.trim() !== (person.siteNote ?? "")) body.siteNote = note.trim();
+  const placeValue = place.trim() === "" ? null : Number(place);
+  if (placeValue !== (person.siteOrder ?? null)) body.siteOrder = placeValue;
   const changed = Object.keys(body).length > 0;
 
   const save = async (e) => {
@@ -84,6 +90,36 @@ export default function AdminSiteRole({ id }) {
           onChange={(e) => setOrder(e.target.value)}
         />
         <small id={`${key}-order-hint`}>Lower numbers come first.</small>
+      </div>
+      <div className="portal-field">
+        <label htmlFor={`${key}-note`}>Card note</label>
+        <input
+          id={`${key}-note`}
+          type="text"
+          maxLength={60}
+          value={note}
+          aria-describedby={`${key}-note-hint`}
+          onChange={(e) => setNote(e.target.value)}
+        />
+        <small id={`${key}-note-hint`}>
+          A short line above the name, such as Currently Away. Leave it empty for none.
+        </small>
+      </div>
+      <div className="portal-field">
+        <label htmlFor={`${key}-place`}>Order in pledge class</label>
+        <input
+          id={`${key}-place`}
+          type="number"
+          inputMode="numeric"
+          min={0}
+          max={999}
+          value={place}
+          aria-describedby={`${key}-place-hint`}
+          onChange={(e) => setPlace(e.target.value)}
+        />
+        <small id={`${key}-place-hint`}>
+          Lower numbers come first. Cards without one come after, by name.
+        </small>
       </div>
       <div className="portal-actions">
         <button type="submit" className="portal-button" disabled={!changed || busy}>

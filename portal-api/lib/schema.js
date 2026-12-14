@@ -260,6 +260,10 @@ export const SCHEMA = {
         adminOnly: true,
       },
       siteRoleOrder: { type: "int", label: "E-board order", min: 0, max: 999, adminOnly: true },
+      // A short line the card shows above the name ("Currently Away"), and where the card comes
+      // in its pledge class, lowest first. Only admins set them.
+      siteNote: { type: "string", label: "Card note on entcornell.com", max: 60, adminOnly: true },
+      siteOrder: { type: "int", label: "Order in pledge class", min: 0, max: 999, adminOnly: true },
       // As for ventures: not a column. A member's change to their name or photo, or turning their
       // email on, takes the approval away (siteApprovalChange); see the README.
       siteApproved: {

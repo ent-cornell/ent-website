@@ -38,6 +38,8 @@ function fromFeed(person) {
     id: text(person.id),
     role: text(person.siteRole),
     roleOrder: order(person.siteRoleOrder),
+    classOrder: order(person.siteOrder),
+    extra: text(person.siteNote),
     name: text(person.name),
     email: email && EMAIL.test(email) ? email : undefined,
     year: Number.isInteger(person.gradYear) ? String(person.gradYear) : undefined,
@@ -58,6 +60,9 @@ const byName = (a, b) =>
   a.name.localeCompare(b.name, "en", { sensitivity: "base" }) ||
   String(a.id ?? "").localeCompare(String(b.id ?? ""));
 
+// Within a class: the card's class order (siteOrder) first, then cards without one, by name.
+const inClass = (a, b) => a.classOrder - b.classOrder || byName(a, b);
+
 // "Xi" is shown as "Xi Class", the way the page names its classes.
 const classTitle = (name) => (/\bclass$/i.test(name) ? name : `${name} Class`);
 
@@ -77,7 +82,7 @@ function compareClasses(a, b) {
 /**
  * The feed's people as the page shows them: { eboard, brotherhood } like BrothersData.js. The
  * e-board is everyone with a role, by its order then name; every person is also in their pledge
- * class, by name. Entries that are not objects, have no name, or repeat an id are dropped.
+ * class, by their class order then name. A card's note (siteNote) is its `extra` line. Entries that are not objects, have no name, or repeat an id are dropped.
  */
 export function feedBrothers(feed) {
   const seen = new Set();
@@ -93,7 +98,7 @@ export function feedBrothers(feed) {
     .filter((person) => person.role)
     .sort((a, b) => a.roleOrder - b.roleOrder || byName(a, b));
   const classes = new Map();
-  for (const person of [...people].sort(byName)) {
+  for (const person of [...people].sort(inClass)) {
     const key = person.pledgeClass ?? "";
     classes.set(key, [...(classes.get(key) ?? []), person]);
   }

@@ -320,6 +320,47 @@ describe("db:brothers-page", () => {
     expect((await db.store.list("people")).map((person) => person.version)).toEqual(versions);
   });
 
+  it("brings in each card's note and its place in the pledge class", async () => {
+    const data = join(folder, "BrothersData.js");
+    await writeFile(
+      data,
+      `
+        export const eboard = [
+          { role: "President", name: "Ann Example", image: "/headshots-fall2026/ann.webp" },
+        ];
+        export const brotherhood = [
+          { className: "Xi Class", members: [
+            { name: "Zed Example", image: "/headshots-fall2026/zed.webp", extra: " Currently Away " },
+            { name: "Gone Example", hidden: true },
+            { name: "Ann Example", image: "/headshots-fall2026/ann.webp",
+              extra: "Director of Examples" },
+          ] },
+        ];
+      `,
+    );
+    const zed = await db.store.create(
+      "people",
+      minimal("people", { name: "Zed Example", pledgeClass: "Xi", status: "away" }),
+    );
+    const ann = await db.store.create(
+      "people",
+      minimal("people", { name: "Ann Example", pledgeClass: "Xi" }),
+    );
+    const run = await script("brothers-page.mjs", ["--data", data]);
+    expect(run).toMatchObject({ code: 0, stderr: "" });
+    expect(run.stdout).toContain("approved: 2");
+    expect(await db.store.get("people", zed.id)).toMatchObject({
+      siteNote: "Currently Away",
+      siteOrder: 1,
+    });
+    expect(await db.store.get("people", ann.id)).toMatchObject({
+      siteNote: "Director of Examples",
+      siteOrder: 2,
+      siteRole: "President",
+      siteRoleOrder: 1,
+    });
+  });
+
   it("approves a card that differs only in spacing or a page N/A, or shows one of a person's two entries", async () => {
     const data = join(folder, "BrothersData.js");
     await writeFile(

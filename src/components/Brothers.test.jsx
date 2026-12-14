@@ -165,6 +165,43 @@ describe("feedBrothers", () => {
     ]);
   });
 
+  it("orders each class by the card's class order, then by name, and shows its note", () => {
+    const { eboard, brotherhood } = feedBrothers([
+      { id: "p_aaaaaaaaaa", name: "Ada Example", pledgeClass: "Xi" },
+      { id: "p_bbbbbbbbbb", name: "Bo Example", pledgeClass: "Xi", siteOrder: 2 },
+      {
+        id: "p_cccccccccc",
+        name: "Cy Example",
+        pledgeClass: "Xi",
+        siteOrder: 1,
+        siteNote: " Currently Away ",
+      },
+      { id: "p_dddddddddd", name: "Dee Example", pledgeClass: "Xi", siteOrder: 2 },
+      { id: "p_eeeeeeeeee", name: "Eve Example", pledgeClass: "Xi", siteOrder: "1" },
+    ]);
+    expect(eboard).toEqual([]);
+    const members = brotherhood[0].members;
+    expect(members.map((m) => m.name)).toEqual([
+      "Cy Example",
+      "Bo Example",
+      "Dee Example",
+      "Ada Example",
+      "Eve Example",
+    ]);
+    expect(members[0].extra).toBe("Currently Away");
+    expect(members[1].extra).toBeUndefined();
+  });
+
+  it("shows a card's note on the page", async () => {
+    open(
+      json({
+        people: [{ id: "p_aaaaaaaaaa", name: "Ada Example", pledgeClass: "Xi", siteNote: "Away" }],
+      }),
+    );
+    await screen.findByRole("heading", { name: "Xi Class" });
+    expect(section("Xi Class").querySelector(".member-extra")).toHaveTextContent("Away");
+  });
+
   it("trusts only site images and the feed's own photo route", () => {
     expect(safePhoto("/headshots-fall2026/a.webp")).toBe("/headshots-fall2026/a.webp");
     expect(safePhoto("/api/portal/public/people/p_aaaaaaaaaa/photo")).toBeDefined();

@@ -36,6 +36,8 @@ async function portal() {
     photoFocus: 30,
     siteRole: "President",
     siteRoleOrder: 1,
+    siteNote: "Director of Examples",
+    siteOrder: 2,
     showEmailOnSite: true,
     ...SHOWN,
   });
@@ -79,6 +81,8 @@ describe("GET /public/people", () => {
           hobbies: "Chess",
           siteRole: "President",
           siteRoleOrder: 1,
+          siteNote: "Director of Examples",
+          siteOrder: 2,
           photoFocus: 30,
           photoUrl: `/api/portal/public/people/${ada.id}/photo`,
           email: "ada@example.com",

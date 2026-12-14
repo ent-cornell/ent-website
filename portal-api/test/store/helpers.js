@@ -95,6 +95,8 @@ export function complete(collection, links = {}) {
       photoFocus: 35,
       siteRole: "Treasurer",
       siteRoleOrder: 4,
+      siteNote: "Currently Away",
+      siteOrder: 3,
       sources,
     },
     ventures: {

@@ -255,12 +255,13 @@ the page's own card), a choice to show their email and a Contact button, a slide
 photo is cropped (`photoFocus`, 0 for its top to 100 for its bottom) and the card's status: on
 the site, waiting for approval, or off. A new name or photo, or turning the email on, sends the
 card back to an admin; turning it off takes it off the page within a few minutes. Admins set
-the e-board role and its order from the person's dialog in the portal (`AdminSiteRole.jsx`).
+the e-board role and its order, the card's note (such as "Currently Away") and its place in the
+pledge class from the person's dialog in the portal (`AdminSiteRole.jsx`).
 `src/components/brothersFeed.js`, loaded only with the page, lays the feed out as
 `BrothersData.js` does: the Executive Board first (everyone with a role, by its order then
-name), then every pledge class, oldest first (`classIndex`), people in a class by name, and
-people with no class last under "More brothers". A card shows the email line and the Contact
-button only with an email, a photo only from the site's image folders or
+name), then every pledge class, oldest first (`classIndex`), people in a class by their class order
+(`siteOrder`) and then by name, and people with no class last under "More brothers". A card shows its note (`siteNote`) as the line above the name, the
+email line and the Contact button only with an email, a photo only from the site's image folders or
 `/api/portal/public/people/<id>/photo`, and the emblem otherwise. `BrothersData.js` is the
 fallback, shown when the portal can't be reached within 8 seconds, answers something unexpected
 or lists nobody. While the feed loads the page shows no cards, so a member who turned their card
