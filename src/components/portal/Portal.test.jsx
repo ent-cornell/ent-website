@@ -560,6 +560,102 @@ describe("Account", () => {
     });
   });
 
+  it("lets a member pick a photo, see it and save it with the version", async () => {
+    const { user, fetch } = open("/portal/account", {
+      "GET auth/session": MEMBER,
+      "GET me": ME,
+      "POST photos": json({ photo: "upload:madeupphoto0000000001" }, 201),
+      "PATCH me/profile": (init) => ({
+        person: { ...ME.person, ...JSON.parse(init.body), version: 4 },
+      }),
+    });
+    const file = new File(["png"], "me.png", { type: "image/png" });
+    await user.upload(await screen.findByLabelText("Add a photo"), file);
+    expect(await screen.findByRole("img", { name: "Preview, not saved yet" })).toHaveAttribute(
+      "src",
+      expect.stringMatching(/^data:image\/png;base64,/),
+    );
+    await user.click(screen.getByRole("button", { name: "Save photo" }));
+    expect(await screen.findByText("Your photo is saved.")).toBeInTheDocument();
+
+    const [upload] = fetch.mock.calls.filter(([url]) => url === "/api/portal/photos");
+    expect(upload[1].body).toBe(file);
+    expect(upload[1].headers["Content-Type"]).toBe("image/png");
+    const [patch] = calls(fetch, "PATCH me/profile");
+    expect(patch.body).toEqual({ photo: "upload:madeupphoto0000000001" });
+    expect(patch.headers["If-Match"]).toBe("3");
+    expect(screen.queryByRole("img", { name: "Preview, not saved yet" })).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Change your photo")).toBeInTheDocument();
+  });
+
+  it("refuses other files and shows the API's problem with a photo", async () => {
+    const { user } = open("/portal/account", {
+      "GET auth/session": MEMBER,
+      "GET me": ME,
+      "POST photos": fail(413, "too_large", "That photo is over 1.5 MB."),
+    });
+    const input = await screen.findByLabelText("Add a photo");
+    await userEvent
+      .setup({ applyAccept: false })
+      .upload(input, new File(["gif"], "me.gif", { type: "image/gif" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Use a WebP, JPEG or PNG image.");
+    expect(input).toHaveAttribute("aria-invalid", "true");
+    expect(screen.queryByRole("button", { name: "Save photo" })).not.toBeInTheDocument();
+
+    await user.upload(input, new File(["jpg"], "me.jpg", { type: "image/jpeg" }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Save photo" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("That photo is over 1.5 MB.");
+  });
+
+  it("saves the photo again after a conflict without uploading it twice", async () => {
+    let tries = 0;
+    const { user, fetch } = open("/portal/account", {
+      "GET auth/session": MEMBER,
+      "GET me": () => ({ ...ME, person: { ...ME.person, version: tries ? 5 : 3 } }),
+      "POST photos": json({ photo: "upload:madeupphoto0000000002" }, 201),
+      "PATCH me/profile": (init) =>
+        tries++ === 0
+          ? fail(409, "version_conflict", "This changed meanwhile.")
+          : { person: { ...ME.person, ...JSON.parse(init.body), version: 6 } },
+    });
+    await user.upload(
+      await screen.findByLabelText("Add a photo"),
+      new File(["webp"], "me.webp", { type: "image/webp" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Save photo" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/changed somewhere else/);
+    await user.click(screen.getByRole("button", { name: "Save photo" }));
+    expect(await screen.findByText("Your photo is saved.")).toBeInTheDocument();
+
+    expect(fetch.mock.calls.filter(([url]) => url === "/api/portal/photos")).toHaveLength(1);
+    const [first, second] = calls(fetch, "PATCH me/profile");
+    expect(first.headers["If-Match"]).toBe("3");
+    expect(second.headers["If-Match"]).toBe("5");
+    expect(second.body).toEqual({ photo: "upload:madeupphoto0000000002" });
+  });
+
+  it("lets a member without a profile add a photo once it exists", async () => {
+    const created = { ...ME.person, enrichedFields: [], version: 1 };
+    const { user, fetch } = open("/portal/account", {
+      "GET auth/session": MEMBER,
+      "GET me": { account: account("active", { personId: null }), person: null },
+      "POST me/profile": json({ account: account("active"), person: created }, 201),
+      "POST photos": json({ photo: "upload:madeupphoto0000000003" }, 201),
+      "PATCH me/profile": (init) => ({ person: { ...created, ...JSON.parse(init.body) } }),
+    });
+    expect(await screen.findByText(/don't have a profile yet/)).toBeInTheDocument();
+    expect(screen.queryByLabelText("Add a photo")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Add my profile" }));
+    await user.upload(
+      await screen.findByLabelText("Add a photo"),
+      new File(["png"], "me.png", { type: "image/png" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Save photo" }));
+    expect(await screen.findByText("Your photo is saved.")).toBeInTheDocument();
+    expect(calls(fetch, "PATCH me/profile")[0].headers["If-Match"]).toBe("1");
+  });
+
   it("offers Google sign-in to the brother password", async () => {
     mockGoogle();
     const { user, fetch } = open("/portal/account", {

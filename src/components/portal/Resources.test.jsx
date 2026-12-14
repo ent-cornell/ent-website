@@ -15,6 +15,7 @@ const SESSION = {
 };
 const MEMBER = { ...SESSION, kind: "account" };
 const READER = { ...SESSION, kind: "password", role: "reader", account: null };
+const ADMIN = { ...MEMBER, role: "admin", account: { ...SESSION.account, role: "admin" } };
 const resource = (id, title, category, extra = {}) => ({
   id,
   title,
@@ -164,5 +165,98 @@ describe("Resources", () => {
     await user.click(screen.getByRole("button", { name: "Add" }));
     expect(await screen.findByText("not a link")).toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent("Check the resource.");
+  });
+
+  it("lets a member edit a resource, sending only what changed", async () => {
+    let resources = RESOURCES;
+    const { fetch, user } = openResources(MEMBER, {
+      "GET bootstrap": () => json(bootstrap(resources)),
+      "PATCH resources/r_deckguide0": (init) => {
+        const item = { ...RESOURCES[0], ...JSON.parse(init.body), version: 2 };
+        resources = [item, ...RESOURCES.slice(1)];
+        return { item };
+      },
+    });
+    await user.click(await screen.findByRole("button", { name: "Edit Deck guide" }));
+    const form = screen.getByRole("heading", { name: "Edit Deck guide" }).parentElement;
+    expect(within(form).getByLabelText("Title")).toHaveFocus();
+    expect(within(form).getByLabelText("Link")).toHaveValue("https://www.example.com/deck");
+    expect(within(form).getByLabelText("Tags")).toHaveValue("decks, seed");
+    expect(within(form).queryByRole("button", { name: "Delete" })).toBeNull();
+
+    await user.clear(within(form).getByLabelText("Link"));
+    await user.clear(within(form).getByLabelText("Description"));
+    await user.type(within(form).getByLabelText("Description"), "Twelve slides now.");
+    await user.click(within(form).getByLabelText("Pin it to the top"));
+    await user.click(within(form).getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByText("Saved Deck guide.")).toBeInTheDocument();
+    const patch = fetch.mock.calls.find(([, init]) => init.method === "PATCH");
+    expect(patch[0]).toBe("/api/portal/resources/r_deckguide0");
+    expect(patch[1].headers["If-Match"]).toBe("1");
+    expect(JSON.parse(patch[1].body)).toEqual({
+      url: null,
+      description: "Twelve slides now.",
+      pinned: true,
+    });
+    expect(screen.queryByRole("heading", { name: "Edit Deck guide" })).toBeNull();
+    expect(screen.getByText("Twelve slides now.")).toBeInTheDocument();
+  });
+
+  it("keeps what was typed when someone else saved first", async () => {
+    let resources = RESOURCES;
+    let tries = 0;
+    const { fetch, user } = openResources(MEMBER, {
+      "GET bootstrap": () => json(bootstrap(resources)),
+      "PATCH resources/r_safenotes0": (init) => {
+        if (tries++ === 0) {
+          resources = RESOURCES.map((r) =>
+            r.id === "r_safenotes0" ? { ...r, tags: ["seed", "legal"], version: 4 } : r,
+          );
+          return json({ error: { code: "version_conflict", message: "Changed." } }, 409);
+        }
+        return { item: { ...resources[1], ...JSON.parse(init.body), version: 5 } };
+      },
+    });
+    await user.click(await screen.findByRole("button", { name: "Edit SAFE notes explained" }));
+    await user.type(screen.getByLabelText("Description"), "Post-money SAFEs.");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Someone saved this resource while you were editing. Save again to keep your changes.",
+    );
+    expect(screen.getByLabelText("Description")).toHaveValue("Post-money SAFEs.");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Saved SAFE notes explained.")).toBeInTheDocument();
+
+    const patches = fetch.mock.calls.filter(([, init]) => init.method === "PATCH");
+    expect(patches.map(([, init]) => JSON.parse(init.body))).toEqual([
+      { description: "Post-money SAFEs." },
+      { description: "Post-money SAFEs." },
+    ]);
+    expect(patches.map(([, init]) => init.headers["If-Match"])).toEqual(["1", "4"]);
+  });
+
+  it("lets an admin delete a resource after asking", async () => {
+    let resources = RESOURCES;
+    const { fetch, user } = openResources(ADMIN, {
+      "GET bootstrap": () => json(bootstrap(resources)),
+      "DELETE resources/r_nmeweek100": () => {
+        resources = RESOURCES.filter((r) => r.id !== "r_nmeweek100");
+        return { ok: true };
+      },
+    });
+    await user.click(await screen.findByRole("button", { name: "Edit NME week one" }));
+    await user.click(screen.getByRole("button", { name: "Delete" }));
+    const question = screen.getByRole("group", {
+      name: "Delete NME week one? An admin can restore it from Admin, Deleted.",
+    });
+    await user.click(within(question).getByRole("button", { name: "Cancel" }));
+    expect(fetch.mock.calls.some(([, init]) => init.method === "DELETE")).toBe(false);
+
+    await user.click(screen.getByRole("button", { name: "Delete" }));
+    await user.click(screen.getByRole("button", { name: "Yes, delete" }));
+    expect(await screen.findByText("Deleted NME week one.")).toBeInTheDocument();
+    expect(screen.getByText("3 resources")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Yes, delete" })).toBeNull();
   });
 });

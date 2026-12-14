@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import { SCHEMA } from "../../../portal-api/lib/schema.js";
 import { api, waitMessage } from "./api";
 import GoogleSignIn from "./GoogleSignIn";
@@ -242,6 +242,109 @@ function ProfileForm({ person, start, onSaved, onCancel }) {
   );
 }
 
+const PHOTO_TYPES = ["image/webp", "image/jpeg", "image/png"];
+const MAX_PHOTO_BYTES = 1_500_000;
+
+/** The member's own photo: pick an image, see it, then save it to the profile. */
+function PhotoField({ person, onSaved, onRefresh }) {
+  const [file, setFile] = useState(null);
+  const [preview, setPreview] = useState(null);
+  // The picked image once uploaded ("upload:<id>"), so saving again doesn't send it twice.
+  const [uploaded, setUploaded] = useState(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const id = useId();
+
+  const reset = () => {
+    setFile(null);
+    setPreview(null);
+    setUploaded(null);
+    setError("");
+  };
+
+  const pick = (e) => {
+    const picked = e.target.files?.[0];
+    e.target.value = "";
+    if (!picked) return;
+    reset();
+    if (!PHOTO_TYPES.includes(picked.type)) {
+      setError("Use a WebP, JPEG or PNG image.");
+      return;
+    }
+    if (picked.size > MAX_PHOTO_BYTES) {
+      setError("That image is over 1.5 MB. Try a smaller one.");
+      return;
+    }
+    setFile(picked);
+    const reader = new FileReader();
+    reader.onload = () => setPreview(reader.result);
+    reader.readAsDataURL(picked);
+  };
+
+  const save = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      const photo = uploaded ?? (await api.upload("photos", file)).photo;
+      setUploaded(photo);
+      const result = await api.patch("me/profile", { photo }, { version: person.version });
+      reset();
+      onSaved(result);
+    } catch (err) {
+      if (err.code === "version_conflict") {
+        // Saved somewhere else meanwhile: take the newest version and keep the picked photo.
+        const fresh = await api.get("me").catch(() => null);
+        if (fresh?.person) onRefresh(fresh);
+        setError("Your profile changed somewhere else. Save again to use this photo.");
+      } else {
+        setError(err.fields?.photo ?? messageFor(err));
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="portal-photo" aria-labelledby={`${id}-heading`}>
+      <h3 id={`${id}-heading`}>Photo</h3>
+      {preview && (
+        <img className="portal-photo-preview" src={preview} alt="Preview, not saved yet" />
+      )}
+      <label htmlFor={`${id}-file`}>{person.photo ? "Change your photo" : "Add a photo"}</label>
+      <input
+        id={`${id}-file`}
+        type="file"
+        accept={PHOTO_TYPES.join(",")}
+        disabled={busy}
+        aria-describedby={[`${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ")}
+        aria-invalid={error ? true : undefined}
+        onChange={pick}
+      />
+      <small id={`${id}-hint`}>A WebP, JPEG or PNG image, up to 1.5 MB.</small>
+      {file && (
+        <div className="portal-photo-actions">
+          <button type="button" className="portal-button" disabled={busy} onClick={save}>
+            {busy ? "Saving..." : "Save photo"}
+          </button>
+          <button
+            type="button"
+            className="portal-button is-outline"
+            disabled={busy}
+            onClick={reset}
+          >
+            Cancel
+          </button>
+        </div>
+      )}
+      {error && (
+        <p id={`${id}-error`} className="portal-error" role="alert">
+          {error}
+        </p>
+      )}
+    </section>
+  );
+}
+
 // A member signed in with Google: their own profile, from GET /me.
 function MemberProfile() {
   const { data, reload } = usePortal();
@@ -270,9 +373,11 @@ function MemberProfile() {
   }
   if (!me) return <p className="portal-intro">Loading your profile...</p>;
 
+  const refresh = (result) =>
+    setMe((current) => ({ account: result.account ?? current.account, person: result.person }));
   // Each change also refreshes the directory, so it shows the new profile too.
   const saved = (result, message) => {
-    setMe((current) => ({ account: result.account ?? current.account, person: result.person }));
+    refresh(result);
     setEditing(false);
     setNotice(message);
     reload();
@@ -339,6 +444,11 @@ function MemberProfile() {
             <Avatar person={shown} />
             <h2>{shown.name}</h2>
           </div>
+          <PhotoField
+            person={person}
+            onSaved={(result) => saved(result, "Your photo is saved.")}
+            onRefresh={refresh}
+          />
           <PersonDetails person={shown} />
           <button
             type="button"

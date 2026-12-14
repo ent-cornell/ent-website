@@ -145,6 +145,14 @@
   color: #6e5856;
   font-size: 0.9rem;
 }
+/* Edit, for members: at the end of an interaction's date line and atop a professional. */
+.portal-interaction-when .portal-edit {
+  margin-left: auto;
+  font-size: 0.9rem;
+}
+.portal-contact-body > .portal-edit {
+  min-height: 44px;
+}
 .portal-interaction h4 {
   margin: 8px 0 0;
   font-family: "Kaisei Opti", serif;

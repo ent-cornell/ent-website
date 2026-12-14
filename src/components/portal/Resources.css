@@ -27,6 +27,11 @@
   display: none;
 }
 
+.portal-resource .portal-edit {
+  min-height: 44px;
+  font-size: 0.9rem;
+}
+
 .portal-resource-added {
   display: block;
 }

@@ -793,6 +793,83 @@ html:has(.portal-dialog[open]) {
   font-size: 0.92rem;
   font-weight: 400;
 }
+/* An admin's delete under an edit form, and the question it asks first. */
+.portal-delete {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  margin-top: 8px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.portal .portal-delete.is-asking {
+  min-width: 0;
+  margin: 8px 0 0;
+  padding: 18px 0 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+.portal .portal-delete legend {
+  float: left;
+  width: 100%;
+  margin: 0 0 10px;
+  padding: 0;
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.portal-delete p {
+  margin: 0;
+  line-height: 1.5;
+}
+.portal-delete-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.portal-button.portal-delete-button:not(.is-outline) {
+  border-color: #a91c1c;
+  background: #a91c1c;
+}
+.portal-button.portal-delete-button:not(.is-outline):hover {
+  background: #6e1010;
+}
+.portal-delete .portal-delete-error {
+  color: #a91c1c;
+  font-size: 0.92rem;
+}
+.portal-delete-error:empty {
+  display: none;
+}
+/* A member's own photo on the account page. */
+.portal-photo {
+  display: grid;
+  gap: 12px;
+  max-width: 640px;
+  margin: 24px 0;
+}
+.portal-photo h3 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+.portal-photo-preview {
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #f3e6e2;
+}
+.portal-photo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.portal-photo .portal-error {
+  margin: 0;
+  color: #a91c1c;
+  font-size: 0.92rem;
+}
 /* "Open to": the checkboxes wrap, and its legend reads like the other labels. */
 .portal-form .portal-checks {
   display: flex;

@@ -106,12 +106,23 @@ function Brothers({ ids }) {
   );
 }
 
-function Interaction({ interaction, contacts }) {
+function Interaction({ interaction, contacts, onEdit }) {
+  const { canWrite } = usePortal();
   return (
     <li className="portal-interaction">
       <p className="portal-interaction-when">
         <time dateTime={interaction.date}>{formatDate(interaction.date)}</time>
         <span className="portal-tag">{optionLabel(INTERACTION_TYPES, interaction.type)}</span>
+        {canWrite && (
+          <button
+            type="button"
+            className="portal-link portal-edit"
+            aria-label={`Edit ${interaction.title}`}
+            onClick={() => onEdit(interaction)}
+          >
+            Edit
+          </button>
+        )}
       </p>
       <h4>{interaction.title}</h4>
       {(interaction.organization || contacts?.length > 0) && (
@@ -143,7 +154,7 @@ function Interaction({ interaction, contacts }) {
   );
 }
 
-function Contact({ entry, open, onLog }) {
+function Contact({ entry, open, onLog, onEdit }) {
   const { canWrite } = usePortal();
   const { contact, interactions, brotherIds } = entry;
   const rows = [
@@ -179,6 +190,16 @@ function Contact({ entry, open, onLog }) {
           </span>
         </summary>
         <div className="portal-contact-body">
+          {canWrite && (
+            <button
+              type="button"
+              className="portal-link portal-edit"
+              aria-label={`Edit ${contact.name}`}
+              onClick={() => onEdit("contacts", contact)}
+            >
+              Edit
+            </button>
+          )}
           {rows.length > 0 && (
             <dl>
               {rows.map(([label, value]) => (
@@ -219,7 +240,11 @@ function Contact({ entry, open, onLog }) {
           {interactions.length > 0 ? (
             <ol className="portal-interactions">
               {interactions.map((interaction) => (
-                <Interaction key={interaction.id} interaction={interaction} />
+                <Interaction
+                  key={interaction.id}
+                  interaction={interaction}
+                  onEdit={(item) => onEdit("interactions", item)}
+                />
               ))}
             </ol>
           ) : (
@@ -320,8 +345,21 @@ export default function Professionals() {
       },
     });
   const add = () => setForm({ collection: "contacts", start: { ownerIds: me ? [me.id] : [] } });
+  const edit = (collection, record) => {
+    setNotice("");
+    setForm({ collection, id: record.id });
+  };
+  // An edit reads the record from the data each time, so a reload brings its newest version.
+  const editing = form?.id ? data[form.collection].find((record) => record.id === form.id) : null;
+  const nameOf = (item) => (form.collection === "contacts" ? item.name : `"${item.title}"`);
   const saved = (item) => {
-    setNotice(form.collection === "contacts" ? `Added ${item.name}.` : `Logged "${item.title}".`);
+    if (form.id) setNotice(`Saved ${nameOf(item)}.`);
+    else
+      setNotice(form.collection === "contacts" ? `Added ${item.name}.` : `Logged "${item.title}".`);
+    setForm(null);
+  };
+  const deleted = () => {
+    setNotice(`Deleted ${nameOf(editing)}.`);
     setForm(null);
   };
 
@@ -455,6 +493,7 @@ export default function Professionals() {
                 entry={entry}
                 open={results.length === 1}
                 onLog={log}
+                onEdit={edit}
               />
             ))}
           </ul>
@@ -471,6 +510,7 @@ export default function Professionals() {
               <Interaction
                 key={interaction.id}
                 interaction={interaction}
+                onEdit={(item) => edit("interactions", item)}
                 contacts={(interaction.contactIds ?? [])
                   .map((id) => contactsById.get(id))
                   .filter(Boolean)}
@@ -485,12 +525,15 @@ export default function Professionals() {
         </>
       )}
 
-      {form && (
+      {form && (!form.id || editing) && (
         <RecordForm
+          key={form.id ?? form.collection}
           collection={form.collection}
+          record={editing}
           start={form.start}
           onClose={() => setForm(null)}
           onSaved={saved}
+          onDeleted={deleted}
         />
       )}
     </>
