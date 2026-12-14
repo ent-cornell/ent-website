@@ -432,6 +432,52 @@ describe("usePortal", () => {
     expect(within(dialog).queryByRole("link", { name: /email/i })).not.toBeInTheDocument();
   });
 
+  it("lets an admin delete a person from their profile, after saying what it does", async () => {
+    let people = BOOTSTRAP.people;
+    const fetch = mockApi({
+      "GET auth/session": ADMIN,
+      "GET bootstrap": () => ({ ...BOOTSTRAP, people }),
+      "DELETE people/p_samexample": () => {
+        people = people.filter((p) => p.id !== "p_samexample");
+        return { ok: true };
+      },
+    });
+    const user = userEvent.setup();
+    render(
+      <PortalProvider>
+        <Probe />
+      </PortalProvider>,
+    );
+    await screen.findByText("write true, admin true, me none");
+    await user.click(screen.getByRole("button", { name: "Open" }));
+    const dialog = await screen.findByRole("dialog", { name: "Pat Example" });
+    await user.click(within(dialog).getByRole("button", { name: /Sam Sample/ }));
+    await within(dialog).findByRole("heading", { name: "Sam Sample" });
+    await user.click(within(dialog).getByRole("button", { name: "Delete" }));
+    const question = within(dialog).getByRole("group", {
+      name: "Delete Sam Sample? An admin can restore it from Admin, Deleted.",
+    });
+    expect(question).toHaveAccessibleDescription(
+      /No brother sees the profile.*account linked to it stays active.*disable the account in Admin, Accounts/,
+    );
+    await user.click(within(question).getByRole("button", { name: "Yes, delete" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(sent(fetch, "DELETE people/p_samexample").init.headers["X-ENT-Portal"]).toBe("1");
+  });
+
+  it("shows no Delete on a profile to members", async () => {
+    mockApi({ "GET auth/session": MEMBER, "GET bootstrap": BOOTSTRAP });
+    render(
+      <PortalProvider>
+        <Probe />
+      </PortalProvider>,
+    );
+    await screen.findByText("write true, admin false, me Pat Example");
+    await userEvent.setup().click(screen.getByRole("button", { name: "Open" }));
+    const dialog = await screen.findByRole("dialog", { name: "Pat Example" });
+    expect(within(dialog).queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
+  });
+
   it("only reads with the brother password", async () => {
     mockApi({ "GET auth/session": READER, "GET bootstrap": BOOTSTRAP });
     render(

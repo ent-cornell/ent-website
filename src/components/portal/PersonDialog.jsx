@@ -1,6 +1,15 @@
 import { useEffect, useRef } from "react";
+import DeleteRecord from "./DeleteRecord";
 import PersonDetails, { Avatar } from "./PersonDetails";
 import { useModalDialog } from "./useModalDialog";
+
+// What deleting a profile does beyond hiding it (portal-api: DELETE /people/:id is a soft delete,
+// and an account linked to a deleted person counts as having no profile).
+const DELETE_NOTE =
+  "No brother sees the profile from then on, and their name leaves the founders of their " +
+  "ventures (one with no other founder can then be changed by any member). An account linked to " +
+  "it stays active with no profile and could make a new one: to shut them out, also disable the " +
+  "account in Admin, Accounts.";
 
 // `matches` are the people with the most in common: [{ person, shared }].
 export default function PersonDialog({ person, matches = [], onOpen, onClose }) {
@@ -49,6 +58,16 @@ export default function PersonDialog({ person, matches = [], onOpen, onClose }) 
               ))}
             </ul>
           </section>
+        )}
+        {/* Admins only: DeleteRecord renders nothing for anyone else. */}
+        {person.id && (
+          <DeleteRecord
+            collection="people"
+            id={person.id}
+            label={person.name}
+            note={DELETE_NOTE}
+            onDeleted={onClose}
+          />
         )}
       </div>
     </dialog>

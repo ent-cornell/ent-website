@@ -8,6 +8,18 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 
 ### Added
 
+- The portal's venture form follows who owns a venture. Edit shows only on ventures whose
+  `canEdit` the API sent as true. "Show on entcornell.com" sits in its own shaded panel and can
+  be ticked by an admin or by a member among the founders the form will send; otherwise it says
+  "Add yourself as a founder to show this on entcornell.com." Removing yourself from the
+  founders of a shown venture unticks it and says why, and saving founders that leave you out
+  asks first, since only they and admins can change the venture from then on. A name another
+  venture already has (by `ventureNameKey`) or one with no letter or digit is refused before
+  saving, and the API's name clash shows under the name. Both founders-only refusals show
+  their message and reload the data.
+- Admins can delete a person from their profile in the portal, after a question that says
+  their account stays active with no profile until it is disabled too. The portal API README's
+  steps for a member who leaves use it in place of a browser console call.
 - Editing in the member portal. Members edit a professional, an interaction or a resource from
   the page that lists it, with the form filled in. A save sends only the fields that changed,
   with the record's version, and shows the API's problems under each field; when someone else
@@ -130,6 +142,13 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 
 ### Changed
 
+- The Student Ventures page shows exactly the ventures in the portal's public feed when it lists
+  any, with every field from the feed, so a founder's edits show there and unticking "Show on
+  entcornell.com" takes a venture off within a few minutes. Ventures `StudentVenturesData.js`
+  names come first, in its order, the rest after them in the feed's order. The static list shows
+  while the feed loads and stays when the feed fails or lists none. This replaces the merge
+  that let a static entry win over the portal's, now that only a venture's founders or an
+  admin can change or show it and names are unique.
 - The portal's directory, connections and history come from the portal API. The directory
   gains an industry filter, and History lists pitch comps and pledge classes from the API. On
   the account page a member signed in with Google edits their own profile and confirms what was

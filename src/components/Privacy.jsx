@@ -60,11 +60,13 @@ export default function Privacy() {
             with their own account.
           </p>
           <p>
-            One part is public. A venture that a member marks "Show on entcornell.com" appears on
-            our <Link to="/studentVentures">Student Ventures</Link> page for anyone to see: its
-            name, description, links and logo, details such as its sectors, city, programs and
-            awards, and the names of its founders. A new venture starts unmarked. Nothing else in
-            the portal is public.
+            One part is public. A venture that one of its founders, or an admin, marks "Show on
+            entcornell.com" appears on our <Link to="/studentVentures">Student Ventures</Link> page
+            for anyone to see: its name, description, links and logo, details such as its sectors,
+            city, programs and awards, and the names of its founders. A new venture starts unmarked,
+            and unmarking it takes it off that page within a few minutes. When the portal can't be
+            reached, the page shows instead a list of ventures the club keeps by hand on the site.
+            Nothing else in the portal is public.
           </p>
         </section>
 

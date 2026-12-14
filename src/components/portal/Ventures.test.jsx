@@ -64,10 +64,27 @@ const BOOTSTRAP = {
 const json = (body, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
+// Each venture carries canEdit for the viewer, as the API sends it: admins may change any, the
+// brother password none, and a member those they founded or that have no founders.
+function forViewer(session, bootstrap = BOOTSTRAP) {
+  const canEdit = (venture) =>
+    session.role === "admin" ||
+    (session.kind === "account" &&
+      (!venture.founderIds?.length || venture.founderIds.includes(session.account.personId)));
+  return {
+    ...bootstrap,
+    ventures: bootstrap.ventures.map((venture) => ({ ...venture, canEdit: canEdit(venture) })),
+  };
+}
+
 function open(path, session, routes = {}) {
   const fetch = vi.fn(async (url, init = {}) => {
     const key = `${init.method ?? "GET"} ${url.replace("/api/portal/", "").split("?")[0]}`;
-    const answer = { "GET auth/session": session, "GET bootstrap": BOOTSTRAP, ...routes }[key];
+    const answer = {
+      "GET auth/session": session,
+      "GET bootstrap": forViewer(session),
+      ...routes,
+    }[key];
     if (answer === undefined) return json({ error: { code: "not_found", message: "No." } }, 404);
     const result = typeof answer === "function" ? answer(init) : answer;
     return result instanceof Response ? result : json(result);
@@ -186,8 +203,9 @@ describe("Ventures page", () => {
     expect(within(form).getByLabelText("Status")).toHaveValue("active");
     expect(within(form).getByLabelText("Show on entcornell.com")).not.toBeChecked();
     expect(within(form).getByLabelText("Show on entcornell.com")).toHaveAccessibleDescription(
-      /names of its founders.*few minutes.*listed before the portal/,
+      /names of its founders.*unticking it, show there within a few minutes/,
     );
+    expect(within(form).getByLabelText("Show on entcornell.com")).toBeEnabled();
     // Status says acquired or closed, so the stages stop before them.
     const stage = within(form).getByLabelText("Stage");
     expect(
@@ -218,7 +236,7 @@ describe("Ventures page", () => {
   });
 
   it("sends only what changed with the version, and shows the API's field errors", async () => {
-    const { user, fetch } = open("/portal/ventures", MEMBER, {
+    const { user, fetch } = open("/portal/ventures", ADMIN, {
       "PATCH ventures/v_ledgerly00": json(
         {
           error: {
@@ -305,7 +323,7 @@ describe("Ventures page", () => {
   it("lets only an admin delete a venture from its edit form, after asking", async () => {
     let ventures = BOOTSTRAP.ventures;
     const { user, fetch } = open("/portal/ventures", ADMIN, {
-      "GET bootstrap": () => ({ ...BOOTSTRAP, ventures }),
+      "GET bootstrap": () => forViewer(ADMIN, { ...BOOTSTRAP, ventures }),
       "DELETE ventures/v_brightpth0": () => {
         ventures = ventures.filter((venture) => venture.id !== "v_brightpth0");
         return { ok: true };
@@ -335,5 +353,325 @@ describe("Ventures page", () => {
     await user.click(await screen.findByRole("button", { name: "Edit Brightpath" }));
     const form = screen.getByRole("dialog", { name: "Edit Brightpath" });
     expect(within(form).queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
+  });
+});
+
+describe("Venture ownership", () => {
+  // A venture nobody in ENT founded yet, which any member may claim.
+  const UNCLAIMED = {
+    id: "v_tidetable0",
+    name: "Tide & Table",
+    tagline: "Supper clubs by the lake.",
+    founderIds: [],
+    otherFounders: "Jordan Roe",
+    createdAt: "2026-02-01T00:00:00Z",
+    version: 7,
+  };
+  const withVentures = (session, ...extra) =>
+    forViewer(session, { ...BOOTSTRAP, ventures: [...BOOTSTRAP.ventures, ...extra] });
+  const forbidden = (fields) =>
+    json(
+      {
+        error: {
+          code: "forbidden",
+          message: fields
+            ? "Only a founder can show a venture on entcornell.com. Add yourself as a founder first."
+            : "Only this venture's founders or an admin can change it.",
+          ...(fields && { fields }),
+        },
+      },
+      403,
+    );
+  const onSite = (form) => within(form).getByLabelText("Show on entcornell.com");
+  const editForm = async (user, name) => {
+    await user.click(await screen.findByRole("button", { name: `Edit ${name}` }));
+    return screen.getByRole("dialog", { name: `Edit ${name}` });
+  };
+
+  it("shows Edit only where the API says the viewer may change the venture", async () => {
+    open("/portal/ventures", MEMBER, { "GET bootstrap": withVentures(MEMBER, UNCLAIMED) });
+    await screen.findByRole("heading", { name: "Ledgerly" });
+    // Pat founded Brightpath, nobody founded Tide & Table, and Ledgerly is Sam's.
+    expect(screen.getAllByRole("button", { name: /^Edit / }).map((b) => b.textContent)).toEqual([
+      "Edit",
+      "Edit",
+    ]);
+    expect(screen.getByRole("button", { name: "Edit Brightpath" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Edit Tide & Table" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Edit Ledgerly" })).not.toBeInTheDocument();
+  });
+
+  it("gives admins Edit on every venture", async () => {
+    open("/portal/ventures", ADMIN);
+    expect(await screen.findByRole("button", { name: "Edit Ledgerly" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Edit Brightpath" })).toBeInTheDocument();
+  });
+
+  it("hides Edit from a member when the API sends no canEdit", async () => {
+    open("/portal/ventures", MEMBER, { "GET bootstrap": BOOTSTRAP });
+    await screen.findByRole("heading", { name: "Brightpath" });
+    expect(screen.queryByRole("button", { name: /^Edit/ })).not.toBeInTheDocument();
+  });
+
+  it("lets a member claim a venture and show it once they are a founder", async () => {
+    const { user, fetch } = open("/portal/ventures", MEMBER, {
+      "GET bootstrap": withVentures(MEMBER, UNCLAIMED),
+      "PATCH ventures/v_tidetable0": { item: {} },
+    });
+    const form = await editForm(user, "Tide & Table");
+    expect(onSite(form)).toBeDisabled();
+    expect(onSite(form)).toHaveAccessibleDescription(
+      /Add yourself as a founder to show this on entcornell\.com\./,
+    );
+
+    await user.type(within(form).getByLabelText("Find a brother"), "pat");
+    await user.click(within(form).getByRole("button", { name: "+ Pat Example" }));
+    expect(onSite(form)).toBeEnabled();
+    expect(onSite(form)).not.toHaveAccessibleDescription(/Add yourself/);
+    await user.click(onSite(form));
+    await user.click(within(form).getByRole("button", { name: "Save" }));
+
+    // Pat is among the founders, so nothing to confirm.
+    await waitFor(() => expect(calls(fetch, "PATCH ventures/v_tidetable0")).toHaveLength(1));
+    const [[, init]] = calls(fetch, "PATCH ventures/v_tidetable0");
+    expect(init.headers["If-Match"]).toBe("7");
+    expect(JSON.parse(init.body)).toEqual({ founderIds: ["p_patexample"], showOnSite: true });
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("unticks a shown venture when the writer removes themself, and says why", async () => {
+    const { user, fetch } = open("/portal/ventures", MEMBER, {
+      "PATCH ventures/v_brightpth0": { item: {} },
+    });
+    const form = await editForm(user, "Brightpath");
+    expect(onSite(form)).toBeChecked();
+    await user.click(within(form).getByRole("button", { name: "Remove Pat Example" }));
+    expect(onSite(form)).not.toBeChecked();
+    expect(onSite(form)).toBeDisabled();
+    expect(onSite(form)).toHaveAccessibleDescription(
+      /Unticked: only a venture's founders can show it on entcornell\.com\. Add yourself back/,
+    );
+
+    // Adding themself back lets them tick it again, but doesn't tick it for them.
+    await user.type(within(form).getByLabelText("Find a brother"), "pat");
+    await user.click(within(form).getByRole("button", { name: "+ Pat Example" }));
+    expect(onSite(form)).toBeEnabled();
+    expect(onSite(form)).not.toBeChecked();
+    await user.click(onSite(form));
+    expect(onSite(form)).not.toHaveAccessibleDescription(/Unticked/);
+    await user.click(within(form).getByRole("button", { name: "Save" }));
+    // Founders and the box are as saved: nothing changed, so nothing is sent.
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(calls(fetch, "PATCH ventures/v_brightpth0")).toHaveLength(0);
+  });
+
+  it("asks before saving founders that leave the writer out", async () => {
+    const { user, fetch } = open("/portal/ventures", MEMBER, {
+      "PATCH ventures/v_brightpth0": { item: {} },
+    });
+    const form = await editForm(user, "Brightpath");
+    await user.click(within(form).getByRole("button", { name: "Remove Pat Example" }));
+    await user.type(within(form).getByLabelText("Find a brother"), "sam");
+    await user.click(within(form).getByRole("button", { name: "+ Sam Sample" }));
+    await user.click(within(form).getByRole("button", { name: "Save" }));
+
+    const question = within(form).getByRole("group", {
+      name: "You are not among the founders. Save anyway?",
+    });
+    expect(question).toHaveTextContent(
+      "Once saved, only Sam Sample and the portal's admins can change this venture",
+    );
+    expect(within(question).getByRole("button", { name: "Keep editing" })).toHaveFocus();
+    expect(calls(fetch, "PATCH ventures/v_brightpth0")).toHaveLength(0);
+    await user.click(within(question).getByRole("button", { name: "Keep editing" }));
+    expect(within(form).queryByRole("group", { name: /not among the founders/ })).toBeNull();
+
+    await user.click(within(form).getByRole("button", { name: "Save" }));
+    await user.click(within(form).getByRole("button", { name: "Yes, save" }));
+    await waitFor(() => expect(calls(fetch, "PATCH ventures/v_brightpth0")).toHaveLength(1));
+    const body = JSON.parse(calls(fetch, "PATCH ventures/v_brightpth0")[0][1].body);
+    expect(body).toEqual({ founderIds: ["p_samexample"], showOnSite: false });
+    expect(body).not.toHaveProperty("canEdit");
+  });
+
+  it("asks a member who adds a venture for someone else, but never an admin", async () => {
+    const { user, fetch } = open("/portal/ventures", MEMBER, {
+      "POST ventures": { item: { id: "v_newventur0" } },
+    });
+    await user.click(await screen.findByRole("button", { name: "Add your venture" }));
+    const form = screen.getByRole("dialog", { name: "Add your venture" });
+    await user.type(within(form).getByLabelText("Name"), "Greenloop");
+    await user.click(within(form).getByRole("button", { name: "Remove Pat Example" }));
+    // With no founders the box can't be ticked, and nobody is handed the venture.
+    expect(onSite(form)).toBeDisabled();
+    await user.type(within(form).getByLabelText("Find a brother"), "sam");
+    await user.click(within(form).getByRole("button", { name: "+ Sam Sample" }));
+    await user.click(within(form).getByRole("button", { name: "Save" }));
+    await user.click(within(form).getByRole("button", { name: "Yes, save" }));
+    await waitFor(() => expect(calls(fetch, "POST ventures")).toHaveLength(1));
+    expect(JSON.parse(calls(fetch, "POST ventures")[0][1].body)).toMatchObject({
+      name: "Greenloop",
+      founderIds: ["p_samexample"],
+    });
+  });
+
+  it("lets an admin show any venture and save others' founders without asking", async () => {
+    const { user, fetch } = open("/portal/ventures", ADMIN, {
+      "PATCH ventures/v_ledgerly00": { item: {} },
+    });
+    const form = await editForm(user, "Ledgerly");
+    expect(onSite(form)).toBeEnabled();
+    await user.click(onSite(form));
+    await user.click(within(form).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(calls(fetch, "PATCH ventures/v_ledgerly00")).toHaveLength(1));
+    expect(JSON.parse(calls(fetch, "PATCH ventures/v_ledgerly00")[0][1].body)).toEqual({
+      showOnSite: true,
+    });
+  });
+
+  it("asks to untick a shown venture the writer did not found before saving", async () => {
+    const shown = { ...UNCLAIMED, showOnSite: true };
+    const { user, fetch } = open("/portal/ventures", MEMBER, {
+      "GET bootstrap": withVentures(MEMBER, shown),
+      "PATCH ventures/v_tidetable0": { item: {} },
+    });
+    const form = await editForm(user, "Tide & Table");
+    // Ticked, so it can be unticked, with the reason it has to be.
+    expect(onSite(form)).toBeEnabled();
+    expect(onSite(form)).toHaveAccessibleDescription(/Add yourself as a founder/);
+    await user.type(within(form).getByLabelText("One-liner"), " Since 2026.");
+    await user.click(within(form).getByRole("button", { name: "Save" }));
+    expect(calls(fetch, "PATCH ventures/v_tidetable0")).toHaveLength(0);
+    expect(onSite(form)).toHaveAttribute("aria-invalid", "true");
+    expect(onSite(form)).toHaveFocus();
+
+    await user.click(onSite(form));
+    await user.click(within(form).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(calls(fetch, "PATCH ventures/v_tidetable0")).toHaveLength(1));
+    expect(JSON.parse(calls(fetch, "PATCH ventures/v_tidetable0")[0][1].body)).toEqual({
+      tagline: "Supper clubs by the lake. Since 2026.",
+      showOnSite: false,
+    });
+  });
+
+  it("warns about a name another venture has before saving", async () => {
+    const { user, fetch } = open("/portal/ventures", MEMBER);
+    await user.click(await screen.findByRole("button", { name: "Add your venture" }));
+    const form = screen.getByRole("dialog", { name: "Add your venture" });
+    const name = within(form).getByLabelText("Name");
+    await user.type(name, "LEDGER-LY");
+    await user.click(within(form).getByRole("button", { name: "Save" }));
+    expect(name).toHaveAccessibleDescription(
+      "A venture with that name is already in the portal. Edit that one instead.",
+    );
+    expect(name).toHaveFocus();
+
+    await user.clear(name);
+    await user.type(name, "!!!");
+    await user.click(within(form).getByRole("button", { name: "Save" }));
+    expect(name).toHaveAccessibleDescription("Needs a letter or a digit.");
+    expect(calls(fetch, "POST ventures")).toHaveLength(0);
+  });
+
+  it("keeps a venture's own name without calling it a clash", async () => {
+    const { user, fetch } = open("/portal/ventures", MEMBER, {
+      "PATCH ventures/v_brightpth0": { item: {} },
+    });
+    const form = await editForm(user, "Brightpath");
+    await user.clear(within(form).getByLabelText("Name"));
+    await user.type(within(form).getByLabelText("Name"), "Bright Path");
+    await user.click(within(form).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(calls(fetch, "PATCH ventures/v_brightpth0")).toHaveLength(1));
+  });
+
+  it("shows the API's name clash under the name, apart from a version conflict", async () => {
+    const { user } = open("/portal/ventures", MEMBER, {
+      "POST ventures": json(
+        {
+          error: {
+            code: "conflict",
+            message: "A venture with that name is already listed.",
+            fields: { name: "already listed" },
+          },
+        },
+        409,
+      ),
+    });
+    await user.click(await screen.findByRole("button", { name: "Add your venture" }));
+    const form = screen.getByRole("dialog", { name: "Add your venture" });
+    await user.type(within(form).getByLabelText("Name"), "Fresh Idea");
+    await user.click(within(form).getByRole("button", { name: "Save" }));
+    expect(
+      await within(form).findByText(
+        "A venture with that name is already in the portal. Edit that one instead.",
+      ),
+    ).toBeInTheDocument();
+    expect(within(form).getByLabelText("Name")).toHaveAttribute("aria-invalid", "true");
+    expect(within(form).getByRole("alert")).toHaveTextContent(
+      "A venture with that name is already listed.",
+    );
+  });
+
+  it("shows the founders-only refusal and reloads who may edit", async () => {
+    const { user, fetch } = open("/portal/ventures", MEMBER, {
+      "PATCH ventures/v_brightpth0": forbidden(),
+    });
+    const form = await editForm(user, "Brightpath");
+    await user.type(within(form).getByLabelText("One-liner"), "!");
+    await user.click(within(form).getByRole("button", { name: "Save" }));
+    expect(await within(form).findByRole("alert")).toHaveTextContent(
+      "Only this venture's founders or an admin can change it.",
+    );
+    await waitFor(() => expect(calls(fetch, "GET bootstrap")).toHaveLength(2));
+  });
+
+  it("shows the API's refusal to show a venture under the box", async () => {
+    const { user } = open("/portal/ventures", MEMBER, {
+      "PATCH ventures/v_brightpth0": forbidden({ showOnSite: "founders only" }),
+    });
+    const form = await editForm(user, "Brightpath");
+    await user.type(within(form).getByLabelText("One-liner"), "!");
+    await user.click(within(form).getByRole("button", { name: "Save" }));
+    expect(await within(form).findByRole("alert")).toHaveTextContent(
+      "Only a founder can show a venture on entcornell.com.",
+    );
+    expect(onSite(form)).toHaveAttribute("aria-invalid", "true");
+    expect(onSite(form)).toHaveAccessibleDescription(
+      /Add yourself as a founder to show this on entcornell\.com\./,
+    );
+  });
+
+  it("reloads after a version conflict and saves again with the new version", async () => {
+    let version = 2;
+    let tries = 0;
+    const { user, fetch } = open("/portal/ventures", MEMBER, {
+      "GET bootstrap": () =>
+        forViewer(MEMBER, {
+          ...BOOTSTRAP,
+          ventures: BOOTSTRAP.ventures.map((v) =>
+            v.id === "v_brightpth0" ? { ...v, version } : v,
+          ),
+        }),
+      "PATCH ventures/v_brightpth0": () => {
+        tries += 1;
+        if (tries > 1) return { item: {} };
+        version = 3;
+        return json({ error: { code: "version_conflict", message: "Changed meanwhile." } }, 409);
+      },
+    });
+    const form = await editForm(user, "Brightpath");
+    await user.type(within(form).getByLabelText("One-liner"), "!");
+    await user.click(within(form).getByRole("button", { name: "Save" }));
+    expect(await within(form).findByRole("alert")).toHaveTextContent(
+      "Someone saved this venture while you were editing. Save again to keep your changes.",
+    );
+    // Not a name clash.
+    expect(within(form).getByLabelText("Name")).toHaveAttribute("aria-invalid", "false");
+    await waitFor(() => expect(calls(fetch, "GET bootstrap")).toHaveLength(2));
+    await user.click(within(form).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(calls(fetch, "PATCH ventures/v_brightpth0")).toHaveLength(2));
+    const [, [, retry]] = calls(fetch, "PATCH ventures/v_brightpth0");
+    expect(retry.headers["If-Match"]).toBe("3");
+    expect(JSON.parse(retry.body)).toEqual({ tagline: "Study plans that adapt.!" });
   });
 });

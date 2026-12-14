@@ -353,7 +353,7 @@ function VentureModal({ venture, originRect, onClose }) {
 /* ============================================================= */
 
 export default function StudentVentures() {
-  // The static list at once, then merged with the portal's public feed if it answers.
+  // The static list at once, then the portal's public feed in its place if it lists any.
   const [ventures, setVentures] = useState(studentventures);
   const [chosenSector, setActiveSector] = useState("All");
   const [expanded, setExpanded] = useState(null); // { venture, originRect }
@@ -361,7 +361,7 @@ export default function StudentVentures() {
 
   useEffect(() => {
     let live = true;
-    loadVentures(studentventures).then((merged) => live && merged && setVentures(merged));
+    loadVentures(studentventures).then((shown) => live && shown && setVentures(shown));
     return () => {
       live = false;
     };

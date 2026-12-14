@@ -1,18 +1,20 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { api } from "./api";
 import { usePortal } from "./PortalContext";
 import { errorText } from "./useLoad";
 
 /**
  * An admin's "Delete" for one record, asking first. Deletes are soft: the record waits in
- * Admin, Deleted until an admin restores it. Renders nothing for anyone but admins.
+ * Admin, Deleted until an admin restores it. Renders nothing for anyone but admins. `note`
+ * says what else the delete does, under the question.
  */
-export default function DeleteRecord({ collection, id, label, onDeleted }) {
+export default function DeleteRecord({ collection, id, label, note, onDeleted }) {
   const { isAdmin, reload } = usePortal();
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const deleteRef = useRef(null);
+  const noteId = useId();
   const cancelRef = useRef(null);
   const asked = useRef(false);
 
@@ -67,8 +69,9 @@ export default function DeleteRecord({ collection, id, label, onDeleted }) {
   };
 
   return (
-    <fieldset className="portal-delete is-asking">
+    <fieldset className="portal-delete is-asking" aria-describedby={note ? noteId : undefined}>
       <legend>Delete {label}? An admin can restore it from Admin, Deleted.</legend>
+      {note && <p id={noteId}>{note}</p>}
       <div className="portal-delete-actions">
         <button
           type="button"

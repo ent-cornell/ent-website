@@ -1,21 +1,17 @@
-// The ventures members chose to show on entcornell.com, from the portal's public feed
-// (GET /api/portal/public/ventures, see portal-api/lib/handlers/public.js), merged with the
-// static list in StudentVenturesData.js. The page loads this file only when it opens.
+// The ventures shown on entcornell.com, from the portal's public feed
+// (GET /api/portal/public/ventures, see portal-api/lib/handlers/public.js). Only a venture's
+// founders or an admin can change a portal venture or show it, and names are unique, so the feed
+// is the public list. StudentVenturesData.js is the fallback, shown while the feed loads and
+// whenever it can't be read or is empty. The page loads this file only when it opens.
+import { ventureNameKey } from "../../portal-api/lib/schema.js";
 import { safeImage, safeLink } from "./ventureLinks";
 
 const FEED = "/api/portal/public/ventures";
 
-// "Tennis B&B" and "TennisB&B" are the same venture.
-const nameKey = (name) =>
-  name
-    .normalize("NFD")
-    .replace(/[^a-z0-9]/gi, "")
-    .toLowerCase();
-
 const text = (value) => (typeof value === "string" && value.trim() ? value.trim() : undefined);
 const texts = (value) => (Array.isArray(value) ? value.map(text).filter(Boolean) : []);
 
-// A feed venture in the shape of a StudentVenturesData.js entry, with only the fields it has.
+// A feed venture in the shape of a StudentVenturesData.js entry, with only safe links and images.
 function fromFeed(venture) {
   const founders = [...texts(venture.founders), text(venture.otherFounders)].filter(Boolean);
   const sectors = texts(venture.sectors);
@@ -30,37 +26,36 @@ function fromFeed(venture) {
   };
 }
 
-const FIELDS = ["title", "tagline", "desc", "img", "link", "founder", "sectors"];
-
 /**
- * The static ventures, then the feed's other ventures. A feed venture with the name of a
- * static one only fills in what the static entry lacks: any member can edit a portal venture
- * without review, so the feed never replaces a static entry's name, description, link or
- * founders, and unticking "Show on entcornell.com" doesn't take a static entry off the page.
- * Only safe links and images are kept.
+ * The feed's ventures as the page shows them, and nothing from the static list but its order:
+ * ventures whose name matches a static entry (by ventureNameKey, so "Tennis B&B" matches
+ * "TennisB&B") come in that file's order, the rest after them in the feed's order. Entries that
+ * are not objects, have no name, or repeat a name are dropped.
  */
-export function mergeVentures(staticVentures, feedVentures) {
-  const clean = (venture) => ({
-    ...venture,
-    img: safeImage(venture.img),
-    link: safeLink(venture.link),
+export function feedVentures(staticVentures, feed) {
+  const place = new Map();
+  staticVentures.forEach((venture, index) => {
+    const key = ventureNameKey(venture.title);
+    if (key && !place.has(key)) place.set(key, index);
   });
-  const merged = new Map(staticVentures.map((venture) => [nameKey(venture.title), clean(venture)]));
-  for (const item of feedVentures) {
+  const seen = new Set();
+  const ventures = [];
+  for (const item of feed) {
     if (!item || typeof item !== "object") continue;
-    const venture = clean(fromFeed(item));
-    if (!venture.title) continue;
-    const key = nameKey(venture.title);
-    const known = merged.get(key) ?? {};
-    merged.set(
-      key,
-      Object.fromEntries(FIELDS.map((field) => [field, known[field] ?? venture[field]])),
-    );
+    const venture = fromFeed(item);
+    const key = venture.title ? ventureNameKey(venture.title) : "";
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    ventures.push({ venture, rank: place.get(key) ?? staticVentures.length });
   }
-  return [...merged.values()];
+  // Array sort is stable, so the ventures the static list doesn't name keep the feed's order.
+  return ventures.sort((a, b) => a.rank - b.rank).map(({ venture }) => venture);
 }
 
-/** The merged list, or null when the feed can't be read: the page keeps the static list. */
+/**
+ * The feed's ventures, or null when the feed can't be read, answers something unexpected or
+ * lists none: the page then keeps the static list.
+ */
 export async function loadVentures(staticVentures) {
   try {
     const response = await fetch(FEED, {
@@ -69,7 +64,9 @@ export async function loadVentures(staticVentures) {
     });
     if (!response.ok) return null;
     const { ventures } = (await response.json()) ?? {};
-    return Array.isArray(ventures) ? mergeVentures(staticVentures, ventures) : null;
+    if (!Array.isArray(ventures)) return null;
+    const shown = feedVentures(staticVentures, ventures);
+    return shown.length ? shown : null;
   } catch {
     return null;
   }

@@ -256,7 +256,13 @@ export default function Ventures() {
       {results.length > 0 ? (
         <ul className="portal-ventures">
           {results.map((venture) => (
-            <VentureCard key={venture.id} venture={venture} onEdit={canWrite ? setEditing : null} />
+            <VentureCard
+              key={venture.id}
+              venture={venture}
+              // The API says who may change each venture: its founders, or any member when it
+              // has none, and admins. canEdit is read only, never sent back.
+              onEdit={canWrite && venture.canEdit === true ? setEditing : null}
+            />
           ))}
         </ul>
       ) : (

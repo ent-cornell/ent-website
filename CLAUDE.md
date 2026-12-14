@@ -4,8 +4,9 @@ The public website of Epsilon Nu Tau, Cornell (www.entcornell.com): a static Rea
 with Vite and deployed by Vercel.
 
 **It is not:** an application system. The public pages are static: their content lives in
-`src/components/**/*Data.js` and `recruitmentEvents.js`, except `/studentVentures`, which also
-reads the portal's public feed and keeps its static list when the feed fails. `/portal` is the
+`src/components/**/*Data.js` and `recruitmentEvents.js`, except `/studentVentures`, which shows
+the portal's public feed (ventures their founders chose to show) and falls back to its static
+list only when the portal can't be reached or lists none. `/portal` is the
 member portal; its data and sign-in come from the portal API, a separate project in
 `portal-api/` (see its README). Who owns each hosted piece of the portal, how to move it to the
 club and the yearly checklist are in that README's "Keeping it running" section.

@@ -3,6 +3,7 @@ import { api, photoUrl } from "./api";
 import DeleteRecord from "./DeleteRecord";
 import { usePortal } from "./PortalContext";
 import { programName, sectorsOf, statusOf } from "./ventureFilters";
+import { ventureNameKey } from "../../../portal-api/lib/schema.js";
 import {
   MAX_SECTORS,
   PROGRAM_SUGGESTIONS,
@@ -303,9 +304,54 @@ const FIELD_HINT = {
     "Someone saved this venture while you were editing. Save again to keep your changes.",
 };
 
+const NAME_TAKEN = "A venture with that name is already in the portal. Edit that one instead.";
+const ADD_YOURSELF = "Add yourself as a founder to show this on entcornell.com.";
+const TAKEN_OFF =
+  "Unticked: only a venture's founders can show it on entcornell.com. Add yourself back to show it.";
+
+// The API's word for each field problem the venture rules add (portal-api/README.md, Ventures).
+function ventureFieldError(field, problem) {
+  if (field === "name" && problem === "already listed") return NAME_TAKEN;
+  if (field === "showOnSite" && problem === "founders only") return ADD_YOURSELF;
+  return problem;
+}
+
+const peopleNames = (ids, peopleById) =>
+  ids.map((id) => peopleById.get(id)?.name ?? "someone hidden").join(", ");
+
+// The question before saving founders that leave the writer out.
+function HandOver({ names, busy, onConfirm, onCancel }) {
+  // Focus starts on the safe choice, as in DeleteRecord.
+  const keepRef = useRef(null);
+  useEffect(() => keepRef.current?.focus(), []);
+  return (
+    <fieldset className="portal-delete is-asking portal-handover">
+      <legend>You are not among the founders. Save anyway?</legend>
+      <p>
+        Once saved, only {names} and the portal's admins can change this venture or show it on
+        entcornell.com. You won't be able to edit it.
+      </p>
+      <div className="portal-delete-actions">
+        <button type="button" className="portal-button" disabled={busy} onClick={onConfirm}>
+          {busy ? "Saving..." : "Yes, save"}
+        </button>
+        <button
+          ref={keepRef}
+          type="button"
+          className="portal-button is-outline"
+          disabled={busy}
+          onClick={onCancel}
+        >
+          Keep editing
+        </button>
+      </div>
+    </fieldset>
+  );
+}
+
 /** Adds a venture, or edits one, in a panel over the page. */
 export default function VentureForm({ venture, onClose, onDeleted = onClose }) {
-  const { me, reload } = usePortal();
+  const { me, isAdmin, data, peopleById, reload } = usePortal();
   const ref = useRef(null);
   // What the venture looked like when the form opened: an edit sends only what changed since.
   const [original] = useState(() => (venture ? initialValues(venture) : null));
@@ -313,9 +359,14 @@ export default function VentureForm({ venture, onClose, onDeleted = onClose }) {
   const [errors, setErrors] = useState({});
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
+  // Why "Show on entcornell.com" was unticked for the writer, and the founders they are about to
+  // hand the venture to, waiting for a yes.
+  const [takenOff, setTakenOff] = useState(false);
+  const [handingOver, setHandingOver] = useState(false);
   const set = (key) => (value) => {
     setValues((current) => ({ ...current, [key]: value }));
     setErrors((current) => ({ ...current, [key]: undefined }));
+    setHandingOver(false);
   };
   const onInput = (key) => (e) => set(key)(e.target.value);
 
@@ -327,15 +378,41 @@ export default function VentureForm({ venture, onClose, onDeleted = onClose }) {
     }
   }, [errors]);
 
+  // Admins may show any venture; anyone else only one whose founders, as the form will send
+  // them, include their own profile (canShowVenture in portal-api/lib/access.js).
+  const mayShow = (founderIds) => isAdmin || Boolean(me && founderIds.includes(me.id));
+  const canShow = mayShow(values.founderIds);
+
+  const setFounders = (founderIds) => {
+    set("founderIds")(founderIds);
+    if (values.showOnSite && !mayShow(founderIds)) {
+      set("showOnSite")(false);
+      setTakenOff(true);
+    }
+  };
+  const setShowOnSite = (checked) => {
+    set("showOnSite")(checked);
+    if (checked) setTakenOff(false);
+  };
+
+  // Another venture in the loaded data with the same name key, which the API would refuse.
+  const nameTaken = (name) => {
+    const key = ventureNameKey(name);
+    return data.ventures.some(
+      (other) => other.id !== venture?.id && ventureNameKey(other.name) === key,
+    );
+  };
+
   const toggleSector = (sector) => {
     const chosen = values.sectors;
     if (chosen.includes(sector)) set("sectors")(chosen.filter((s) => s !== sector));
     else if (chosen.length < MAX_SECTORS) set("sectors")([...chosen, sector]);
   };
 
-  const submit = async (e) => {
-    e.preventDefault();
-    if (!values.name.trim()) {
+  const submit = async (e, { handOver = false } = {}) => {
+    e?.preventDefault();
+    const name = values.name.trim();
+    if (!name) {
       setErrors({ name: "Give it a name." });
       return;
     }
@@ -344,6 +421,30 @@ export default function VentureForm({ venture, onClose, onDeleted = onClose }) {
       onClose();
       return;
     }
+    if ("name" in body && !ventureNameKey(name)) {
+      setErrors({ name: "needs a letter or a digit" });
+      return;
+    }
+    if ("name" in body && nameTaken(name)) {
+      setErrors({ name: NAME_TAKEN });
+      return;
+    }
+    if (values.showOnSite && !canShow) {
+      setErrors({ showOnSite: ADD_YOURSELF });
+      return;
+    }
+    // Founders that leave the writer out hand the venture to them: from then on only they and
+    // admins can change it. Ask first.
+    const leavesMeOut =
+      !isAdmin &&
+      "founderIds" in body &&
+      values.founderIds.length > 0 &&
+      !values.founderIds.includes(me?.id);
+    if (leavesMeOut && !handOver) {
+      setHandingOver(true);
+      return;
+    }
+    // The question, if it was asked, stays up showing "Saving..." until the form closes.
     setSaving(true);
     setMessage("");
     try {
@@ -354,11 +455,15 @@ export default function VentureForm({ venture, onClose, onDeleted = onClose }) {
     } catch (error) {
       const fields = {};
       for (const [path, problem] of Object.entries(error.fields ?? {})) {
-        fields[path.split(".")[0]] ??= problem;
+        const field = path.split(".")[0];
+        fields[field] ??= ventureFieldError(field, problem);
       }
       setErrors(fields);
       setMessage(FIELD_HINT[error.code] ?? error.message);
-      if (error.code === "version_conflict") await reload();
+      setHandingOver(false);
+      // A newer version, or founders that changed since the form opened: load them, so a retry
+      // sends the right version and the Edit buttons match who may change what.
+      if (error.code === "version_conflict" || error.code === "forbidden") await reload();
     } finally {
       setSaving(false);
     }
@@ -470,7 +575,7 @@ export default function VentureForm({ venture, onClose, onDeleted = onClose }) {
         </div>
 
         <Group legend="Founders in ENT" name="founderIds" errors={errors}>
-          <FounderPicker ids={values.founderIds} onChange={set("founderIds")} />
+          <FounderPicker ids={values.founderIds} onChange={setFounders} />
         </Group>
         <Field label="Other founders" name="otherFounders" errors={errors}>
           {(props) => (
@@ -579,26 +684,41 @@ export default function VentureForm({ venture, onClose, onDeleted = onClose }) {
           ))}
         </div>
 
-        <div className="portal-form-field">
+        <div className="portal-form-field portal-form-onsite">
           <label className="portal-check">
             <input
               type="checkbox"
               checked={values.showOnSite}
-              aria-describedby="portal-venture-on-site"
-              onChange={(e) => set("showOnSite")(e.target.checked)}
+              // Unticking needs only the right to edit; ticking needs the writer among the founders.
+              disabled={!values.showOnSite && !canShow}
+              aria-invalid={Boolean(errors.showOnSite)}
+              aria-describedby="portal-venture-on-site portal-venture-on-site-why portal-venture-on-site-error"
+              onChange={(e) => setShowOnSite(e.target.checked)}
             />
             Show on entcornell.com
           </label>
           <span id="portal-venture-on-site" className="portal-form-hint">
             Anyone can then see it on the public Student Ventures page: its name, description,
-            links, logo and the names of its founders. Changes take a few minutes to show there.
-            Ventures the site listed before the portal stay there until the club takes them off.
+            links, logo and the names of its founders. Changes, and unticking it, show there within
+            a few minutes.
           </span>
+          <output id="portal-venture-on-site-why" className="portal-form-hint">
+            {takenOff ? TAKEN_OFF : !canShow && !errors.showOnSite ? ADD_YOURSELF : ""}
+          </output>
+          <FieldError id="portal-venture-on-site-error" error={errors.showOnSite} />
         </div>
 
         <p className="portal-error" role="alert">
           {message}
         </p>
+        {handingOver && (
+          <HandOver
+            names={peopleNames(values.founderIds, peopleById)}
+            busy={saving}
+            onConfirm={() => submit(null, { handOver: true })}
+            onCancel={() => setHandingOver(false)}
+          />
+        )}
         <div className="portal-form-actions">
           <button type="submit" className="portal-button" disabled={saving}>
             {saving ? "Saving..." : "Save"}

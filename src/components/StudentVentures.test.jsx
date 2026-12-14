@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import StudentVentures from "./StudentVentures";
-import { mergeVentures } from "./studentVenturesFeed";
+import { feedVentures } from "./studentVenturesFeed";
 import { MAX_SECTORS, VENTURE_SECTORS } from "./portal/ventureOptions";
 
 // Made-up ventures and founders: the repository is public. The page reads this list in place
@@ -93,7 +93,7 @@ describe("Student Ventures data", () => {
 });
 
 describe("Student Ventures page", () => {
-  it("shows the static list at once, then the list merged with the portal's feed", async () => {
+  it("shows the static list at once, then exactly the portal's feed in its place", async () => {
     let answer;
     const { fetch } = open(() => new Promise((resolve) => (answer = resolve)));
     expect(shown()).toEqual(["Ledgerly", "Tide & Table"]);
@@ -105,18 +105,15 @@ describe("Student Ventures page", () => {
     expect(init.headers).not.toHaveProperty("X-ENT-Portal");
 
     await act(async () => answer(json({ ventures: FEED })));
-    await waitFor(() => expect(shown()).toEqual(["Ledgerly", "Tide & Table", "Greenloop"]));
+    // Ledgerly is not in the feed (its founders unticked it), so it leaves the page. Tide & Table
+    // keeps its place from the static list, under the name the feed gives it.
+    await waitFor(() => expect(shown()).toEqual(["Tide&Table", "Greenloop"]));
 
-    // The static entry keeps what it has; the feed only fills in what it lacks, here the link.
-    const tide = card("Tide & Table");
-    expect(within(tide).getByRole("img")).toHaveAttribute(
-      "src",
-      "/studentbusinesses/TideTable.webp",
-    );
-    expect(tide).toHaveTextContent("Supper clubs by the lake.");
-    expect(tide).not.toHaveTextContent("pop-up dinners");
-    expect(tide).toHaveTextContent("Founded by Sam Sample");
-    expect(tide).not.toHaveTextContent("Riley Doe");
+    // Every field comes from the feed, none from the static entry.
+    const tide = card("Tide&Table");
+    expect(within(tide).queryByRole("img")).not.toBeInTheDocument();
+    expect(tide).toHaveTextContent("Supper clubs and pop-up dinners by the lake.");
+    expect(tide).toHaveTextContent("Founded by Sam Sample & Riley Doe & Jordan Roe");
     // No website, so the link is the Instagram.
     expect(within(tide).getByRole("link", { name: "Learn more" })).toHaveAttribute(
       "href",
@@ -131,19 +128,33 @@ describe("Student Ventures page", () => {
     expect(green).toHaveTextContent("Compost pickup for dorms.");
   });
 
-  it("filters the merged list by sector", async () => {
+  it("puts the ventures the static list names first, in its order, then the rest", async () => {
+    open(
+      json({
+        ventures: [
+          { name: "Greenloop" },
+          { name: "TIDE & TABLE" },
+          { name: "Brightpath" },
+          { name: "ledgerly" },
+        ],
+      }),
+    );
+    await waitFor(() =>
+      expect(shown()).toEqual(["ledgerly", "TIDE & TABLE", "Greenloop", "Brightpath"]),
+    );
+  });
+
+  it("filters the feed's ventures by sector", async () => {
     const { user } = open(json({ ventures: FEED }));
-    await waitFor(() => expect(shown()).toHaveLength(3));
+    await waitFor(() => expect(shown()).toEqual(["Tide&Table", "Greenloop"]));
     const filters = screen.getAllByRole("button", { pressed: false }).map((b) => b.textContent);
-    // In the order of VENTURE_SECTORS, Climate from the feed included.
-    expect(filters).toEqual(["Fintech", "Climate", "Hospitality", "Media"]);
+    // Only the feed's sectors: the static entries' Fintech, Hospitality and Media are gone.
+    expect(filters).toEqual(["Climate"]);
 
     await user.click(screen.getByRole("button", { name: "Climate" }));
     expect(shown()).toEqual(["Greenloop"]);
-    await user.click(screen.getByRole("button", { name: "Hospitality" }));
-    expect(shown()).toEqual(["Tide & Table"]);
     await user.click(screen.getByRole("button", { name: "All" }));
-    expect(shown()).toHaveLength(3);
+    expect(shown()).toHaveLength(2);
   });
 
   it("opens a venture as a modal dialog, with focus inside, and gives focus back", async () => {
@@ -168,6 +179,8 @@ describe("Student Ventures page", () => {
     ["a body that is not JSON", () => new Response("<html>", { status: 200 })],
     ["the wrong shape", () => json({ ventures: "none" })],
     ["no body", () => json(null)],
+    ["an empty list", () => json({ ventures: [] })],
+    ["a list with no usable venture", () => json({ ventures: [null, { name: "  " }, "Odd"] })],
   ])("keeps the static list after %s", async (_, answer) => {
     const { fetch } = open(answer);
     await waitFor(() => expect(fetch).toHaveBeenCalled());
@@ -181,55 +194,61 @@ describe("Student Ventures page", () => {
   });
 });
 
-describe("mergeVentures", () => {
+describe("feedVentures", () => {
   const STATIC = [
     { title: "Ledgerly", desc: "Static.", img: "/a.webp", link: "https://a.example.com" },
     { title: "Café Nord", desc: "Coffee.", img: "/b.webp", sectors: ["Hospitality"] },
   ];
 
-  it("matches names however they are spelled and adds the feed's others once", () => {
-    const merged = mergeVentures(STATIC, [
-      { name: "cafe nord", tagline: "Coffee by the gorge." },
+  it("matches names by ventureNameKey and keeps one venture per name", () => {
+    const shownList = feedVentures(STATIC, [
       { name: "Brightpath", description: "Study plans." },
+      { name: "cafe nord", tagline: "Coffee by the gorge." },
       { name: "BRIGHT PATH", tagline: "Plans that adapt." },
+      { name: "ＬＥＤＧＥＲＬＹ" },
     ]);
-    expect(merged.map((v) => v.title)).toEqual(["Ledgerly", "Café Nord", "Brightpath"]);
-    expect(merged[1]).toMatchObject({ desc: "Coffee.", tagline: "Coffee by the gorge." });
-    expect(merged[1].sectors).toEqual(["Hospitality"]);
-    expect(merged[2]).toMatchObject({ desc: "Study plans.", tagline: "Plans that adapt." });
+    expect(shownList.map((v) => v.title)).toEqual(["ＬＥＤＧＥＲＬＹ", "cafe nord", "Brightpath"]);
+    // Nothing comes from the static entry: no description, image or sectors.
+    expect(shownList[1]).toEqual({
+      title: "cafe nord",
+      tagline: "Coffee by the gorge.",
+      desc: undefined,
+      img: undefined,
+      link: undefined,
+      founder: undefined,
+      sectors: undefined,
+    });
+    expect(shownList[2]).toMatchObject({ desc: "Study plans.", tagline: undefined });
   });
 
-  it("never lets a feed venture replace a static entry's link, description or founders", () => {
-    const merged = mergeVentures(
+  it("takes every field from the feed, even for a venture the static list names", () => {
+    const [ledgerly] = feedVentures(
       [{ ...STATIC[0], founder: "Pat Example", tagline: "Books for clubs." }],
       [
         {
           name: "LEDGERLY",
-          tagline: "Something else.",
-          description: "Log in to claim your prize.",
-          website: "https://phish.example/login",
+          tagline: "Books for every club.",
+          description: "Bookkeeping, now with dues.",
+          website: "https://ledgerly.example.org",
           logoUrl: "/api/portal/public/ventures/v_ledgerly00/logo",
-          founders: ["Someone Else"],
-          sectors: ["AI"],
+          founders: ["Pat Example", "Sam Sample"],
+          sectors: ["Fintech", "B2B"],
         },
       ],
     );
-    expect(merged).toEqual([
-      {
-        title: "Ledgerly",
-        tagline: "Books for clubs.",
-        desc: "Static.",
-        img: "/a.webp",
-        link: "https://a.example.com",
-        founder: "Pat Example",
-        // The static entry had no sectors, so the feed's fill in.
-        sectors: ["AI"],
-      },
-    ]);
+    expect(ledgerly).toEqual({
+      title: "LEDGERLY",
+      tagline: "Books for every club.",
+      desc: "Bookkeeping, now with dues.",
+      img: "/api/portal/public/ventures/v_ledgerly00/logo",
+      link: "https://ledgerly.example.org",
+      founder: "Pat Example & Sam Sample",
+      sectors: ["Fintech", "B2B"],
+    });
   });
 
   it("drops unsafe links and images, and entries with no name", () => {
-    const merged = mergeVentures(STATIC, [
+    const shownList = feedVentures(STATIC, [
       {
         name: "Ledgerly",
         website: "javascript:alert(1)",
@@ -241,19 +260,17 @@ describe("mergeVentures", () => {
       { name: "Private", logoUrl: "/api/portal/photos/abc" },
       { name: "Slashes", logoUrl: "/\\elsewhere.example.com/x" },
       { name: "" },
+      { name: "!!!" },
       null,
       "Ledgerly",
     ]);
-    expect(merged.map((v) => v.title)).toEqual([
-      "Ledgerly",
-      "Café Nord",
-      "Sneaky",
-      "Private",
-      "Slashes",
-    ]);
-    // The static entry keeps its own link and image.
-    expect(merged[0]).toMatchObject({ link: "https://a.example.com", img: "/a.webp" });
-    for (const venture of merged.slice(2)) {
+    expect(shownList.map((v) => v.title)).toEqual(["Ledgerly", "Sneaky", "Private", "Slashes"]);
+    // The first safe link wins; the image from another site goes.
+    expect(shownList[0]).toMatchObject({
+      link: "https://linkedin.example.com/ledgerly",
+      img: undefined,
+    });
+    for (const venture of shownList.slice(1)) {
       expect(venture.link).toBeUndefined();
       expect(venture.img).toBeUndefined();
     }
@@ -269,15 +286,7 @@ describe("mergeVentures", () => {
     ["a dot segment elsewhere", "/images/./../api/portal/photos/AAAA"],
     ["another API route", "/api/portal/photos/AAAA"],
   ])("refuses an image with %s", (_, logoUrl) => {
-    const [venture] = mergeVentures([], [{ name: "Odd", logoUrl }]);
+    const [venture] = feedVentures([], [{ name: "Odd", logoUrl }]);
     expect(venture.img).toBeUndefined();
-  });
-
-  it("drops unsafe links and images from the static list too", () => {
-    const merged = mergeVentures(
-      [{ title: "Odd", link: "javascript:alert(1)", img: "https://elsewhere.example.com/x" }],
-      [],
-    );
-    expect(merged[0]).toMatchObject({ link: undefined, img: undefined });
   });
 });

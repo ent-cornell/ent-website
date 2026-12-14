@@ -236,6 +236,20 @@
   margin-left: 0;
   font-weight: 600;
 }
+/* "Show on entcornell.com" puts the venture on the public site, so it stands out in the form. */
+.portal-form-onsite {
+  padding: 14px 16px;
+  border: 1px solid #bfa9a4;
+  border-radius: var(--ent-radius-card);
+  background: #f6efe9;
+}
+.portal-form-onsite .portal-form-hint:empty {
+  display: none;
+}
+.portal-form .portal-form-onsite .portal-check:has(input:disabled) {
+  color: #6e5856;
+  cursor: not-allowed;
+}
 .portal-form-row {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));

@@ -34,7 +34,7 @@ are, our values, our members, the ventures they founded and the recruitment seas
 > [!NOTE]
 > **What this repo is not:** an application system. Applications go through a Google Form.
 > The public site has no backend, database or login: every word and photo on it lives in this
-> repository, which is public, except the ventures members choose to show on
+> repository, which is public, except the ventures their founders choose to show on
 > `/studentVentures`, which come from the portal's public feed. The member portal at `/portal`
 > signs brothers in through the portal API, a separate project in `portal-api/` with its own
 > database ([Brothers portal backend](#-brothers-portal-backend)).
@@ -150,24 +150,40 @@ Members edit professionals, interactions and resources from the pages that list 
 their own photo on the Account page. An edit sends only the fields that changed, with the
 record's version in `If-Match`: when someone else saved first, the page loads the newest
 version, keeps what was typed and saves only those changes again. Admins also see a Delete
-button under each edit form, the venture form included (`DeleteRecord.jsx`), which asks first.
-Deletes are soft: Admin, Deleted restores them.
+button under each edit form, the venture form included, and on each person's profile
+(`DeleteRecord.jsx`), which asks first. Deletes are soft: Admin, Deleted restores them.
 
-`/studentVentures` shows the static list in `src/components/StudentVenturesData.js` at once,
-then reads the portal's public feed (`GET /api/portal/public/ventures`, no session): the
-ventures members marked "Show on entcornell.com" in the portal's venture form, which starts
-unticked for a new venture because the page names its founders. `src/components/studentVenturesFeed.js`
-merges the two by name, ignoring case, spaces and punctuation. The static list wins: any member
-can edit a portal venture without review, so a feed venture with a static entry's name only
-fills in what that entry lacks (one-liner, logo, sectors, founders or link, which is the
-website, else the Instagram, else the LinkedIn) and never replaces its name, description, link
-or founders. Ventures only one of them has stay. So unticking "Show on entcornell.com" takes a
-venture off the page only when it is not in `StudentVenturesData.js`; to take a listed one off,
-delete its entry there. The feed is cached for up to five minutes, so changes take that long to
-show. Only http(s) links render, and only images that are a plain path on the site (no `.` or
-`..` segment, whitespace, backslash or encoded dot or slash) or a logo under
-`/api/portal/public/ventures/`. If the feed fails or answers something unexpected, the page
-keeps the static list and shows no error. A venture opens as a modal dialog: focus moves into
+Ventures belong to their founders (portal-api README, "Ventures"). The Ventures page shows Edit
+only on the ventures whose `canEdit` the API sent as true: for a member, the ones they founded
+and the ones with no founder yet, which they may claim by adding founders; for an admin, all of
+them. The form's "Show on entcornell.com" box, in its own shaded panel, can be ticked by an
+admin, or by a member whose own profile is among the founders the form will send; otherwise it
+says "Add yourself as a founder to show this on entcornell.com." Removing yourself from the
+founders of a shown venture unticks it and says why. Saving founders that leave the writer out
+asks first, because only those founders and admins can change the venture from then on. The
+form refuses a name another loaded venture already has (compared with `ventureNameKey` from
+`portal-api/lib/schema.js`) or one with no letter or digit before sending it, and shows the
+API's own `409 conflict` on the name too. The API's two refusals (`403 forbidden`, for a
+venture only its founders may change, and with `{ showOnSite: "founders only" }`) show their
+message, the second under the box, and reload the data so the Edit buttons catch up. A
+`409 version_conflict` reloads and keeps what was typed, as for any edit.
+
+`/studentVentures` shows the portal's public feed (`GET /api/portal/public/ventures`, no
+session): the ventures whose founders (or an admin) ticked "Show on entcornell.com" in the
+portal's venture form, which starts unticked for a new venture because the page names its
+founders. Only a venture's founders or an admin can change or show it, and names are unique, so
+the feed is the public list: when it answers with at least one venture, the page shows exactly
+the feed's ventures, with every field from the feed (the link is the website, else the
+Instagram, else the LinkedIn). A founder's edits show there, and unticking the box takes the
+venture off, within a few minutes: the feed is cached for up to a minute in the browser and five
+at the CDN. `src/components/studentVenturesFeed.js` keeps the page's familiar order: ventures
+whose name matches an entry in `src/components/StudentVenturesData.js` (by `ventureNameKey`,
+ignoring case, spaces, punctuation and accents) come in that file's order, the rest after them
+in the feed's order; nothing else is taken from the file. Only http(s) links render, and only
+images that are a plain path on the site (no `.` or `..` segment, whitespace, backslash or
+encoded dot or slash) or a logo under `/api/portal/public/ventures/`. `StudentVenturesData.js`
+is the fallback: the page shows it at once while the feed loads, and keeps it, with no error,
+when the portal can't be reached, answers something unexpected or lists no venture. A venture opens as a modal dialog: focus moves into
 it, the page behind it is inert, and closing it gives focus back to the card. The home page's wall of ventures reads only the static list.
 
 <table>
@@ -234,7 +250,7 @@ flowchart LR
 | Past e-boards                 | `src/components/portal/historyData.js`    | The portal's History page, newest semester first                                            |
 | Recruitment events and rounds | `src/components/recruitmentEvents.js`     | `recruitmentEvents`, `applicationRounds` and `RECRUITMENT_YEAR`; also feeds the event popup |
 | Application form link         | `src/components/applicationConfig.js`     | Used by every "Apply Here" button, including Round One                                      |
-| Student ventures              | `src/components/StudentVenturesData.js`   | The Ventures page, with the portal's feed, and the home page's wall; `sectors` filters      |
+| Student ventures              | `src/components/StudentVenturesData.js`   | The home page's wall, and the Ventures page's order and fallback (the portal's feed wins)   |
 | Home page                     | `src/components/founders/foundersData.js` | Hero spotlights, the wall of ventures, a year at ENT and the chapter photos                 |
 | Newsletter issues             | `src/components/NewsletterData.js`        | Newest issue first; pages in `public/newsletters/issueN/`                                   |
 
@@ -292,6 +308,11 @@ past it stays hidden, so an old season never advertises itself.
 <details>
 <summary><b>Add a student venture</b></summary>
 
+The Ventures page lists what the portal's feed lists: a founder adds the venture in the portal
+and ticks "Show on entcornell.com", with no change here. `StudentVenturesData.js` feeds the home page's wall,
+sets the Ventures page's order, and is the list that page shows when the portal can't be
+reached. To add a venture to it:
+
 1. Add its logo or photo to `public/studentbusinesses/` and run `npm run images` on it.
 2. Add an entry to `src/components/StudentVenturesData.js`:
 
@@ -308,9 +329,9 @@ past it stays hidden, so an old season never advertises itself.
 
    `sectors` come from `VENTURE_SECTORS` in `portal-api/lib/schema.js`, and
    `src/components/portal/ventureOptions.js` says what each one covers. A sector no venture has
-   gets no filter button. A member can also add the venture in the portal and tick "Show on
-   entcornell.com": the page then shows it with no change here. An entry here always wins over
-   the portal's, and stays on the page until it is deleted here.
+   gets no filter button. While the feed answers, the Ventures page shows the portal's version
+   of the venture, or leaves it off when its founders unticked it; an entry here then only sets
+   its place in the order.
 
 </details>
 
