@@ -1,0 +1,219 @@
+/* Lineage: the map of bigs and littles, in the Connections graph's colors. */
+.portal-lineage-search {
+  align-items: flex-end;
+}
+.portal-lineage-family {
+  display: grid;
+  flex: none;
+  gap: 6px;
+  width: 220px;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.portal-lineage-matches {
+  display: grid;
+  gap: 2px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.portal-lineage-matches li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 12px;
+  color: #6e5856;
+  font-size: 0.9rem;
+}
+.portal-lineage-matches .portal-link {
+  min-height: 40px;
+  font-size: 1rem;
+}
+.portal-lineage-zoom {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  margin: 0 0 0 auto;
+  padding: 6px 0;
+  border: 0;
+}
+/* A legend doesn't line up with flex items unless it floats. */
+.portal-lineage-zoom legend {
+  float: left;
+  margin-right: 8px;
+  padding: 0;
+  color: #6e5856;
+}
+.portal-lineage-zoom button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--ent-radius-button);
+  background: #fffdfc;
+  color: #6e1010;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.portal-lineage-zoom button:hover:not(:disabled) {
+  background: #f3e6e2;
+}
+.portal-lineage-zoom button:disabled {
+  color: #bfa9a4;
+  cursor: default;
+}
+.portal-lineage-zoom output {
+  min-width: 46px;
+  color: #6e5856;
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+/* The map scrolls inside its frame: by touch on phones, by dragging with a mouse. */
+.portal-lineage-box {
+  height: min(72vh, 820px);
+  margin-top: 20px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--line);
+  border-radius: var(--ent-radius-card);
+  background: radial-gradient(#fffdfc, #f6ebe7);
+  cursor: grab;
+  user-select: none;
+}
+.portal-lineage-box.is-panning {
+  cursor: grabbing;
+}
+.portal-lineage-map {
+  display: block;
+}
+.portal-lineage-map path {
+  fill: none;
+  stroke: #b4655e;
+  stroke-opacity: 0.45;
+  stroke-width: 1.5;
+  transition: stroke-opacity 0.2s;
+}
+.portal-lineage-map path.is-faded {
+  stroke-opacity: 0.1;
+}
+.portal-lineage-map path.is-lit {
+  stroke: #a91c1c;
+  stroke-opacity: 1;
+  stroke-width: 4;
+}
+.portal-lineage-person {
+  cursor: pointer;
+  transition: opacity 0.2s;
+}
+.portal-lineage-person.is-faded {
+  opacity: 0.25;
+}
+.portal-lineage-person circle {
+  fill: #f3e6e2;
+}
+.portal-lineage-person .portal-lineage-ring {
+  fill: none;
+  stroke: #6e1010;
+  stroke-width: 1.5;
+}
+.portal-lineage-person:hover .portal-lineage-ring {
+  stroke-width: 3.5;
+}
+.portal-lineage-person.is-lit .portal-lineage-ring {
+  stroke: #a91c1c;
+  stroke-width: 4;
+}
+.portal-lineage-map text {
+  font-family: "Montserrat", system-ui, sans-serif;
+  text-anchor: middle;
+}
+.portal-lineage-initials {
+  fill: #6e1010;
+  font-size: 14px;
+  font-weight: 700;
+}
+/* Outlined in the background's color, to stay readable over lines. */
+.portal-lineage-name,
+.portal-lineage-starts,
+.portal-lineage-label {
+  pointer-events: none;
+  stroke: #fbf4f1;
+  stroke-width: 4px;
+  paint-order: stroke;
+}
+.portal-lineage-name {
+  fill: #444;
+  font-size: 12px;
+  font-weight: 500;
+}
+.portal-lineage-person.is-lit .portal-lineage-name {
+  fill: #111;
+  font-weight: 700;
+}
+.portal-lineage-starts {
+  fill: #6e1010;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.portal-lineage-map .portal-lineage-label {
+  fill: #6e1010;
+  font-family: "Kaisei Opti", serif;
+  font-size: 22px;
+  font-weight: 800;
+  text-anchor: start;
+}
+
+/* The list version */
+.portal-lineage-list {
+  margin-top: 28px;
+  border: 1px solid var(--line);
+  border-radius: var(--ent-radius-card);
+  background: #fffdfc;
+}
+.portal-lineage-list summary {
+  display: flex;
+  align-items: center;
+  padding: 16px 20px;
+  font-weight: 700;
+  list-style: none;
+  cursor: pointer;
+}
+.portal-lineage-list ul {
+  margin: 0;
+  padding: 0 0 0 18px;
+  list-style: none;
+}
+.portal-lineage-list > ul {
+  padding: 0 20px 20px;
+}
+.portal-lineage-list li ul {
+  border-left: 1px solid var(--line);
+}
+
+@media (max-width: 768px) {
+  .portal-lineage-search {
+    flex-wrap: wrap;
+  }
+  .portal-lineage-family {
+    width: 100%;
+  }
+  .portal-lineage-zoom {
+    margin-left: 0;
+  }
+  .portal-lineage-box {
+    height: 64vh;
+    cursor: auto;
+  }
+  .portal-lineage-list ul {
+    padding-left: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .portal-lineage-map * {
+    transition: none;
+  }
+}
