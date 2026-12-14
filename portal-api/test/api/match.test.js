@@ -238,6 +238,49 @@ describe("lineage", () => {
       { name: "Dragon", rootIds: ["p_root000000"], size: 1 },
     ]);
   });
+
+  it("never shows a hidden person's id, even as someone's big or root", () => {
+    const crew = [
+      person("p_top0000000", { name: "Top", family: "Phoenix" }),
+      person("p_hid0000000", { name: "Hidden", bigId: "p_top0000000", hidden: true }),
+      person("p_low0000000", { name: "Low", bigId: "p_hid0000000" }),
+      person("p_lower00000", { name: "Lower", bigId: "p_low0000000" }),
+      person("p_hroot00000", { name: "Hidden Root", hidden: true }),
+      person("p_orph000000", { name: "Orphan", bigId: "p_hroot00000" }),
+    ];
+    const tree = [
+      { id: "p_top0000000", bigId: null, depth: 0, rootId: "p_top0000000" },
+      { id: "p_hid0000000", bigId: "p_top0000000", depth: 1, rootId: "p_top0000000" },
+      { id: "p_low0000000", bigId: "p_hid0000000", depth: 2, rootId: "p_top0000000" },
+      { id: "p_lower00000", bigId: "p_low0000000", depth: 3, rootId: "p_top0000000" },
+      { id: "p_hroot00000", bigId: null, depth: 0, rootId: "p_hroot00000" },
+      { id: "p_orph000000", bigId: "p_hroot00000", depth: 1, rootId: "p_hroot00000" },
+    ];
+    const everyone = new Set(crew.map((entry) => entry.id));
+    const visibleIds = new Set([...everyone].filter((id) => !id.startsWith("p_h")));
+    const shown = buildLineage({ people: crew, rows: tree, visibleIds });
+    expect(shown.nodes.map((node) => [node.id, node.bigId, node.depth, node.rootId])).toEqual([
+      ["p_low0000000", null, 0, "p_low0000000"],
+      ["p_orph000000", null, 0, "p_orph000000"],
+      ["p_top0000000", null, 0, "p_top0000000"],
+      ["p_lower00000", "p_low0000000", 1, "p_low0000000"],
+    ]);
+    // Family names still flow down through the hidden person; the families only name roots
+    // the viewer can see.
+    expect(shown.nodes.find((node) => node.id === "p_lower00000").family).toBe("Phoenix");
+    expect(shown.families).toEqual([
+      { name: "Phoenix", rootIds: ["p_low0000000", "p_top0000000"], size: 3 },
+    ]);
+    expect(JSON.stringify(shown)).not.toMatch(/p_hid0000000|p_hroot00000/);
+
+    // An admin sees the tree as the database walked it.
+    const all = buildLineage({ people: crew, rows: tree, visibleIds: everyone });
+    expect(all.nodes.map((node) => [node.id, node.bigId, node.depth, node.rootId])).toEqual(
+      tree
+        .map((row) => [row.id, row.bigId, row.depth, row.rootId])
+        .sort((a, b) => a[2] - b[2] || a[0].localeCompare(b[0])),
+    );
+  });
 });
 
 describe("GET /match and GET /lineage", () => {
@@ -295,5 +338,21 @@ describe("GET /match and GET /lineage", () => {
       [peer.id, 1, viewer.person.id],
     ]);
     expect(json.families).toEqual([{ name: "Atlas", rootIds: [viewer.person.id], size: 1 }]);
+  });
+
+  it("keeps hidden people out of the lineage map for everyone but admins", async () => {
+    const { app, viewer, peer } = await seeded();
+    const hidden = await app.addPerson({ name: "Hidden Big", hidden: true });
+    await app.store.update("people", peer.id, { bigId: hidden.id }, {});
+    await app.store.update("people", hidden.id, { bigId: viewer.person.id }, {});
+    for (const cookie of [viewer.cookie, await app.login(BROTHER_PASSWORD)]) {
+      const { json } = await app.call("GET", "lineage", { cookie });
+      expect(JSON.stringify(json)).not.toContain(hidden.id);
+      expect(json.nodes.find((node) => node.id === peer.id)).toMatchObject({
+        bigId: null,
+        depth: 0,
+        rootId: peer.id,
+      });
+    }
   });
 });

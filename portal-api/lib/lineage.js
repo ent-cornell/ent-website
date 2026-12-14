@@ -60,30 +60,62 @@ function groupFamilies(nodes) {
     .sort((a, b) => b.size - a.size || byText(a.name.toLowerCase(), b.name.toLowerCase()));
 }
 
+// Where each visible person sits in the viewer's map: id → { bigId, depth, rootId }. A big the
+// viewer can't see counts as no big, so a hidden person's id never reaches the map (not as a
+// bigId, a rootId or a family root): their littles start trees of their own. For an admin, who
+// sees everyone, this is the same tree store.lineage() walked. A loop (which the database
+// prevents) just ends the walk.
+function placeVisible(rows, visibleIds) {
+  const bigOf = new Map(rows.map((row) => [row.id, row.bigId ?? null]));
+  const visibleBig = (id) => {
+    const bigId = bigOf.get(id) ?? null;
+    return bigId && visibleIds.has(bigId) ? bigId : null;
+  };
+  const placed = new Map();
+  for (const id of visibleIds) {
+    const chain = [];
+    let current = id;
+    while (current && !placed.has(current) && !chain.includes(current)) {
+      chain.push(current);
+      current = visibleBig(current);
+    }
+    let above = current ? (placed.get(current) ?? null) : null;
+    for (const member of chain.reverse()) {
+      const bigId = above ? visibleBig(member) : null;
+      const place = bigId
+        ? { bigId, depth: above.depth + 1, rootId: above.rootId }
+        : { bigId: null, depth: 0, rootId: member };
+      placed.set(member, place);
+      above = place;
+    }
+  }
+  return placed;
+}
+
 // { nodes, families } for the people in `visibleIds`.
 //   people      the live people, already serialized for the viewer (so members-only fields are
 //               gone for the brother password); hidden ones may be included for family names
 //   rows        store.lineage(): [{ id, bigId, depth, rootId }]
 //   visibleIds  the ids the viewer may see
-// A node's bigId comes from the tree, so it is null exactly when depth is 0: someone whose big
-// was deleted starts a tree of their own. A visible person missing from `rows` is drawn as a
-// root of their own too.
+// A node's bigId is null exactly when depth is 0: someone whose big was deleted, or is hidden
+// from this viewer, starts a tree of their own. A visible person missing from `rows` is drawn
+// as a root of their own too.
 export function buildLineage({ people, rows, visibleIds }) {
   const families = effectiveFamilies(people);
-  const tree = new Map(rows.map((row) => [row.id, row]));
+  const placed = placeVisible(rows, visibleIds);
   const nodes = people
     .filter((person) => visibleIds.has(person.id))
     .map((person) => {
-      const row = tree.get(person.id);
+      const place = placed.get(person.id) ?? { bigId: null, depth: 0, rootId: person.id };
       return {
         id: person.id,
         name: person.name ?? null,
         pledgeClass: person.pledgeClass ?? null,
         status: person.status ?? null,
-        bigId: row?.bigId ?? null,
+        bigId: place.bigId,
         family: families.get(person.id) ?? null,
-        depth: row?.depth ?? 0,
-        rootId: row?.rootId ?? person.id,
+        depth: place.depth,
+        rootId: place.rootId,
         photo: person.photo ?? null,
       };
     })

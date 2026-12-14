@@ -24,7 +24,8 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
   address. Admin invites are for one named person, once, within 2 days, and are revoked when
   their maker stops being an admin. Imports keep who created a record and when, and leave
   records deleted since the export alone. Old sign-in audit entries, rate-limit rows and unused
-  uploads are cleaned up, and migrations refuse a pooled connection.
+  uploads are cleaned up, and migrations refuse a pooled connection. The lineage map leaves
+  hidden people out for everyone but admins, so their littles start trees of their own.
 - The site's dev server proxies `/api/portal` to the portal API on port 3001.
 - A `portal-api` CI job that runs its tests against a Postgres 18 service container, the same
   major version as the hosted production database.
