@@ -172,7 +172,8 @@ An admin approves a venture before it shows on entcornell.com (`siteApproved`, p
 README, "Ventures"). The shaded panel says where the venture stands (showing on entcornell.com,
 waiting for an admin to check it, or not shown) and that an admin checks a venture before it
 first shows and again after its name or founders change. When a member's unsaved edit would
-change an approved venture's founders or its name's `ventureNameKey`, the panel says it goes
+change an approved venture's founders or its name in any way but case and spacing
+(`approvalNameKey`), the panel says it goes
 back to an admin once saved (`siteApproval.js` judges it as the API does). Admins get an
 "Approved for entcornell.com" box in the same panel, sent only when they change it. Founders
 and admins see "On entcornell.com" or "Waiting for approval" on the venture's card. The Admin

@@ -1,7 +1,7 @@
 // Where a venture stands on entcornell.com, from what the API sends (portal-api/README.md,
 // Ventures): it shows on the public Student Ventures page once a founder ticks "Show on
 // entcornell.com" (showOnSite) and an admin approves it (siteApproved, siteApprovedAt).
-import { ventureNameKey } from "../../../portal-api/lib/schema.js";
+import { approvalNameKey } from "../../../portal-api/lib/schema.js";
 
 /** "shown", "waiting" (ticked, no approval yet) or "off". */
 export function siteStatus(venture) {
@@ -23,12 +23,12 @@ const founderSet = (ids) => [...new Set(ids ?? [])].sort().join(" ");
 
 /**
  * True when saving `after` would send an approved venture back to an admin: a member's change
- * to who founded it (the order doesn't count) or to its name's ventureNameKey (a change of
- * case or punctuation alone keeps it), as the API judges it.
+ * to who founded it (the order doesn't count) or to its name in any way but letter case and
+ * spacing (approvalNameKey), as the API judges it.
  */
 export function needsApprovalAgain(before, after) {
   return (
     founderSet(before.founderIds) !== founderSet(after.founderIds) ||
-    ventureNameKey(before.name) !== ventureNameKey(after.name)
+    approvalNameKey(before.name) !== approvalNameKey(after.name)
   );
 }

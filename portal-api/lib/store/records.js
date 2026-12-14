@@ -1,7 +1,7 @@
 // The seven record collections: list, get, create, update, soft delete and restore.
 // Records come back in the API's camelCase shape, field for field as lib/schema.js names
 // them, plus the system fields.
-import { COLLECTIONS, SCHEMA, ventureNameKey } from "../schema.js";
+import { COLLECTIONS, SCHEMA, approvalNameKey } from "../schema.js";
 import { StoreError, invalid, lineageCycle, notFound, versionConflict } from "./errors.js";
 import { insertRow, isPlainObject, iso, unknownKeys, updateRow } from "./sql.js";
 import { DEFS, SQL_TYPES, ident } from "./tables.js";
@@ -512,8 +512,8 @@ const founderSet = (ids) => [...new Set(ids ?? [])].sort().join(" ");
 // false takes the approval away, undefined leaves it as it is. siteApproved, when sent (only
 // admins may), decides. Otherwise a write by anyone but an admin (`resets`) that changes who
 // founded the venture (adds or removes anyone, a claim included; the order doesn't count) or
-// its name's ventureNameKey takes the approval away, so the venture goes back to an admin
-// before it shows again. Its other changes keep it. `stored` is the venture before the write,
+// its name in any way but letter case and spacing (approvalNameKey) takes the approval away, so
+// the venture goes back to an admin before it shows again. Its other changes keep it. `stored` is the venture before the write,
 // `merged` the fields written, with the founders the writer can't see kept (keepUnseenLinks).
 export function siteApprovalChange(def, { sent, stored, merged, resets }) {
   if (def.collection !== "ventures") return undefined;
@@ -521,7 +521,7 @@ export function siteApprovalChange(def, { sent, stored, merged, resets }) {
   if (!resets || !stored?.siteApprovedAt) return undefined;
   const after = (field) => (merged[field] === undefined ? stored[field] : merged[field]);
   const founders = founderSet(after("founderIds")) !== founderSet(stored.founderIds);
-  const renamed = ventureNameKey(after("name")) !== ventureNameKey(stored.name);
+  const renamed = approvalNameKey(after("name")) !== approvalNameKey(stored.name);
   return founders || renamed ? false : undefined;
 }
 

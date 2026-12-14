@@ -394,8 +394,8 @@ export default function VentureForm({ venture, onClose, onDeleted = onClose }) {
   // them, include their own profile (canShowVenture in portal-api/lib/access.js).
   const mayShow = (founderIds) => isAdmin || Boolean(me && founderIds.includes(me.id));
   const canShow = mayShow(values.founderIds);
-  // A member's change to an approved venture's founders or name key takes its approval away
-  // (portal-api/README.md, Ventures): say so before they save.
+  // A member's change to an approved venture's founders or name (but for case and spacing) takes
+  // its approval away (portal-api/README.md, Ventures): say so before they save.
   const backToAdmin =
     !isAdmin && Boolean(venture?.siteApproved) && needsApprovalAgain(original, values);
 

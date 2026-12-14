@@ -4,7 +4,7 @@
 // entcornell.com only when the writer is among its founders. Founders the writer can't see
 // (hidden, deleted) count as absent, so no answer gives them away. All names here are made up.
 import { describe, expect, it } from "vitest";
-import { ventureNameKey } from "../../lib/schema.js";
+import { approvalNameKey, ventureNameKey } from "../../lib/schema.js";
 import { ADMIN_PASSWORD, BROTHER_PASSWORD, createTestApp } from "../helpers/app.js";
 import { createMemoryStore } from "../helpers/memoryStore.js";
 
@@ -485,6 +485,15 @@ describe("venture names", () => {
     expect(ventureNameKey("\u24BB\u24C7\u24B6\u24C3 Labs")).toBe("franlabs");
   });
 
+  it("keep an approval only through a change of case or spacing (approvalNameKey)", () => {
+    expect(approvalNameKey("  FRAN   labs ")).toBe(approvalNameKey("Fran Labs"));
+    for (const name of ["Fran·Labs", "Fran Labs \u{1F680}", "Frán Labs", "\uFF26ran Labs"]) {
+      expect([name, approvalNameKey(name) === approvalNameKey("Fran Labs")]).toEqual([name, false]);
+    }
+    // The same text composed or decomposed is one name.
+    expect(approvalNameKey("Fra\u0301n")).toBe(approvalNameKey("Fr\u00E1n"));
+  });
+
   it("fold full-width, mathematical, ligature, Roman numeral and circled forms", async () => {
     const w = await world();
     const create = (name) =>
@@ -658,17 +667,24 @@ describe("approval for entcornell.com", () => {
     expect(await lastChanged(w)).toEqual(["siteApproved"]);
   });
 
-  it("goes away when a member changes the founders, claims the venture or changes the name's key", async () => {
+  it("goes away when a member changes the founders, claims the venture or renames it beyond case and spacing", async () => {
     const w = await world();
     const cases = [
       [w.fran, w.franLabs, { founderIds: [w.fran.person.id, w.gus.person.id] }],
       [w.fran, w.franLabs, { founderIds: [w.fran.person.id] }],
       [w.fran, w.franLabs, { name: "Fran Labs Two", tagline: "Renamed" }],
+      // Renames that keep ventureNameKey but change what the public page shows.
+      [w.fran, w.franLabs, { name: "Fran·Labs" }],
+      [w.fran, w.franLabs, { name: "Fran Labs \u{1F680}" }],
+      [w.fran, w.franLabs, { name: "Frán Labs" }],
+      [w.fran, w.franLabs, { name: "\uFF26\uFF52\uFF41\uFF4E Labs" }],
       // Claims: a venture with no founders, and one whose only founder Gus can't see.
       [w.gus, w.orphan, { founderIds: [w.gus.person.id] }],
       [w.fran, w.quiet, { founderIds: [w.fran.person.id] }],
     ];
     for (const [member, venture, body] of cases) {
+      // Each rename starts from "Fran Labs" (an admin's rename keeps the approval anyway).
+      if (body.name) await patch(w, w.admin.cookie, venture, { name: "Fran Labs" });
       await approve(w, venture);
       const result = await patch(w, member.cookie, venture, body);
       expect([body, result.status, result.json.item.siteApproved]).toEqual([body, 200, false]);
@@ -680,7 +696,7 @@ describe("approval for entcornell.com", () => {
     expect((await stored(w, w.quiet)).founderIds).toEqual([w.fran.person.id, w.hal.person.id]);
   });
 
-  it("stays through a member's other changes, a rename to the same key and founders sent back", async () => {
+  it("stays through a member's other changes, a rename of case or spacing and founders sent back", async () => {
     const w = await world();
     const both = [w.fran.person.id, w.gus.person.id];
     await patch(w, w.admin.cookie, w.franLabs, { founderIds: both });
@@ -693,7 +709,8 @@ describe("approval for entcornell.com", () => {
       { showOnSite: true },
       { showOnSite: false },
       { founderIds: [...both].reverse() },
-      { name: "FRAN labs!" },
+      { name: "FRAN labs" },
+      { name: "  Fran   LABS " },
     ]) {
       const result = await patch(w, w.fran.cookie, w.franLabs, body);
       expect([body, result.status, result.json.item.siteApproved]).toEqual([body, 200, true]);

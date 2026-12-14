@@ -1,6 +1,6 @@
 // A venture's approval for entcornell.com on both stores (bothStores.js): an admin's
-// siteApproved approves or withdraws it, a member's change to its founders or its name's key
-// takes it away, their other changes keep it, and imports keep it as the file records it. All
+// siteApproved approves or withdraws it, a member's change to its founders or its name (in any
+// way but case and spacing) takes it away, their other changes keep it, and imports keep it as the file records it. All
 // names here are made up.
 import { describe, expect, it } from "vitest";
 import { bothStores, id } from "./bothStores.js";
@@ -42,15 +42,15 @@ describe("both stores", () => {
           admin,
         ),
       );
-      // Other edits, the founders sent back as the member sees them and a rename to the same
-      // key keep it.
+      // Other edits, the founders sent back as the member sees them and a rename of case and
+      // spacing keep it.
       await step(() => store.update("ventures", labs, { tagline: "Kept" }, member));
       await step(() => store.update("ventures", labs, { founderIds: [ada] }, member));
-      await step(() => store.update("ventures", labs, { name: "approval LABS!" }, member));
+      await step(() => store.update("ventures", labs, { name: "approval   LABS" }, member));
       await step(() => store.update("ventures", labs, { showOnSite: false }, member));
       await step(() => store.get("ventures", labs));
-      // A new key takes it away.
-      await step(() => store.update("ventures", labs, { name: "Approval Labs Two" }, member));
+      // Any other rename takes it away, punctuation alone included (same ventureNameKey).
+      await step(() => store.update("ventures", labs, { name: "Approval-Labs" }, member));
       await step(() => store.update("ventures", labs, { siteApproved: true }, admin));
       // So does adding a founder, or removing one.
       await step(() => store.update("ventures", labs, { founderIds: [ada, bo] }, member));

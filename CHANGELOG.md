@@ -16,8 +16,10 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
   approves every live venture on show today as "migration 0009", versions untouched. Every
   venture the API sends carries `siteApproved` and `siteApprovedAt`; `siteApproved` is admin
   only (`true` approves now, again with a new time, `false` withdraws). A member's change to a
-  venture's founders, a claim included, or to its name's `ventureNameKey` takes the approval
-  away in the same write; their other edits keep it. Exports, imports, `db:seed` and backups
+  venture's founders, a claim included, or to its name in any way but letter case and spacing
+  (`approvalNameKey`, so punctuation, emoji, accents and full-width or mathematical letters
+  count even though `ventureNameKey` ignores them) takes the approval away in the same write;
+  their other edits keep it. Exports, imports, `db:seed` and backups
   carry the approval, and the audit log shows approvals, withdrawals and resets. In the portal,
   the venture form's shaded panel says where the venture stands and warns a member before a save
   that sends it back to an admin, admins get an "Approved for entcornell.com" box, cards show "On

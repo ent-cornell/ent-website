@@ -455,6 +455,19 @@ export function ventureNameKey(name) {
     .toLowerCase();
 }
 
+// What a rename must keep for a venture to stay approved for entcornell.com (siteApproved): the
+// name in NFC, trimmed, with each run of whitespace made one space, in lowercase. Only a change
+// of letter case or spacing keeps it. Punctuation, symbols, emoji, accents and styled letters
+// (full-width, mathematical) all change what the public page shows, so they count, even though
+// ventureNameKey, which only keeps names apart, ignores them.
+export function approvalNameKey(name) {
+  return String(name ?? "")
+    .normalize("NFC")
+    .trim()
+    .replace(/\s+/g, " ")
+    .toLowerCase();
+}
+
 export function optionLabel(options, value) {
   return options.find((option) => option.value === value)?.label ?? value ?? "";
 }

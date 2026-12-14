@@ -677,7 +677,8 @@ describe("Venture ownership", () => {
 });
 
 // An admin approves a venture before it shows on entcornell.com (siteApproved, from the API). A
-// member's change to an approved venture's founders or name key sends it back to an admin.
+// member's change to an approved venture's founders or name (but for case and spacing) sends it
+// back to an admin.
 describe("Approval for entcornell.com", () => {
   const APPROVED = { siteApproved: true, siteApprovedAt: "2026-12-01T12:00:00.000Z" };
   // Brightpath (Pat's, on show) as approved, or not, and Ledgerly (Sam's, not on show).
@@ -720,22 +721,28 @@ describe("Approval for entcornell.com", () => {
     expect(within(form).getByText("Not shown on entcornell.com.")).toBeInTheDocument();
   });
 
-  it("warns a member before a save that changes an approved venture's founders or name key", async () => {
+  it("warns a member before a save that changes an approved venture's founders or name", async () => {
     const { user, fetch } = open("/portal/ventures", MEMBER, {
       "GET bootstrap": withBrightpath(MEMBER, APPROVED),
       "PATCH ventures/v_brightpth0": { item: {} },
     });
     const form = await editForm(user, "Brightpath");
     const name = within(form).getByLabelText("Name");
-    // Other changes, and a rename to the same key, keep the approval.
+    // Other changes, and a rename of case or spacing, keep the approval.
     await user.type(within(form).getByLabelText("One-liner"), " Fast.");
     await user.clear(name);
-    await user.type(name, "BRIGHTPATH!");
+    await user.type(name, " BRIGHTPATH ");
     expect(within(form).queryByText(BACK_TO_ADMIN)).not.toBeInTheDocument();
 
-    await user.clear(name);
-    await user.type(name, "Brightpath Two");
-    expect(within(form).getByText(BACK_TO_ADMIN)).toBeInTheDocument();
+    // Any other rename sends it back, punctuation, accents and emoji included.
+    for (const renamed of ["Brightpath Two", "Bright-path", "Brightpáth", "Brightpath \u2728"]) {
+      await user.clear(name);
+      await user.type(name, renamed);
+      expect([renamed, within(form).queryByText(BACK_TO_ADMIN)]).toEqual([
+        renamed,
+        expect.anything(),
+      ]);
+    }
     await user.clear(name);
     await user.type(name, "Brightpath");
     expect(within(form).queryByText(BACK_TO_ADMIN)).not.toBeInTheDocument();
