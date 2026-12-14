@@ -5,12 +5,22 @@ import { serializeAccount, stripMembersOnly } from "../../lib/serialize.js";
 import { BROTHER_PASSWORD, createTestApp } from "../helpers/app.js";
 
 const MEMBERS_ONLY = {
-  people: ["email", "netid"],
+  people: ["email", "netid", "lookingFor"],
+  ventures: ["deckUrl", "funding", "lookingFor"],
   contacts: ["email", "notes"],
 };
 
 // Anything members-only, found anywhere in a response body.
-const SECRETS = ["pat.private@example.com", "pat123", "contact.private@example.com", "Met at"];
+const SECRETS = [
+  "pat.private@example.com",
+  "pat123",
+  "a mentor in fintech",
+  "contact.private@example.com",
+  "Met at",
+  "deck.example",
+  "Pre-seed, 50k",
+  "Two design partners",
+];
 
 async function seed() {
   const app = await createTestApp();
@@ -44,9 +54,16 @@ async function seed() {
     tags: ["Fintech"],
     category: "investor",
   });
+  const venture = await app.addRecord("ventures", {
+    name: "Quillmark Labs",
+    founderIds: [pat.id],
+    deckUrl: "https://deck.example/quillmark",
+    funding: "Pre-seed, 50k",
+    lookingFor: "Two design partners",
+  });
   const brother = await app.login(BROTHER_PASSWORD);
   const member = await app.member({ person: { name: "Viewer" } });
-  return { app, big, pat, hidden, deleted, contact, brother, member };
+  return { app, big, pat, hidden, deleted, contact, venture, brother, member };
 }
 
 function expectNoSecrets(json) {
@@ -85,17 +102,29 @@ describe("members-only fields", () => {
   });
 
   it("never reach the brother password: bootstrap", async () => {
-    const { app, brother, pat, contact } = await seed();
+    const { app, brother, pat, contact, venture } = await seed();
     const { json } = await app.call("GET", "bootstrap", { cookie: brother });
     expectNoSecrets(json);
-    expect(json.people.find((person) => person.id === pat.id)).not.toHaveProperty("email");
+    const person = json.people.find((item) => item.id === pat.id);
+    expect(person).not.toHaveProperty("email");
+    expect(person).not.toHaveProperty("lookingFor");
     expect(json.contacts.find((item) => item.id === contact.id)).not.toHaveProperty("notes");
+    const shown = json.ventures.find((item) => item.id === venture.id);
+    for (const key of MEMBERS_ONLY.ventures) expect(shown).not.toHaveProperty(key);
     expect(json).toMatchObject({ kind: "password", role: "reader", account: null, person: null });
   });
 
   it("never reach the brother password: list and get", async () => {
-    const { app, brother, pat, contact } = await seed();
-    for (const route of ["people", `people/${pat.id}`, "contacts", `contacts/${contact.id}`]) {
+    const { app, brother, pat, contact, venture } = await seed();
+    const routes = [
+      "people",
+      `people/${pat.id}`,
+      "contacts",
+      `contacts/${contact.id}`,
+      "ventures",
+      `ventures/${venture.id}`,
+    ];
+    for (const route of routes) {
       const result = await app.call("GET", route, { cookie: brother });
       expect(result.status).toBe(200);
       expectNoSecrets(result.json);
@@ -113,9 +142,19 @@ describe("members-only fields", () => {
   });
 
   it("reach signed-in members", async () => {
-    const { app, member, pat, contact } = await seed();
+    const { app, member, pat, contact, venture } = await seed();
     const person = await app.call("GET", `people/${pat.id}`, { cookie: member.cookie });
-    expect(person.json.item).toMatchObject({ email: "pat.private@example.com", netid: "pat123" });
+    expect(person.json.item).toMatchObject({
+      email: "pat.private@example.com",
+      netid: "pat123",
+      lookingFor: "a mentor in fintech",
+    });
+    const quillmark = await app.call("GET", `ventures/${venture.id}`, { cookie: member.cookie });
+    expect(quillmark.json.item).toMatchObject({
+      deckUrl: "https://deck.example/quillmark",
+      funding: "Pre-seed, 50k",
+      lookingFor: "Two design partners",
+    });
     const casey = await app.call("GET", `contacts/${contact.id}`, { cookie: member.cookie });
     expect(casey.json.item.notes).toBe("Met at the spring trek");
   });

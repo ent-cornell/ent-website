@@ -201,6 +201,13 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 - `src/readme.test.js` fails CI when the README misses a route, content file, npm script or
   screenshot.
 
+### Security
+
+- The brother password no longer receives a venture's pitch deck, funding or what it is looking
+  for, or what a member is looking for: `portal-api/lib/schema.js` marks them members-only, so
+  the API leaves them out of every response to a password session, matches included, and the
+  portal stops showing the deck link and the "Looking for" row to readers.
+
 ## 2026-11-10 (images)
 
 ### Changed
