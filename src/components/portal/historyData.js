@@ -1,9 +1,9 @@
 /*
-  The portal's History page. Newest semester first.
+  Past e-boards for the portal's History page. Newest semester first.
 
-  `people` is a list because some positions are shared. Write names as they appear in
-  BrothersData.js or AlumniData.js, so they link to that person in the directory.
-  Past e-boards were recovered from earlier versions of this site.
+  `people` is a list because some positions are shared. Write names as they appear in the
+  portal's directory, so they link to that person. Past e-boards were recovered from earlier
+  versions of this site. Pitch comps and pledge classes come from the portal API.
 */
 export const pastEboards = [
   {
@@ -52,10 +52,4 @@ export const pastEboards = [
       { role: "VP Philanthropy", people: ["Shannon Lin"] },
     ],
   },
-];
-
-// Add each result like this: { place: "1st", venture: "Name", people: ["First Last"] }
-export const pitchComps = [
-  { semester: "Fall 2026", results: [] },
-  { semester: "Spring 2026", results: [] },
 ];

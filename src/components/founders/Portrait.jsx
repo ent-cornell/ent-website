@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { useNavigate } from "react-router-dom";
 // Finn Clancy, VP Recruitment in Fall 2026, from the headshot on the Brothers page. Both
 // drawings share one grid, so any character of one can turn into its twin in the other.
 import smile from "./finn-smile.txt?raw";
@@ -12,6 +13,8 @@ const NOISE = "ent*#@=~";
 const MARGIN = 4; // room around the drawing for characters that move, in cells
 const REACH = 24; // how far around the pointer the ripple goes, in cells
 const CALM_DOWN_AFTER = 2600; // ms he stays angry after a tap
+const TAPS_TO_PORTAL = 4; // quick taps or clicks in a row that open the member portal
+const TAP_GAP = 700; // ms allowed between two of them
 
 const at = (lines, x, y) => lines[y]?.[x] ?? " ";
 const smileLines = smile.split("\n");
@@ -52,6 +55,24 @@ function makeGlyphs(cell) {
 // there his face turns angry. He calms down when it leaves.
 export default function Portrait() {
   const canvasRef = useRef(null);
+  const navigate = useNavigate();
+
+  // Four quick taps on him open the member portal. There is no hint: brothers know.
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    let taps = 0;
+    let last = -Infinity;
+    const onClick = () => {
+      const now = Date.now();
+      taps = now - last <= TAP_GAP ? taps + 1 : 1;
+      last = now;
+      if (taps < TAPS_TO_PORTAL) return;
+      taps = 0;
+      navigate("/portal");
+    };
+    canvas.addEventListener("click", onClick);
+    return () => canvas.removeEventListener("click", onClick);
+  }, [navigate]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -193,5 +214,6 @@ export default function Portrait() {
     };
   }, []);
 
-  return <canvas ref={canvasRef} />;
+  // Quick taps would zoom the page on phones instead of counting.
+  return <canvas ref={canvasRef} style={{ touchAction: "manipulation" }} />;
 }

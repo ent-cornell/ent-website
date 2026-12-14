@@ -38,15 +38,25 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 - A `portal-api` CI job that runs its tests against a Postgres 18 service container, the same
   major version as the hosted production database.
 - A decision record for the portal backend in `docs/decisions/`.
+- A `/privacy` page that says what the member portal stores, who sees it and how to ask for
+  changes or deletion, linked from the footer. Four quick taps on the portrait on the home page
+  open the portal.
 
 ### Removed
 
 - The old home page (`Home.jsx`, `EndeavorsPopup.jsx`, `EndeavorsData.js`), replaced by the
   new one.
 - Colin O'Brien and Cali Bernier from the Brothers page, with their headshots.
+- `AlumniData.js` and the static pitch comps in `historyData.js`: the portal reads them from
+  the portal API now.
 
 ### Changed
 
+- The portal's directory, connections and history come from the portal API. The directory
+  gains an industry filter, and History lists pitch comps and pledge classes from the API. On
+  the account page a member signed in with Google edits their own profile and confirms what was
+  filled in from public sources; the brother password gets a Google button to do the same.
+  `vercel.json` sends `/api/portal/*` to the portal API.
 - One list of ventures (`StudentVenturesData.js`) for the Ventures page, the home page's wall and
   the portal: N1X, Hotake and Tempest join the Ventures page, and The Outdoor Wholesaler no
   longer appears twice on the wall, which always ends on a full row.

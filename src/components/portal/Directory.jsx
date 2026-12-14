@@ -2,26 +2,26 @@ import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import CountMark from "./CountMark";
 import PageTitle from "./PageTitle";
-import { FILTERS, SORTS, findPeople, people } from "./people";
+import { useDirectory } from "./people";
 import { Avatar } from "./PersonDetails";
-import { usePersonDialog } from "./usePersonDialog";
+import { usePortal } from "./PortalContext";
 
-const EXAMPLES = ["pickleball", "Lambda", "hotel", "guitar", "fashion", "F1", "fintech"].filter(
-  (word) => findPeople(word, {}).length > 0,
-);
+const EXAMPLES = ["pickleball", "Lambda", "hotel", "guitar", "fashion", "F1", "fintech"];
 
 function PersonRow({ person, onOpen }) {
   return (
     <li>
-      <button type="button" className="portal-row" onClick={() => onOpen(person)}>
+      <button type="button" className="portal-row" onClick={() => onOpen(person.id)}>
         <Avatar person={person} />
         <span className="portal-row-name">
           {person.name}
           {person.role && <span className="portal-tag">{person.role}</span>}
+          {/* Only admins get hidden people. */}
+          {person.hidden && <span className="portal-tag">Hidden</span>}
         </span>
         <span className="portal-row-year">
           {person.isAlum && "Alum "}
-          <span>&#39;{person.year.slice(2)}</span>
+          {person.year && <span>&#39;{person.year.slice(2)}</span>}
         </span>
         <span className="portal-row-major">{person.major}</span>
         <span className="portal-row-building">{person.ventures.join(", ")}</span>
@@ -49,11 +49,17 @@ export default function Directory() {
   // The search lives in the address, so it can be shared as a link.
   const [params, setParams] = useSearchParams();
   const query = params.get("q") ?? "";
+  const { people, filters, sorts, find } = useDirectory();
+  const { openPerson } = usePortal();
   const [chosen, setChosen] = useState({});
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [sort, setSort] = useState(SORTS[0]);
-  const [example] = useState(() => EXAMPLES[Math.floor(Math.random() * EXAMPLES.length)]);
-  const [dialog, openPerson] = usePersonDialog();
+  const [sortId, setSortId] = useState(sorts[0].id);
+  const sort = sorts.find((option) => option.id === sortId);
+  // An example that finds somebody, picked once.
+  const [example] = useState(() => {
+    const found = EXAMPLES.filter((word) => find(word, {}).length > 0);
+    return found.length ? found[Math.floor(Math.random() * found.length)] : "a name";
+  });
   const searchRef = useRef(null);
   useSlashToFocus(searchRef);
 
@@ -63,7 +69,7 @@ export default function Directory() {
     search("");
   };
 
-  const results = findPeople(query, chosen);
+  const results = find(query, chosen);
   const active = Object.values(chosen).filter(Boolean).length;
 
   return (
@@ -98,7 +104,7 @@ export default function Directory() {
       </p>
 
       <div id="portal-filters" className="portal-filters" hidden={!filtersOpen}>
-        {FILTERS.map(({ id, label, options }) => (
+        {filters.map(({ id, label, options }) => (
           <label key={id}>
             {label}
             <select
@@ -125,12 +131,12 @@ export default function Directory() {
         )}
         <fieldset className="portal-choices">
           <legend>Sort</legend>
-          {SORTS.map((option) => (
+          {sorts.map((option) => (
             <button
               key={option.id}
               type="button"
               aria-pressed={sort === option}
-              onClick={() => setSort(option)}
+              onClick={() => setSortId(option.id)}
             >
               {option.label}
             </button>
@@ -154,13 +160,12 @@ export default function Directory() {
           </h2>
           <ul className="portal-list">
             {members.map((person) => (
-              <PersonRow key={person.email} person={person} onOpen={openPerson} />
+              <PersonRow key={person.id} person={person} onOpen={openPerson} />
             ))}
           </ul>
         </section>
       ))}
       {results.length === 0 && <p className="portal-empty">Nobody matches that search.</p>}
-      {dialog}
     </>
   );
 }

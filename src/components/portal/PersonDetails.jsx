@@ -1,3 +1,6 @@
+import { OPEN_TO, optionLabel } from "../../../portal-api/lib/schema.js";
+import { usePortal } from "./PortalContext";
+
 // Some members' `style` also sizes the large photo on the Brothers page: only the crop applies.
 export function Avatar({ person }) {
   return (
@@ -13,6 +16,9 @@ export function Avatar({ person }) {
 
 /** The full profile: used by the person dialog and by the account page. */
 export default function PersonDetails({ person }) {
+  // What the profile says beyond the directory's columns comes from the API's own record.
+  const { peopleById } = usePortal();
+  const profile = (person.id && peopleById.get(person.id)) || {};
   const rows = [
     ["Position", person.role ?? person.extra],
     ["Class", person.pledgeClass],
@@ -20,12 +26,23 @@ export default function PersonDetails({ person }) {
     ["Major", person.major],
     ["Building", person.ventures.join(", ")],
     ["Location", person.location],
+    ["Industries", profile.industries?.join(", ")],
+    ["Skills", profile.skills?.join(", ")],
     ["Involvements", person.involvement],
-    ["Interests", person.hobbies],
+    ["Interests", profile.interests?.join(", ")],
+    ["Hobbies", person.hobbies],
+    ["Ask me about", profile.askMeAbout],
+    ["Looking for", profile.lookingFor],
+    ["Open to", profile.openTo?.map((value) => optionLabel(OPEN_TO, value)).join(", ")],
     ["E-boards", person.eboards.join(", ")],
   ].filter(([, value]) => value);
+  const links = [
+    ["LinkedIn", profile.linkedin],
+    ["Website", profile.website],
+  ].filter(([, url]) => url);
   return (
     <div className="portal-details">
+      {profile.bio && <p className="portal-bio">{profile.bio}</p>}
       <dl>
         {rows.map(([label, value]) => (
           <div key={label}>
@@ -34,12 +51,25 @@ export default function PersonDetails({ person }) {
           </div>
         ))}
       </dl>
-      {/* The brother password doesn't see emails. */}
-      {person.email && (
-        <a className="portal-button" href={`mailto:${person.email}`}>
-          Email {person.name.split(" ")[0]}
-        </a>
-      )}
+      <div className="portal-actions">
+        {/* The brother password doesn't see emails. */}
+        {person.email && (
+          <a className="portal-button" href={`mailto:${person.email}`}>
+            Email {person.name.split(" ")[0]}
+          </a>
+        )}
+        {links.map(([label, url]) => (
+          <a
+            key={label}
+            className="portal-button is-outline"
+            href={url}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {label}
+          </a>
+        ))}
+      </div>
     </div>
   );
 }

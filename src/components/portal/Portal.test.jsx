@@ -2,10 +2,8 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "../../App";
-import { alumni } from "../AlumniData";
-import { brotherhood } from "../BrothersData";
-import { findPeople, people } from "./people";
 import { pastEboards } from "./historyData";
+import { directoryFrom, semesterRank } from "./people";
 import { PortalProvider, usePortal } from "./PortalContext";
 
 // A fake portal API. Every name and id here is made up: the repository is public.
@@ -48,17 +46,50 @@ const MEMBER = {
 };
 const PENDING = { ...MEMBER, status: "pending", account: account("pending") };
 const person = (id, name, extra = {}) => ({ id, name, status: "active", version: 1, ...extra });
+// The first name on the newest past e-board, so History has someone to link.
+const PRESIDENT = pastEboards[0].positions[0].people[0];
 const BOOTSTRAP = {
   people: [
-    person("p_patexample", "Pat Example", { interests: ["Chess", "Climbing"], gradYear: 2027 }),
-    person("p_samexample", "Sam Sample", { interests: ["Chess", "Climbing", "Golf"] }),
+    person("p_patexample", "Pat Example", {
+      gradYear: 2027,
+      pledgeClass: "Xi",
+      majors: "Computer Science",
+      hobbies: "Playing guitar",
+      interests: ["Chess", "Climbing", "Origami"],
+      industries: ["Fintech"],
+      positions: [{ title: "VP Testing", term: "Fall 2026" }],
+      linkedin: "https://www.linkedin.com/in/made-up-pat",
+    }),
+    person("p_samexample", "Sam Sample", {
+      status: "alumni",
+      gradYear: 2024,
+      pledgeClass: "Nu",
+      majors: "Hotel Administration",
+      interests: ["Chess", "Climbing", "Golf"],
+      positions: [{ title: "President", term: "Spring 2026" }],
+    }),
+    person("p_leeexample", "Lee Placeholder", { status: "new_member", pledgeClass: "Omicron" }),
+    person("p_president0", PRESIDENT, { gradYear: 2027 }),
   ],
   ventures: [{ id: "v_madeupco00", name: "Made Up Co", founderIds: ["p_patexample"] }],
-  contacts: [],
+  contacts: [{ id: "c_judgeexam1", name: "Alex Judge" }],
   interactions: [],
-  competitions: [],
+  competitions: [
+    {
+      id: "pc_spring2026",
+      name: "Spring 2026 Pitch Comp",
+      date: "2026-04-18",
+      semester: "Spring 2026",
+      judgeIds: ["c_judgeexam1"],
+      judgeNames: "Jo Madeup",
+      placements: [
+        { place: "1st", ventureId: "v_madeupco00", personIds: ["p_patexample"], prize: "$500" },
+      ],
+    },
+    { id: "pc_fall202600", name: "Winter Showcase", date: "2026-11-20", placements: [] },
+  ],
   resources: [],
-  classes: [],
+  classes: [{ id: "k_xi00000000", name: "Xi", semester: "Fall 2025" }],
 };
 
 const json = (body, status = 200, headers = {}) =>
@@ -322,45 +353,99 @@ describe("usePortal", () => {
 });
 
 describe("Directory", () => {
-  it("lists every active member and alum once", () => {
-    expect(people).toHaveLength(brotherhood.flatMap((g) => g.members).length + alumni.length);
-    expect(new Set(people.map((p) => p.email)).size).toBe(people.length);
+  const directory = directoryFrom(BOOTSTRAP);
+  const named = (name) => directory.people.find((p) => p.name === name);
+
+  it("builds everyone from the API, with grouped majors and interests", () => {
+    expect(directory.people.map((p) => p.name)).toEqual(
+      [...BOOTSTRAP.people.map((p) => p.name)].sort((a, b) => a.localeCompare(b)),
+    );
+    const pat = named("Pat Example");
+    expect(pat.fields).toEqual(["Computer Science & Data"]);
+    // Guitar from the hobbies, chess and climbing from the tags, and a tag no group knows.
+    expect(pat.interests).toEqual(
+      expect.arrayContaining(["Music", "Games & Trivia", "Hiking & Outdoors", "Origami"]),
+    );
+    expect(pat.ventures).toEqual(["Made Up Co"]);
+    // A position in the newest term is a role; an older one is only an e-board.
+    expect(pat.role).toBe("VP Testing");
+    expect(named("Sam Sample").role).toBeUndefined();
+    expect(named("Sam Sample").eboards).toEqual(["Spring 2026"]);
+    expect(named(PRESIDENT).eboards).toContain(pastEboards[0].semester);
+    expect(named("Sam Sample").isAlum).toBe(true);
   });
 
-  it("combines the search with the filters", () => {
-    const found = findPeople("computer", { status: "Alumni", year: "2026" });
-    expect(found.length).toBeGreaterThan(0);
-    expect(found.every((p) => p.isAlum && p.year === "2026")).toBe(true);
-    expect(findPeople("SCHNIEROW sadie", {}).map((p) => p.name)).toEqual(["Sadie Schnierow"]);
+  it("combines the search with the filters, ignoring case and accents", () => {
+    expect(directory.find("FINTECH", {}).map((p) => p.name)).toEqual(["Pat Example"]);
+    expect(directory.find("chess", { status: "Alumni" }).map((p) => p.name)).toEqual([
+      "Sam Sample",
+    ]);
+    expect(directory.find("pàt", {}).map((p) => p.name)).toEqual(["Pat Example"]);
+    const ids = directory.filters.map((f) => f.id);
+    expect(ids).toEqual(expect.arrayContaining(["status", "industry", "pledgeClass"]));
+    expect(ids).not.toContain("location");
   });
 
-  it("filters from the page and clears", async () => {
-    const user = openSignedIn("/portal");
-    expect(await screen.findByText(`${people.length} members`)).toBeInTheDocument();
+  it("orders classes the Greek way and puts unknown years last", () => {
+    const byClass = directory.sorts.find((s) => s.id === "class").sections(directory.people);
+    expect(byClass.map((s) => s.title)).toEqual([
+      "Nu Class",
+      "Xi Class",
+      "Omicron Class",
+      "Class not recorded",
+    ]);
+    const byYear = directory.sorts.find((s) => s.id === "year").sections(directory.people);
+    expect(byYear.at(-1).title).toBe("Year not recorded");
+    expect(semesterRank("Fall 2026")).toBeGreaterThan(semesterRank("Spring 2026"));
+  });
+
+  it("filters from the page, clears, and opens a profile", async () => {
+    const { user } = open("/portal", { "GET auth/session": MEMBER });
+    expect(await screen.findByText("4 members")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Filter" }));
     await user.selectOptions(screen.getByLabelText("Status"), "Alumni");
-    expect(screen.getByText(`${alumni.length} members`)).toBeInTheDocument();
+    expect(screen.getByText("1 member")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Clear" }));
-    expect(screen.getByText(`${people.length} members`)).toBeInTheDocument();
+    expect(screen.getByText("4 members")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Pat Example/ }));
+    const profile = await screen.findByRole("dialog", { name: "Pat Example" });
+    expect(within(profile).getByText("Fintech")).toBeInTheDocument();
+    expect(within(profile).getByRole("link", { name: "LinkedIn" })).toHaveAttribute(
+      "href",
+      "https://www.linkedin.com/in/made-up-pat",
+    );
   });
 });
 
 describe("History", () => {
-  it("only names people who are in the directory", () => {
-    const names = new Set(people.map((p) => p.name));
-    const unknown = pastEboards
-      .flatMap((e) => e.positions.flatMap((p) => p.people))
-      .filter((name) => !names.has(name));
-    expect(unknown).toEqual([]);
+  it("links e-board names that are in the directory", async () => {
+    const user = openSignedIn("/portal/history");
+    await user.click((await screen.findAllByRole("button", { name: PRESIDENT }))[0]);
+    expect(await screen.findByRole("dialog", { name: PRESIDENT })).toBeInTheDocument();
   });
 
-  it("opens each name's profile", async () => {
+  it("shows pitch comps and pledge classes from the API, newest first", async () => {
     const user = openSignedIn("/portal/history");
-    await user.click((await screen.findAllByRole("button", { name: "Christine Zhou" }))[0]);
-    const profile = screen.getByRole("dialog", { name: "Christine Zhou" });
-    expect(within(profile).getByRole("link", { name: /email christine/i })).toBeInTheDocument();
-    await user.click(within(profile).getByRole("button", { name: "Close" }));
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    const comps = within(await screen.findByRole("region", { name: "Pitch Comps" }));
+    const titles = comps.getAllByText(/Winter Showcase|Spring 2026 Pitch Comp/);
+    expect(titles.map((t) => t.textContent)).toEqual([
+      expect.stringMatching(/^Winter Showcase/),
+      "Spring 2026 Pitch Comp",
+    ]);
+    expect(comps.getByText("Fall 2026")).toBeInTheDocument();
+    expect(comps.getByText("Alex Judge, Jo Madeup")).toBeInTheDocument();
+    expect(comps.getByText("Made Up Co")).toBeInTheDocument();
+    expect(comps.getByText(/Results haven't been added yet/)).toBeInTheDocument();
+    await user.click(comps.getByText("Spring 2026 Pitch Comp"));
+    await user.click(comps.getByRole("button", { name: "Pat Example" }));
+    expect(await screen.findByRole("dialog", { name: "Pat Example" })).toBeInTheDocument();
+
+    const classes = within(screen.getByRole("region", { name: "Pledge Classes" }));
+    expect(classes.getAllByText(/ Class$/).map((t) => t.textContent)).toEqual([
+      "Omicron Class",
+      "Xi Class Fall 2025",
+      "Nu Class",
+    ]);
   });
 });
 
@@ -368,13 +453,125 @@ describe("Connections", () => {
   it("lists a topic's people and opens them", async () => {
     const user = openSignedIn("/portal/connections");
     await user.click(await screen.findByRole("button", { name: "Ventures" }));
-    await user.click(screen.getByRole("button", { name: /^Stride/ }));
-    await user.click(screen.getByRole("button", { name: "Kate Stiens" }));
-    expect(screen.getByRole("dialog", { name: "Kate Stiens" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^Made Up Co/ }));
+    await user.click(screen.getByRole("button", { name: "Pat Example" }));
+    expect(await screen.findByRole("dialog", { name: "Pat Example" })).toBeInTheDocument();
+  });
+});
+
+describe("Account", () => {
+  const ME = {
+    account: account("active"),
+    person: {
+      ...BOOTSTRAP.people[0],
+      version: 3,
+      currentCompany: "Made Up Corp",
+      enrichedFields: ["currentCompany"],
+    },
+  };
+  const calls = (fetch, key) =>
+    fetch.mock.calls
+      .filter(([url, init]) => `${init.method} ${url.replace("/api/portal/", "")}` === key)
+      .map(([, init]) => ({ body: JSON.parse(init.body ?? "null"), headers: init.headers }));
+
+  it("asks a member to confirm what enrichment filled in", async () => {
+    const reviewed = { ...ME.person, version: 4, enrichedFields: [] };
+    const { user, fetch } = open("/portal/account", {
+      "GET auth/session": MEMBER,
+      "GET me": ME,
+      "POST me/review": { person: reviewed },
+    });
+    expect(await screen.findByText(/from public sources: Current company/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "It all looks right" }));
+    expect(await screen.findByText("Thanks. Your profile is confirmed.")).toBeInTheDocument();
+    expect(calls(fetch, "POST me/review")).toHaveLength(1);
+    expect(screen.queryByText(/from public sources/)).not.toBeInTheDocument();
   });
 
-  it("finds an interest for almost everyone", () => {
-    const without = people.filter((p) => p.interests.length === 0).map((p) => p.name);
-    expect(without.length).toBeLessThan(people.length * 0.05);
+  it("sends only what changed, with the version, and saves again after a conflict", async () => {
+    let tries = 0;
+    const { user, fetch } = open("/portal/account", {
+      "GET auth/session": MEMBER,
+      "GET me": () => ({ ...ME, person: { ...ME.person, version: tries ? 5 : 3 } }),
+      "PATCH me/profile": (init) =>
+        tries++ === 0
+          ? fail(409, "version_conflict", "This changed meanwhile.")
+          : { person: { ...ME.person, ...JSON.parse(init.body), version: 6 } },
+    });
+    await user.click(await screen.findByRole("button", { name: "Edit profile" }));
+    expect(screen.getByLabelText("Current company")).toHaveAccessibleDescription(
+      "Filled in from public sources. Check it.",
+    );
+    await user.type(screen.getByLabelText("Current city"), "Ithaca");
+    await user.clear(screen.getByLabelText("Industries"));
+    await user.type(screen.getByLabelText("Industries"), "Fintech, AI, ");
+    await user.click(screen.getByLabelText("Mentoring"));
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(await screen.findByText(/changed somewhere else/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(await screen.findByText("Saved.")).toBeInTheDocument();
+
+    const [first, second] = calls(fetch, "PATCH me/profile");
+    expect(first.body).toEqual({
+      location: "Ithaca",
+      industries: ["Fintech", "AI"],
+      openTo: ["mentoring"],
+    });
+    expect(first.headers["If-Match"]).toBe("3");
+    expect(second.headers["If-Match"]).toBe("5");
+  });
+
+  it("shows the API's problem next to its field", async () => {
+    const { user } = open("/portal/account", {
+      "GET auth/session": MEMBER,
+      "GET me": ME,
+      "PATCH me/profile": json(
+        { error: { code: "invalid", message: "Check the form.", fields: { website: "bad URL" } } },
+        400,
+      ),
+    });
+    await user.click(await screen.findByRole("button", { name: "Edit profile" }));
+    await user.type(screen.getByLabelText("Website"), "not a link");
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Check the form.");
+    expect(screen.getByLabelText("Website")).toHaveAccessibleDescription("bad URL");
+  });
+
+  it("lets a member without a profile add one", async () => {
+    const { user, fetch } = open("/portal/account", {
+      "GET auth/session": MEMBER,
+      "GET me": { account: account("active", { personId: null }), person: null },
+      "POST me/profile": (init) =>
+        json(
+          { account: account("active"), person: { id: "p_newperson1", ...JSON.parse(init.body) } },
+          201,
+        ),
+    });
+    expect(await screen.findByText(/don't have a profile yet/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Full name")).toHaveValue("Pat Example");
+    await user.type(screen.getByLabelText("Major(s)"), "Economics");
+    await user.click(screen.getByRole("button", { name: "Add my profile" }));
+    expect(await screen.findByText("Your profile is in the directory.")).toBeInTheDocument();
+    const [created] = calls(fetch, "POST me/profile");
+    expect(created.body).toMatchObject({
+      name: "Pat Example",
+      status: "new_member",
+      majors: "Economics",
+    });
+  });
+
+  it("offers Google sign-in to the brother password", async () => {
+    mockGoogle();
+    const { user, fetch } = open("/portal/account", {
+      "GET auth/session": READER,
+      "POST auth/google": { ...MEMBER, decision: "existing" },
+      "GET me": ME,
+    });
+    expect(
+      await screen.findByText(/sign in with google to edit your profile/i),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Sign in with Google" }));
+    expect(await screen.findByRole("button", { name: "Edit profile" })).toBeInTheDocument();
+    expect(calls(fetch, "POST auth/google")[0].body).toEqual({ credential: "google-id-token" });
   });
 });

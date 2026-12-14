@@ -41,6 +41,7 @@ const Footer = () => {
               <Link to="/SBC">SBC</Link>
               <Link to="/newsletter">Newsletter</Link>
               <Link to="/portal">Member Portal</Link>
+              <Link to="/privacy">Privacy</Link>
             </div>
           </nav>
 

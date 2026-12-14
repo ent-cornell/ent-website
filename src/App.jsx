@@ -16,6 +16,8 @@ import EventPopUp from "./components/EventPopUp";
 import FoundersHome from "./components/founders/FoundersHome";
 import "./index.css";
 
+// Few visitors open the privacy page, so it is its own download too.
+const Privacy = lazy(() => import("./components/Privacy"));
 // The portal's gate is its own download: most visitors never open it.
 const Portal = lazy(() => import("./components/portal/Portal"));
 // Only downloaded after signing in to the portal: they carry the alumni data.
@@ -59,6 +61,14 @@ export default function App() {
           <Route path="/about" element={<About />} />
           <Route path="/SBC" element={<SBC />} />
           <Route path="/Values" element={<Values />} />
+          <Route
+            path="/privacy"
+            element={
+              <Suspense fallback={null}>
+                <Privacy />
+              </Suspense>
+            }
+          />
           <Route
             path="/portal"
             element={

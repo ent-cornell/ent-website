@@ -1,11 +1,11 @@
 import { useMemo, useState } from "react";
 import ConnectionsGraph from "./ConnectionsGraph";
 import PageTitle from "./PageTitle";
-import { CONNECTIONS, people } from "./people";
-import { usePersonDialog } from "./usePersonDialog";
+import { CONNECTIONS, useDirectory } from "./people";
+import { usePortal } from "./PortalContext";
 
 /** Topics with their people, biggest first, and the people without any topic. */
-function connect(get) {
+function connect(people, get) {
   const topics = new Map();
   const alone = [];
   for (const person of people) {
@@ -22,8 +22,10 @@ export default function Connections() {
   const [mode, setMode] = useState(CONNECTIONS[0]);
   const [topic, setTopic] = useState(null);
   const [showAlone, setShowAlone] = useState(false);
-  const [dialog, openPerson] = usePersonDialog();
-  const { groups, alone } = useMemo(() => connect(mode.get), [mode]);
+  const { people } = useDirectory();
+  const { openPerson } = usePortal();
+  const { groups, alone } = useMemo(() => connect(people, mode.get), [people, mode]);
+  const open = (person) => openPerson(person.id);
 
   return (
     <>
@@ -68,7 +70,7 @@ export default function Connections() {
         alone={showAlone ? alone : []}
         topic={topic}
         onTopic={setTopic}
-        onPerson={openPerson}
+        onPerson={open}
       />
 
       {/* The same information as text, which keyboards and screen readers can use. */}
@@ -87,8 +89,8 @@ export default function Connections() {
           {topic === name && (
             <ul>
               {members.map((person) => (
-                <li key={person.email}>
-                  <button type="button" className="portal-link" onClick={() => openPerson(person)}>
+                <li key={person.id}>
+                  <button type="button" className="portal-link" onClick={() => open(person)}>
                     {person.name}
                   </button>
                 </li>
@@ -97,7 +99,6 @@ export default function Connections() {
           )}
         </section>
       ))}
-      {dialog}
     </>
   );
 }
