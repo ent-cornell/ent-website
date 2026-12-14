@@ -11,7 +11,8 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 - Every brother on `/brothers` has their own page, `/brothers/<name>` (such as
   `/brothers/abe-zinn-lippard`), opened by a click on their card: their photo, e-board role and
   note, pledge class and graduation year, majors and minors, involvements, hobbies, and their
-  email with a Contact button when they show it. Back returns to the same spot on `/brothers`.
+  email with a Contact button when they show it. Back, or the page's "All brothers" link,
+  returns to the same spot on `/brothers`, and a new visit to `/brothers` opens at the top.
   A member who takes their card off the site loses the page too. The Account page's preview
   shows the card and the page it opens.
 
@@ -487,10 +488,12 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 - A card on `/brothers` with no photo shows the club's emblem whole and centered, instead of
   cropped to fill the box like a photo. The Account page's card preview does the same.
 - A card that `npm run db:brothers-page` approved no longer keeps that approval after a member
-  changes its name, class or photo through the API that served before migration 0011, which
-  knows nothing of approvals. A later run of the script takes its own approval off any card it
-  brought in that no longer matches the page, or that matches no entry on it any more, and lists
-  them (`--dry-run` lists them only). The
+  changes its name, class, photo or the email it shows through the API that served before
+  migration 0011, which knows nothing of approvals. A later run of the script takes its own
+  approval off any card it brought in that no longer matches the page, or that matches no entry
+  on it any more, and lists them (`--dry-run` lists them only). An e-board member's class is
+  checked against their class entry, on the first run too, so a board member whose portal class
+  isn't the one the page lists them under waits for an admin. The
   portal README says to run the script after the deploy answers `/health`, never between the
   migration and the deploy, and to run it again if it ran earlier.
 - The brother password and members no longer read the note and class order (`siteNote`,
@@ -517,7 +520,8 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
   longest side before it is sent, instead of refusing it.
 - Every JPEG upload is saved again in the browser, however small, so what the camera wrote into
   it (such as where the photo was taken) never reaches the portal or a public card. Before, a
-  JPEG of 1.5 MB or less went as it was.
+  JPEG of 1.5 MB or less went as it was. A JPEG is told by its first bytes, as the API tells it,
+  so one named `.png` or `.webp` is saved again too.
 - A member's new pledge class sends their approved card back to an admin, as a new name or photo
   does, so no member adds a section heading to `/brothers` alone. The Admin page and the Account
   page say so, and the Admin page says that the card's other text goes live at once and is

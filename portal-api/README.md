@@ -999,19 +999,21 @@ DATABASE_URL='<unpooled connection string>' npm run db:brothers-page
 
 Run it only after the code that checks approvals is deployed and
 `https://www.entcornell.com/api/portal/health` answers `{"ok":true,"db":true}`. Taking a card's
-approval away when a member changes its name, class or photo happens in the API, not in the
-database, so the API from before migration 0011 that still serves between `db:migrate` and the
+approval away when a member changes its name, class, photo or the email it shows happens in the
+API, not in the database, so the API from before migration 0011 that still serves between `db:migrate` and the
 deploy lets a member edit an approved card and keep the approval. If it ran before the deploy
 anyway, run it again once the deploy is live: a later run takes the `brothers page` approval off
-any card it brought in whose name, class or photo no longer matches the page, and lists them under
-"approval taken off" (`--dry-run` lists them without writing). It does the same for anyone it
+any card it brought in whose name, class or photo no longer matches the page, or that shows an
+email the page doesn't, and lists them under "approval taken off" (`--dry-run` lists them without
+writing). An e-board member's class is checked against their class entry, since their e-board
+entry names none. It does the same for anyone it
 brought in who matches no entry on the page any more, and prints only their number, since their
 names would come from the database. Text a member may change without review (year, majors,
 minors, involvement, hobbies) keeps the approval, as it does in the API. A card an admin approved
 since keeps its approval, and so does one a member changed through the new API: a new name,
-class or photo took the approval off there already. An admin's own edit keeps the `brothers page`
-approval, though, so a later run takes it off when that edit changed the card's name, class or
-photo, and the admin approves it again.
+class, photo or shown email took the approval off there already. An admin's own edit keeps the
+`brothers page` approval, though, so a later run takes it off when that edit changed the card's
+name, class, photo or shown email, and the admin approves it again.
 
 It reads the file and matches each visible entry (no `hidden: true`) to one live person: by
 email, then by the NetID in a `cornell.edu` email, then by the exact name; a value two people
@@ -1030,8 +1032,9 @@ class keeps the page's order), and the entry's image as
 page shows (letter case aside); otherwise the email stays private. The approval by `brothers
 page` comes only when the card the portal would show has the name, pledge class, graduation
 year, majors, minors, involvement and hobbies of one of the person's entries (runs of spaces and
-a page "N/A" for an empty field don't count) and the photo of one of them (an e-board member has
-an e-board and a class entry, which can differ); otherwise the card waits in
+a page "N/A" for an empty field don't count), the photo of one of them (an e-board member has
+an e-board and a class entry, which can differ) and, for an e-board member too, the pledge class
+of their class entry; otherwise the card waits in
 Admin, entcornell.com, where an admin sees those fields before approving. It prints counts and,
 from the public file only (never from the database), the names it could not match, left waiting,
 left without their email, or skipped as not current members; add or fix those people, then run

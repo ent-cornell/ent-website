@@ -46,6 +46,21 @@ describe("prepareImage", () => {
     expect(drawn[0].slice(3)).toEqual([800, 600]);
   });
 
+  it("saves again a small JPEG named as a PNG, told by its first bytes", async () => {
+    vi.stubGlobal(
+      "createImageBitmap",
+      vi.fn(async () => ({ width: 800, height: 600 })),
+    );
+    fakeCanvas();
+    const bytes = new Uint8Array(300_000);
+    bytes.set([0xff, 0xd8, 0xff, 0xe1]);
+    const file = new File([bytes], "headshot.png", { type: "image/png" });
+    const result = await prepareImage(file);
+    expect(result).not.toBe(file);
+    expect(result.type).toBe("image/webp");
+    expect(result.name).toBe("headshot.webp");
+  });
+
   it("shrinks a 5.4 MB phone photo to 1200 px and saves it as WebP", async () => {
     vi.stubGlobal(
       "createImageBitmap",

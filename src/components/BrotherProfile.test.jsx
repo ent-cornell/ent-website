@@ -58,6 +58,7 @@ const FEED = [
   { id: "p_dddddddddd", name: "Sam Example", pledgeClass: "Xi", majors: "Music" },
   { id: "p_eeeeeeeeee", name: "Zoë Example", pledgeClass: "Xi" },
   { id: "p_ffffffffff", name: "★", pledgeClass: "Xi" },
+  { id: "p_gggggggggg", name: "Noa Example", pledgeClass: null, gradYear: 2029 },
 ];
 
 const json = (body, status = 200) =>
@@ -116,6 +117,13 @@ describe("BrotherProfile", () => {
     }
     expect(screen.queryByRole("link", { name: "Contact" })).not.toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Bo Example" })).toHaveAttribute("src", "/emblem.svg");
+  });
+
+  it("names no class for a brother the feed lists without one", async () => {
+    open("/brothers/noa-example");
+    expect(await screen.findByRole("heading", { level: 1, name: "Noa Example" })).toBeVisible();
+    expect(screen.getByText("Class of 2029")).toHaveClass("m-profile-class");
+    expect(screen.queryByText(/More brothers/)).not.toBeInTheDocument();
   });
 
   it("gives two brothers with the same name their own pages", async () => {

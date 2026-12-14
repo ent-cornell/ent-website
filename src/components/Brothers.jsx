@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect } from "react";
+import React, { useEffect, useLayoutEffect, useRef } from "react";
 import { useNavigationType } from "react-router-dom";
 import "./Brothers.css";
 import ApplyNowButton from "./ApplyNowButton";
@@ -9,21 +9,40 @@ import { useBrothersPage } from "./brothersPage";
  * /brothers: the Executive Board, then every pledge class, as a grid of square photos with the
  * name and one line under each. Each card opens the brother's own page (BrotherProfile.jsx).
  */
-// Where the visitor was on the page when they opened a brother's page, so Back returns there.
+// Where the visitor was on the page when they opened a brother's page, and which visit to the
+// page that was, so only coming back to that same visit returns there. React Router reports a
+// new visit by address (typed, bookmarked or from another site) as POP too, like Back.
 const SPOT = "brothers-scroll";
 
-function remember(value) {
+// The visit's mark, kept in its entry in the browser's history, which Back and Forward bring
+// back and a new visit doesn't have. React Router's own fields in that entry stay as they are.
+function visitMark() {
   try {
-    if (value === null) sessionStorage.removeItem(SPOT);
-    else sessionStorage.setItem(SPOT, String(value));
+    const state = window.history.state;
+    const kept = state && typeof state === "object" ? state : {};
+    if (typeof kept.brothersVisit === "string") return kept.brothersVisit;
+    const mark = Math.random().toString(36).slice(2, 10);
+    window.history.replaceState({ ...kept, brothersVisit: mark }, "");
+    return mark;
+  } catch {
+    return null;
+  }
+}
+
+function remember(visit, spot) {
+  try {
+    if (!visit || !spot) sessionStorage.removeItem(SPOT);
+    else sessionStorage.setItem(SPOT, JSON.stringify({ visit, spot }));
   } catch {
     // Storage can be off (a private window): Back then opens the page at its top.
   }
 }
 
-function remembered() {
+function remembered(visit) {
   try {
-    return Number(sessionStorage.getItem(SPOT)) || 0;
+    const saved = JSON.parse(sessionStorage.getItem(SPOT) ?? "null");
+    const spot = Number(saved?.spot);
+    return visit && saved?.visit === visit && spot > 0 ? spot : 0;
   } catch {
     return 0;
   }
@@ -41,16 +60,18 @@ export default function Members() {
   }, []);
 
   // Leaving the page keeps the spot, before the next page opens at its top (ScrollToTop in
-  // App.jsx); coming back with Back, once the cards are there, returns to it once.
-  useLayoutEffect(
-    () => () => {
-      if (window.scrollY > 0) remember(window.scrollY);
-    },
-    [],
-  );
+  // App.jsx); coming back to the same visit with Back, once the cards are there, returns to it
+  // once.
+  const visit = useRef(null);
+  useLayoutEffect(() => {
+    visit.current = visitMark();
+    return () => {
+      if (window.scrollY > 0) remember(visit.current, window.scrollY);
+    };
+  }, []);
   useEffect(() => {
     if (!page) return;
-    const spot = arrival === "POP" ? remembered() : 0;
+    const spot = arrival === "POP" ? remembered(visit.current) : 0;
     remember(null);
     if (spot) window.scrollTo(0, spot);
   }, [page, arrival]);

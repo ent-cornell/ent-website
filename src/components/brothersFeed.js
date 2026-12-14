@@ -105,6 +105,8 @@ export function feedBrothers(feed) {
   }
   const brotherhood = [...classes.keys()].sort(compareClasses).map((key) => ({
     className: key ? classTitle(key) : NO_CLASS,
+    // Only a heading: a brother's own page names no class for them (findBrother).
+    ...(key ? {} : { noClass: true }),
     members: classes.get(key),
   }));
   return { eboard, brotherhood };

@@ -43,7 +43,8 @@ export default function BrotherCard({
   return (
     <article className="m-card">
       {slug ? (
-        <Link className="m-card-link" to={`/brothers/${slug}`}>
+        // The brother's page then sends "All brothers" back to this spot on the grid.
+        <Link className="m-card-link" to={`/brothers/${slug}`} state={{ fromBrothers: true }}>
           {body}
         </Link>
       ) : (

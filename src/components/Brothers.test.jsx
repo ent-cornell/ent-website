@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useNavigate } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import BrotherCard from "./BrotherCard";
+import BrotherProfile from "./BrotherProfile";
 import Brothers from "./Brothers";
 import { feedBrothers, safePhoto } from "./brothersFeed";
 import { cardLine } from "./brothersPage";
@@ -82,14 +83,14 @@ function BackPage() {
   );
 }
 
-function open(answer) {
+function open(answer, profile = <BackPage />) {
   const fetch = vi.fn(async () => (typeof answer === "function" ? answer() : answer));
   vi.stubGlobal("fetch", fetch);
   render(
     <MemoryRouter initialEntries={["/brothers"]}>
       <Routes>
         <Route path="/brothers" element={<Brothers />} />
-        <Route path="/brothers/:slug" element={<BackPage />} />
+        <Route path="/brothers/:slug" element={profile} />
       </Routes>
     </MemoryRouter>,
   );
@@ -174,6 +175,57 @@ describe("Brothers", () => {
       cleanup();
     }
   });
+
+  it("returns to the same spot on the page after Back from a brother's page", async () => {
+    const user = userEvent.setup();
+    const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    // A fresh answer each time: the page reads the feed again when it opens again.
+    open(() => json({ people: FEED }));
+    await screen.findByRole("heading", { name: "Xi Class" });
+    vi.spyOn(window, "scrollY", "get").mockReturnValue(1800);
+    await user.click(section("Xi Class").querySelectorAll(".m-card a")[1]);
+    vi.spyOn(window, "scrollY", "get").mockReturnValue(0);
+    await user.click(await screen.findByRole("button", { name: "Back" }));
+    await screen.findByRole("heading", { name: "Xi Class" });
+    await waitFor(() => expect(scrollTo).toHaveBeenCalledWith(0, 1800));
+    // Only once: the next visit opens at the top.
+    expect(sessionStorage.length).toBe(0);
+  });
+
+  it("returns to the same spot from a brother's page's All brothers link", async () => {
+    const user = userEvent.setup();
+    const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    open(() => json({ people: FEED }), <BrotherProfile />);
+    await screen.findByRole("heading", { name: "Xi Class" });
+    vi.spyOn(window, "scrollY", "get").mockReturnValue(1800);
+    await user.click(section("Xi Class").querySelectorAll(".m-card a")[1]);
+    vi.spyOn(window, "scrollY", "get").mockReturnValue(0);
+    expect(await screen.findByRole("heading", { level: 1, name: "Ada Example" })).toBeVisible();
+    await user.click(screen.getByRole("link", { name: "All brothers" }));
+    await screen.findByRole("heading", { name: "Xi Class" });
+    await waitFor(() => expect(scrollTo).toHaveBeenCalledWith(0, 1800));
+  });
+
+  it("opens a new visit at the top, whatever spot an earlier visit kept", async () => {
+    const user = userEvent.setup();
+    const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    open(() => json({ people: FEED }));
+    await screen.findByRole("heading", { name: "Xi Class" });
+    vi.spyOn(window, "scrollY", "get").mockReturnValue(1800);
+    await user.click(section("Xi Class").querySelectorAll(".m-card a")[1]);
+    await screen.findByRole("button", { name: "Back" });
+    expect(sessionStorage.length).toBe(1);
+    // The visitor leaves the site from the brother's page and later types the address: a new
+    // page load, whose history entry has nothing of the first visit, which the router also
+    // reports as POP.
+    cleanup();
+    window.history.replaceState(null, "");
+    vi.spyOn(window, "scrollY", "get").mockReturnValue(0);
+    open(() => json({ people: FEED }));
+    await screen.findByRole("heading", { name: "Xi Class" });
+    await waitFor(() => expect(sessionStorage.length).toBe(0));
+    expect(scrollTo).not.toHaveBeenCalledWith(0, 1800);
+  });
 });
 
 describe("feedBrothers", () => {
@@ -234,22 +286,6 @@ describe("feedBrothers", () => {
     const [ada, bo] = section("Xi Class").querySelectorAll(".m-card");
     expect(ada.querySelector(".m-sub")).toHaveTextContent("Class of 2030");
     expect(bo.querySelector(".m-sub")).toBeNull();
-  });
-
-  it("returns to the same spot on the page after Back from a brother's page", async () => {
-    const user = userEvent.setup();
-    const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
-    // A fresh answer each time: the page reads the feed again when it opens again.
-    open(() => json({ people: FEED }));
-    await screen.findByRole("heading", { name: "Xi Class" });
-    vi.spyOn(window, "scrollY", "get").mockReturnValue(1800);
-    await user.click(section("Xi Class").querySelectorAll(".m-card a")[1]);
-    vi.spyOn(window, "scrollY", "get").mockReturnValue(0);
-    await user.click(await screen.findByRole("button", { name: "Back" }));
-    await screen.findByRole("heading", { name: "Xi Class" });
-    await waitFor(() => expect(scrollTo).toHaveBeenCalledWith(0, 1800));
-    // Only once: the next visit opens at the top.
-    expect(sessionStorage.length).toBe(0);
   });
 
   it("shows a card's note on the page", async () => {

@@ -3,7 +3,8 @@
 // WebP (or JPEG where the browser can't make WebP) before it goes to the API, which takes WebP,
 // JPEG and PNG up to 1.5 MB. A JPEG is saved again however small it is, which leaves out what
 // the camera wrote into it, such as where the photo was taken: the API keeps the bytes it gets,
-// and an approved card's photo is public. Small WebP and PNG files (logos, screenshots) go as
+// and an approved card's photo is public. It is told by its first bytes, since the browser takes
+// a file's type from its name and a camera photo can be named .png. Small WebP and PNG files (logos, screenshots) go as
 // they are, which keeps a logo's transparency in browsers that can only make JPEG.
 const MAX_UPLOAD_BYTES = 1_500_000;
 export const MAX_SIDE = 1200;
@@ -16,11 +17,22 @@ const isHeic = (file) => HEIC.includes(file.type) || /\.hei[cf]$/i.test(file.nam
 const toBlob = (canvas, type, quality) =>
   new Promise((resolve) => canvas.toBlob(resolve, type, quality));
 
+// Whether a file starts the way every JPEG does (FF D8 FF), as the API checks it.
+async function jpegBytes(file) {
+  try {
+    const head = new Uint8Array(await file.slice(0, 3).arrayBuffer());
+    return head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff;
+  } catch {
+    return false;
+  }
+}
+
 /** Resolves to the file to upload, or rejects with a message for the member. */
 export async function prepareImage(file) {
   const known = SENT_AS_IS.includes(file.type);
   if (!known && !isHeic(file)) throw new Error("Use a photo: JPEG, PNG, WebP or HEIC.");
-  if (known && file.type !== "image/jpeg" && file.size <= MAX_UPLOAD_BYTES) return file;
+  const jpeg = file.type === "image/jpeg" || (known && (await jpegBytes(file)));
+  if (known && !jpeg && file.size <= MAX_UPLOAD_BYTES) return file;
   let bitmap;
   try {
     bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });

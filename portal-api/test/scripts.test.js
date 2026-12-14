@@ -569,6 +569,61 @@ describe("db:brothers-page", () => {
     });
   });
 
+  it("takes its own approval off a board member's new class and a new email the card shows", async () => {
+    const data = join(folder, "BrothersData.js");
+    await writeFile(data, PAGE);
+    // Ada is on the e-board and in the Xi Class; the page shows Cy's email.
+    const ada = await db.store.create(
+      "people",
+      minimal("people", { name: "Ada Example", email: "ae123@cornell.edu", pledgeClass: "Xi" }),
+    );
+    const cy = await db.store.create(
+      "people",
+      minimal("people", { name: "Cy Example", email: "cy@cornell.edu", pledgeClass: "Xi" }),
+    );
+    const first = await script("brothers-page.mjs", ["--data", data]);
+    expect(first.stdout).toContain("approved: 2");
+    expect(await db.store.get("people", cy.id)).toMatchObject({ showEmailOnSite: true });
+    // Through the API from before migration 0011, which knows nothing of approvals.
+    await db.store.update("people", ada.id, { pledgeClass: "Omega" }, { actor: "Ada Example" });
+    await db.store.update(
+      "people",
+      cy.id,
+      { email: "cy.personal@example.com" },
+      { actor: "Cy Example" },
+    );
+    const again = await script("brothers-page.mjs", ["--data", data]);
+    expect(again).toMatchObject({ code: 0, stderr: "" });
+    expect(again.stdout).toContain(
+      "approval taken off (changed since the import): 2\n    Ada Example\n    Cy Example",
+    );
+    expect(again.stdout).not.toContain("cy.personal");
+    for (const id of [ada.id, cy.id]) {
+      expect(await db.store.get("people", id)).toMatchObject({
+        showOnSite: true,
+        siteApprovedAt: null,
+      });
+    }
+  });
+
+  it("leaves waiting a board member whose class isn't the one the page lists them under", async () => {
+    const data = join(folder, "BrothersData.js");
+    await writeFile(data, PAGE);
+    // Her e-board entry names no class and matches her card; her class entry says Xi.
+    const ada = await db.store.create(
+      "people",
+      minimal("people", { name: "Ada Example", email: "ae123@cornell.edu", pledgeClass: "Omega" }),
+    );
+    const run = await script("brothers-page.mjs", ["--data", data]);
+    expect(run).toMatchObject({ code: 0, stderr: "" });
+    expect(run.stdout).toContain("approved: 0");
+    expect(run.stdout).toContain("waiting for an admin (the portal differs from the page): 1");
+    expect(await db.store.get("people", ada.id)).toMatchObject({
+      showOnSite: true,
+      siteApprovedAt: null,
+    });
+  });
+
   it("takes its own approval off a card that no longer matches any entry on the page", async () => {
     const data = join(folder, "BrothersData.js");
     await writeFile(data, PAGE);

@@ -91,15 +91,19 @@ const given = (person) =>
   Object.fromEntries(Object.entries(person ?? {}).filter(([, value]) => value !== undefined));
 
 /**
- * The brother a slug names, with the class the page lists them in (`className`), or null. An
- * e-board member is on the board and in their class: their board entry's values come first.
+ * The brother a slug names, with the class the page lists them in (`className`, none for the
+ * feed's people without a pledge class), or null. An e-board member is on the board and in their
+ * class: their board entry's values come first.
  */
 export function findBrother(page, slug) {
   const wanted = String(slug ?? "").toLowerCase();
   const board = page.eboard.find((person) => person.slug === wanted);
   for (const group of page.brotherhood) {
     const member = group.members.find((person) => person.slug === wanted);
-    if (member) return { ...given(member), ...given(board), className: group.className };
+    if (member) {
+      const className = group.noClass ? undefined : group.className;
+      return { ...given(member), ...given(board), className };
+    }
   }
   return board ? given(board) : null;
 }

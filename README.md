@@ -169,7 +169,8 @@ member's own uploads). A photo or venture logo over 1.5 MB, a HEIC photo from an
 every JPEG are made smaller and saved again in the browser first (`imageUpload.js`: at most 1200
 px on its longest side, saved as WebP, or JPEG where the browser can't make WebP), so a picture
 straight from a phone works and leaves out what the camera wrote into it, such as where it was
-taken. Small WebP and PNG files go as they are.
+taken. A JPEG is told by its first bytes, so one named `.png` is saved again too. Small WebP and
+PNG files go as they are.
 Browsers other than Safari mostly can't open HEIC; they say to save it as a JPEG.
 
 Members keep their portal account when they leave Cornell. Under the profile, the Account page
@@ -309,7 +310,8 @@ and on for a second brother of the same name. It shows the photo, the e-board ro
 the pledge class and graduation year, majors and minors, involvements, hobbies, and the email
 with a Contact button only when the member shows it. It reads the same list as the grid, so a
 member who takes their card off the site loses their page too ("Brother not found"). Back from a
-brother's page returns to the same spot on `/brothers`. `BrothersData.js` is the
+brother's page, or its "All brothers" link after a click on a card, returns to the same spot on
+`/brothers`, and a new visit to `/brothers` opens at the top. `BrothersData.js` is the
 fallback, shown when the portal can't be reached within 8 seconds, answers something unexpected
 or lists nobody. While the feed loads the page shows no cards, so a member who turned their card
 off never shows from the static list on the way. `npm run db:brothers-page` in `portal-api/` brings that

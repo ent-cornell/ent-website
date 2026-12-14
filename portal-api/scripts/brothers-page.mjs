@@ -19,9 +19,9 @@
 // (shown, email, photo position, role, note, class order, approval), is left as they are, so a second run never
 // undoes a member's or an admin's later choice. The one thing a later run does to someone an
 // earlier run brought in: when their card is still approved by "brothers page" but its name,
-// class or photo no longer matches the page, or they match no entry on it any more, it takes
-// that approval off, since the API that served before migration 0011 let members edit a card
-// without losing it. Text a member may change without review through the API (year, majors,
+// class, photo or shown email no longer matches the page, or they match no entry on it any
+// more, it takes that approval off, since the API that served before migration 0011 let members
+// edit a card without losing it. Text a member may change without review through the API (year, majors,
 // minors, involvement, hobbies) keeps the approval, as it does there. --dry-run writes nothing.
 // It prints counts and the names of the entries it could not match, left unapproved, left
 // without their email or skipped as not current members: those names come from the public file,
@@ -176,29 +176,44 @@ function plan(person, entries) {
 // Whether the card the portal would show is the page's. An e-board member's two entries can
 // show different photos or text (an e-board and a class card). The portal's one card is fine
 // when its text is one entry's and its photo one entry's, not necessarily the same one: the
-// page already shows both.
+// page already shows both. Its class has to be the one the page lists them under (classShown).
 function matchesPage(person, entries, photoToSet) {
   const photo = clean(photoToSet ?? person.photo);
   const photoShown = entries.some((entry) => clean(entry.image) === photo);
-  return photoShown && entries.some((entry) => !differs(entry, person));
+  return (
+    photoShown && classShown(person, entries) && entries.some((entry) => !differs(entry, person))
+  );
 }
 
-// A card an earlier run approved whose name, class or photo has changed since without the
-// approval going away. The API from before migration 0011 serves until the new code is
-// deployed and knows nothing of approvals, so a member's edit through it keeps one. Only what
-// the API itself sends back to an admin counts (personNeedsApproval in lib/store/records.js),
-// so a change to the text it lets members edit without review (year, majors, minors,
-// involvement, hobbies) keeps the approval here too, and so does a change of letter case or
-// spacing in the name.
+// Whether the person's pledge class is the one the page lists them under. An e-board entry names
+// no class, so an e-board member's class is checked against their class entry, never skipped.
+function classShown(person, entries) {
+  const listed = entries.filter((entry) => entry.className !== undefined);
+  return (
+    listed.length === 0 ||
+    listed.some((entry) => classKey(entry.className) === classKey(person.pledgeClass))
+  );
+}
+
+// A card an earlier run approved whose name, class, photo or shown email has changed since
+// without the approval going away. The API from before migration 0011 serves until the new code
+// is deployed and knows nothing of approvals, so a member's edit through it keeps one. Only what
+// the API itself sends back to an admin counts (personNeedsApproval in lib/store/records.js):
+// a change to the text it lets members edit without review (year, majors, minors, involvement,
+// hobbies) keeps the approval here too, and so does a change of letter case or spacing in the
+// name. An e-board member's class is their class entry's (classShown), and an email the card
+// shows is fine while the page shows that address too.
 function approvalStale(person, entries) {
   if (person.siteApprovedBy !== ACTOR || !person.siteApprovedAt) return false;
   const photo = clean(person.photo);
   const named = entries.some(
-    (entry) =>
-      approvalNameKey(entry.name) === approvalNameKey(person.name) &&
-      (entry.className === undefined || classKey(entry.className) === classKey(person.pledgeClass)),
+    (entry) => approvalNameKey(entry.name) === approvalNameKey(person.name),
   );
-  return !named || !entries.some((entry) => clean(entry.image) === photo);
+  const pictured = entries.some((entry) => clean(entry.image) === photo);
+  const emails = entries.map((entry) => lower(entry.email)).filter(Boolean);
+  const emailShown =
+    !person.showEmailOnSite || !clean(person.email) || emails.includes(lower(person.email));
+  return !named || !classShown(person, entries) || !pictured || !emailShown;
 }
 
 // The people earlier runs brought in, from the audit log's brothers-page entries.
