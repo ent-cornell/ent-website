@@ -148,12 +148,13 @@ describe("records", () => {
     const { store } = db;
     const id = newId("people");
     expect(await store.get("people", id)).toBeNull();
+    // One at a time: a refusal nobody awaits yet would count as an unhandled rejection.
     for (const attempt of [
-      store.update("people", id, { headline: "x" }),
-      store.softDelete("people", id),
-      store.restore("people", id),
+      () => store.update("people", id, { headline: "x" }),
+      () => store.softDelete("people", id),
+      () => store.restore("people", id),
     ]) {
-      await expect(attempt).rejects.toMatchObject({ code: "not_found", details: { id } });
+      await expect(attempt()).rejects.toMatchObject({ code: "not_found", details: { id } });
     }
   });
 
