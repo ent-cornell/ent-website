@@ -16,7 +16,8 @@
     "db:seed": "node scripts/import.mjs",
     "db:export": "node scripts/export.mjs",
     "db:reset": "node scripts/reset.mjs",
-    "db:psql": "docker compose exec db psql -U ent -d ent_portal"
+    "db:psql": "docker compose exec db psql -U ent -d ent_portal",
+    "hash-password": "node scripts/hash-password.mjs"
   },
   "dependencies": {
     "@vercel/functions": "^4.0.0",

@@ -4,13 +4,14 @@
 // anything but the local dev database.
 // helpers.js comes first: its guard stops a run that is not on a *_test database.
 import { minimal, newId, testDatabase } from "./store/helpers.js";
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { verifyPassword } from "../lib/auth/password.js";
 
 const db = testDatabase();
 const PORTAL_API = fileURLToPath(new URL("..", import.meta.url));
@@ -27,6 +28,20 @@ async function script(name, args = [], env = {}) {
   } catch (error) {
     return { code: error.code, stdout: error.stdout, stderr: error.stderr };
   }
+}
+
+// The same, with `input` piped to the script's stdin.
+function piped(name, input) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [`scripts/${name}`], { cwd: PORTAL_API });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.on("data", (chunk) => (stdout += chunk));
+    child.stderr.on("data", (chunk) => (stderr += chunk));
+    child.on("error", reject);
+    child.on("close", (code) => resolve({ code, stdout, stderr }));
+    child.stdin.end(input);
+  });
 }
 
 describe("db:migrate", () => {
@@ -129,5 +144,20 @@ describe("db:reset", () => {
     expect(vercel.code).toBe(1);
     expect(vercel.stderr).toContain("never runs on Vercel");
     expect(await db.store.list("people")).toHaveLength(1);
+  });
+});
+
+describe("hash-password", () => {
+  it("prints the hash sign-in checks against, and never the password", async () => {
+    const run = await piped("hash-password.mjs", "a brand new password\n");
+    expect(run).toMatchObject({ code: 0, stderr: "" });
+    const hash = run.stdout.trim();
+    expect(hash).toMatch(/^scrypt:32768:8:1:[A-Za-z0-9_-]{22}:[A-Za-z0-9_-]{43}$/);
+    expect(run.stdout).not.toContain("brand new");
+    expect(await verifyPassword("a brand new password", hash)).toBe(true);
+
+    const short = await piped("hash-password.mjs", "short\n");
+    expect(short).toMatchObject({ code: 1, stdout: "" });
+    expect(short.stderr).toContain("at least 8 characters");
   });
 });
