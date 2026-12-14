@@ -791,7 +791,7 @@ describe("Account", () => {
     expect(input).toHaveAttribute("aria-invalid", "true");
     expect(screen.queryByRole("button", { name: "Save photo" })).not.toBeInTheDocument();
 
-    await user.upload(input, new File(["jpg"], "me.jpg", { type: "image/jpeg" }));
+    await user.upload(input, new File(["png"], "me.png", { type: "image/png" }));
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Save photo" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("That photo is over 1.5 MB.");

@@ -999,17 +999,19 @@ DATABASE_URL='<unpooled connection string>' npm run db:brothers-page
 
 Run it only after the code that checks approvals is deployed and
 `https://www.entcornell.com/api/portal/health` answers `{"ok":true,"db":true}`. Taking a card's
-approval away when a member changes its name, text or photo happens in the API, not in the
+approval away when a member changes its name, class or photo happens in the API, not in the
 database, so the API from before migration 0011 that still serves between `db:migrate` and the
 deploy lets a member edit an approved card and keep the approval. If it ran before the deploy
 anyway, run it again once the deploy is live: a later run takes the `brothers page` approval off
-any card it brought in whose name, text or photo no longer matches the page, and lists them under
+any card it brought in whose name, class or photo no longer matches the page, and lists them under
 "approval taken off" (`--dry-run` lists them without writing). It does the same for anyone it
 brought in who matches no entry on the page any more, and prints only their number, since their
-names would come from the database. A card an admin approved since
-keeps its approval, and so does one a member changed through the new API, which took the approval
-off already. An admin's own edit keeps the `brothers page` approval, though, so a later run takes
-it off when that edit made the card differ from the page, and the admin approves it again.
+names would come from the database. Text a member may change without review (year, majors,
+minors, involvement, hobbies) keeps the approval, as it does in the API. A card an admin approved
+since keeps its approval, and so does one a member changed through the new API: a new name,
+class or photo took the approval off there already. An admin's own edit keeps the `brothers page`
+approval, though, so a later run takes it off when that edit changed the card's name, class or
+photo, and the admin approves it again.
 
 It reads the file and matches each visible entry (no `hidden: true`) to one live person: by
 email, then by the NetID in a `cornell.edu` email, then by the exact name; a value two people

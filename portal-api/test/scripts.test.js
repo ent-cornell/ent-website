@@ -541,6 +541,34 @@ describe("db:brothers-page", () => {
     expect((await db.store.get("people", cy.id)).siteApprovedBy).toBe("Admin");
   });
 
+  it("keeps its approval on a card whose member changed only what the API lets them change", async () => {
+    const data = join(folder, "BrothersData.js");
+    await writeFile(data, PAGE);
+    const cy = await db.store.create(
+      "people",
+      minimal("people", { name: "Cy Example", email: "cy@cornell.edu", pledgeClass: "Xi" }),
+    );
+    const first = await script("brothers-page.mjs", ["--data", data]);
+    expect(first.stdout).toContain("approved: 1");
+    // Through the API: new majors and hobbies, and the name in other letter case, keep it.
+    await db.store.update(
+      "people",
+      cy.id,
+      { majors: "History", hobbies: "Rowing", name: "cy example" },
+      { actor: "Cy Example", resetsSiteApproval: true },
+    );
+    expect((await db.store.get("people", cy.id)).siteApprovedBy).toBe("brothers page");
+
+    const again = await script("brothers-page.mjs", ["--data", data]);
+    expect(again).toMatchObject({ code: 0, stderr: "" });
+    expect(again.stdout).toContain("approval taken off (changed since the import): 0");
+    expect(again.stdout).toContain("approval taken off (no longer matches an entry): 0");
+    expect(await db.store.get("people", cy.id)).toMatchObject({
+      siteApprovedBy: "brothers page",
+      majors: "History",
+    });
+  });
+
   it("takes its own approval off a card that no longer matches any entry on the page", async () => {
     const data = join(folder, "BrothersData.js");
     await writeFile(data, PAGE);

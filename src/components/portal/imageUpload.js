@@ -1,7 +1,10 @@
 // Pictures for the photo and logo uploads. A phone photo (often 3 to 6 MB, or HEIC on an
 // iPhone) is shrunk in the browser to at most 1200 px on its longest side and saved again as
 // WebP (or JPEG where the browser can't make WebP) before it goes to the API, which takes WebP,
-// JPEG and PNG up to 1.5 MB. Small WebP, JPEG and PNG files go as they are.
+// JPEG and PNG up to 1.5 MB. A JPEG is saved again however small it is, which leaves out what
+// the camera wrote into it, such as where the photo was taken: the API keeps the bytes it gets,
+// and an approved card's photo is public. Small WebP and PNG files (logos, screenshots) go as
+// they are, which keeps a logo's transparency in browsers that can only make JPEG.
 const MAX_UPLOAD_BYTES = 1_500_000;
 export const MAX_SIDE = 1200;
 const SENT_AS_IS = ["image/webp", "image/jpeg", "image/png"];
@@ -17,7 +20,7 @@ const toBlob = (canvas, type, quality) =>
 export async function prepareImage(file) {
   const known = SENT_AS_IS.includes(file.type);
   if (!known && !isHeic(file)) throw new Error("Use a photo: JPEG, PNG, WebP or HEIC.");
-  if (known && file.size <= MAX_UPLOAD_BYTES) return file;
+  if (known && file.type !== "image/jpeg" && file.size <= MAX_UPLOAD_BYTES) return file;
   let bitmap;
   try {
     bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });

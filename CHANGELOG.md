@@ -285,7 +285,9 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 
 - `/brothers` loads its static list (`BrothersData.js`) only when it falls back to it, when the
   portal can't be reached in time or lists nobody, so the list no longer adds to every page's
-  download and the main bundle keeps room under its 500 kB limit as classes are added.
+  download and the main bundle keeps room under its 500 kB limit as classes are added. When the
+  page's own files can't load either (offline, or a tab opened before a deploy), it offers a
+  reload instead of an empty list.
 - The way into the portal from the home page's portrait takes more than four quick taps: after
   them, one circle traced around his face within six seconds, with the mouse (just moving) or a
   finger (a drag), opens `/portal`. It counts the angle the pointer turns around the face while
@@ -472,7 +474,7 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 - A card on `/brothers` with no photo shows the club's emblem whole and centered, instead of
   cropped to fill the box like a photo. The Account page's card preview does the same.
 - A card that `npm run db:brothers-page` approved no longer keeps that approval after a member
-  changes its name, text or photo through the API that served before migration 0011, which
+  changes its name, class or photo through the API that served before migration 0011, which
   knows nothing of approvals. A later run of the script takes its own approval off any card it
   brought in that no longer matches the page, or that matches no entry on it any more, and lists
   them (`--dry-run` lists them only). The
@@ -500,6 +502,9 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 - Photos straight from a phone can be uploaded. The Account page's photo and a venture's logo
   shrink a picture over 1.5 MB, or a HEIC photo where the browser opens it, to 1200 px on its
   longest side before it is sent, instead of refusing it.
+- Every JPEG upload is saved again in the browser, however small, so what the camera wrote into
+  it (such as where the photo was taken) never reaches the portal or a public card. Before, a
+  JPEG of 1.5 MB or less went as it was.
 - A member's new pledge class sends their approved card back to an admin, as a new name or photo
   does, so no member adds a section heading to `/brothers` alone. The Admin page and the Account
   page say so, and the Admin page says that the card's other text goes live at once and is

@@ -19,16 +19,17 @@
 // (shown, email, photo position, role, note, class order, approval), is left as they are, so a second run never
 // undoes a member's or an admin's later choice. The one thing a later run does to someone an
 // earlier run brought in: when their card is still approved by "brothers page" but its name,
-// text or photo no longer matches the page, or they match no entry on it any more, it takes
+// class or photo no longer matches the page, or they match no entry on it any more, it takes
 // that approval off, since the API that served before migration 0011 let members edit a card
-// without losing it. --dry-run writes nothing.
+// without losing it. Text a member may change without review through the API (year, majors,
+// minors, involvement, hobbies) keeps the approval, as it does there. --dry-run writes nothing.
 // It prints counts and the names of the entries it could not match, left unapproved, left
 // without their email or skipped as not current members: those names come from the public file,
 // never from the database. --data reads another file of the same shape (the tests use one with
 // made-up names).
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { SITE_PERSON_STATUSES, isSitePhoto } from "../lib/schema.js";
+import { SITE_PERSON_STATUSES, approvalNameKey, isSitePhoto } from "../lib/schema.js";
 import { createStore } from "../lib/store/index.js";
 import { resolveConnectionString } from "../lib/store/pool.js";
 import { validateRecord } from "../lib/validate.js";
@@ -182,13 +183,23 @@ function matchesPage(person, entries, photoToSet) {
   return photoShown && entries.some((entry) => !differs(entry, person));
 }
 
-// A card an earlier run approved whose name, text or photo has changed since without the
+// A card an earlier run approved whose name, class or photo has changed since without the
 // approval going away. The API from before migration 0011 serves until the new code is
-// deployed and knows nothing of approvals, so a member's edit through it keeps one.
-const approvalStale = (person, entries) =>
-  person.siteApprovedBy === ACTOR &&
-  Boolean(person.siteApprovedAt) &&
-  !matchesPage(person, entries);
+// deployed and knows nothing of approvals, so a member's edit through it keeps one. Only what
+// the API itself sends back to an admin counts (personNeedsApproval in lib/store/records.js),
+// so a change to the text it lets members edit without review (year, majors, minors,
+// involvement, hobbies) keeps the approval here too, and so does a change of letter case or
+// spacing in the name.
+function approvalStale(person, entries) {
+  if (person.siteApprovedBy !== ACTOR || !person.siteApprovedAt) return false;
+  const photo = clean(person.photo);
+  const named = entries.some(
+    (entry) =>
+      approvalNameKey(entry.name) === approvalNameKey(person.name) &&
+      (entry.className === undefined || classKey(entry.className) === classKey(person.pledgeClass)),
+  );
+  return !named || !entries.some((entry) => clean(entry.image) === photo);
+}
 
 // The people earlier runs brought in, from the audit log's brothers-page entries.
 async function broughtIn(store) {

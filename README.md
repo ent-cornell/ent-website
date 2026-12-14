@@ -164,9 +164,11 @@ session and the portal's data once for every page.
 
 Members edit professionals, interactions and resources from the pages that list them, and set
 their own photo on the Account page from a picture they upload there (the API links only a
-member's own uploads). A photo or venture logo over 1.5 MB, or a HEIC photo from an iPhone, is
-made smaller in the browser first (`imageUpload.js`: at most 1200 px on its longest side, saved
-as WebP, or JPEG where the browser can't make WebP), so a picture straight from a phone works.
+member's own uploads). A photo or venture logo over 1.5 MB, a HEIC photo from an iPhone, and
+every JPEG are made smaller and saved again in the browser first (`imageUpload.js`: at most 1200
+px on its longest side, saved as WebP, or JPEG where the browser can't make WebP), so a picture
+straight from a phone works and leaves out what the camera wrote into it, such as where it was
+taken. Small WebP and PNG files go as they are.
 Browsers other than Safari mostly can't open HEIC; they say to save it as a JPEG.
 
 Members keep their portal account when they leave Cornell. Under the profile, the Account page

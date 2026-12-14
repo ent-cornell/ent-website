@@ -22,9 +22,28 @@ afterEach(() => {
 const big = (type, name) => new File([new Uint8Array(5_400_000)], name, { type });
 
 describe("prepareImage", () => {
-  it("sends a small WebP, JPEG or PNG as it is", async () => {
-    const file = new File(["png"], "me.png", { type: "image/png" });
-    expect(await prepareImage(file)).toBe(file);
+  it("sends a small WebP or PNG as it is", async () => {
+    for (const [name, type] of [
+      ["me.png", "image/png"],
+      ["logo.webp", "image/webp"],
+    ]) {
+      const file = new File(["image"], name, { type });
+      expect(await prepareImage(file)).toBe(file);
+    }
+  });
+
+  it("saves even a small JPEG again, which leaves out what the camera wrote into it", async () => {
+    vi.stubGlobal(
+      "createImageBitmap",
+      vi.fn(async () => ({ width: 800, height: 600 })),
+    );
+    const drawn = fakeCanvas();
+    const file = new File([new Uint8Array(300_000)], "IMG_0003.JPG", { type: "image/jpeg" });
+    const result = await prepareImage(file);
+    expect(result).not.toBe(file);
+    expect(result.type).toBe("image/webp");
+    expect(result.name).toBe("IMG_0003.webp");
+    expect(drawn[0].slice(3)).toEqual([800, 600]);
   });
 
   it("shrinks a 5.4 MB phone photo to 1200 px and saves it as WebP", async () => {

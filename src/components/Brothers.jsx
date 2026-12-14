@@ -19,7 +19,9 @@ export default function Members() {
       .catch(() => null)
       .then((shown) => shown ?? import("./BrothersData"))
       .then(({ eboard, brotherhood }) => ({ eboard, brotherhood }))
-      .catch(() => ({ eboard: [], brotherhood: [] }))
+      // The static list can't load either only when the site's own files can't: offline, or a
+      // tab opened before a deploy that renamed them. A reload fetches them again.
+      .catch(() => ({ eboard: [], brotherhood: [], failed: true }))
       .then((shown) => live && setPage(shown));
     return () => {
       live = false;
@@ -41,6 +43,11 @@ export default function Members() {
 
       <main className="m-container" aria-busy={page === null}>
         {page === null && <p className="m-loading">Loading the brotherhood.</p>}
+        {page?.failed && (
+          <p className="m-loading">
+            The brotherhood didn't load. <a href="/brothers">Reload the page</a> to try again.
+          </p>
+        )}
         {/* E-BOARD: left out while the portal lists nobody with an e-board role. */}
         {page && visible(page.eboard).length > 0 && (
           <>
@@ -54,7 +61,7 @@ export default function Members() {
         )}
 
         {/* BROTHERHOOD */}
-        {page && <h2 className="m-section-title">Brotherhood</h2>}
+        {page && !page.failed && <h2 className="m-section-title">Brotherhood</h2>}
         {page?.brotherhood.map((group, gi) => (
           <section className="m-class-block" key={group.className ?? gi}>
             <h3 className="m-class-title">{group.className}</h3>
