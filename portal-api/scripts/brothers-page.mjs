@@ -111,9 +111,16 @@ function hasCardChoice(person) {
   );
 }
 
-// Whether the card the portal would show differs from what an entry shows today.
-function differs(entry, person, photo) {
-  const same = (a, b) => clean(a) === clean(b);
+// A page or portal value as the card shows it: runs of spaces don't count, and neither does the
+// page's "N/A" for an empty field.
+const shown = (value) => {
+  const text = clean(value).replace(/\s+/g, " ");
+  return /^(n\/?a|none|-+)$/i.test(text) ? "" : text;
+};
+
+// Whether the card's text the portal would show differs from what an entry shows today.
+function differs(entry, person) {
+  const same = (a, b) => shown(a) === shown(b);
   const year = person.gradYear == null ? "" : String(person.gradYear);
   return (
     !same(entry.name, person.name) ||
@@ -122,8 +129,7 @@ function differs(entry, person, photo) {
     !same(entry.major, person.majors) ||
     !same(entry.minors, person.minors) ||
     !same(entry.involvement, person.involvement) ||
-    !same(entry.hobbies, person.hobbies) ||
-    clean(entry.image) !== clean(photo)
+    !same(entry.hobbies, person.hobbies)
   );
 }
 
@@ -143,8 +149,11 @@ function plan(person, entries) {
   const emails = entries.map((entry) => lower(entry.email)).filter(Boolean);
   const emailMatches = emails.length > 0 && emails.every((email) => email === lower(person.email));
   if (emailMatches) patch.showEmailOnSite = true;
-  const photo = patch.photo ?? person.photo;
-  const same = entries.every((entry) => !differs(entry, person, photo));
+  // An e-board member's two entries can show different photos or text (an e-board and a class
+  // card); the portal's one card is fine when it shows what one of them shows.
+  const photo = clean(patch.photo ?? person.photo);
+  const photoShown = entries.some((entry) => clean(entry.image) === photo);
+  const same = photoShown && entries.some((entry) => !differs(entry, person));
   if (same) patch.siteApproved = true;
   return { patch, emailDiffers: emails.length > 0 && !emailMatches, same };
 }

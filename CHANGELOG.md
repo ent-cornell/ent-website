@@ -26,7 +26,8 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
   with everyone off the site, and `npm run db:brothers-page -- [--dry-run]` brings the static
   page's people into the portal once (matched by email, NetID, then name). It leaves anyone it
   brought in before or who already chose alone, skips alumni, shows an email only when the
-  portal's is the page's, and approves only cards that match the page; the rest wait in Admin,
+  portal's is the page's, and approves only cards that match the page (spacing and a page "N/A" aside, and either of an
+  e-board member's two entries); the rest wait in Admin,
   which now shows each card's majors, minors, involvement and hobbies. A member's move from
   alumni back to a listed status, and a delete, take the approval away, and the card's status
   says when an approved card is held back because the person is hidden or alumni. The

@@ -320,6 +320,97 @@ describe("db:brothers-page", () => {
     expect((await db.store.list("people")).map((person) => person.version)).toEqual(versions);
   });
 
+  it("approves a card that differs only in spacing or a page N/A, or shows one of a person's two entries", async () => {
+    const data = join(folder, "BrothersData.js");
+    await writeFile(
+      data,
+      `
+        export const eboard = [
+          { role: "President", name: "Eve Example", email: "eve@example.com",
+            image: "/headshots-fall2025/eve.webp", involvement: "Big Red Hacks, Club Swim" },
+        ];
+        export const brotherhood = [
+          { className: "Xi Class", members: [
+            { name: "Eve Example", email: "eve@example.com",
+              image: "/headshots-fall2026/eve.webp", involvement: "Big Red Hacks" },
+            { name: "Fay Example", email: "fay@example.com",
+              image: "/headshots-fall2026/fay.webp", involvement: "Club Swim,  Cornell Sun " },
+            { name: "Gus Example", email: "gus@example.com",
+              image: "/headshots-fall2026/gus.webp", involvement: "N/A" },
+          ] },
+        ];
+      `,
+    );
+    const person = (fields) =>
+      db.store.create("people", minimal("people", { pledgeClass: "Xi", ...fields }));
+    // Eve's card has her class entry's photo and her e-board entry's text.
+    const eve = await person({
+      name: "Eve Example",
+      email: "eve@example.com",
+      photo: "/headshots-fall2026/eve.webp",
+      involvement: "Big Red Hacks, Club Swim",
+    });
+    const fay = await person({
+      name: "Fay Example",
+      email: "fay@example.com",
+      involvement: "Club Swim, Cornell Sun",
+    });
+    const gus = await person({ name: "Gus Example", email: "gus@example.com" });
+
+    const run = await script("brothers-page.mjs", ["--data", data]);
+    expect(run).toMatchObject({ code: 0, stderr: "" });
+    expect(run.stdout).toContain("approved: 3");
+    expect(run.stdout).toContain("waiting for an admin (the portal differs from the page): 0");
+    for (const id of [eve.id, fay.id, gus.id]) {
+      expect(await db.store.get("people", id)).toMatchObject({
+        showOnSite: true,
+        siteApprovedBy: "brothers page",
+      });
+    }
+    expect(await db.store.get("people", eve.id)).toMatchObject({
+      photo: "/headshots-fall2026/eve.webp",
+      siteRole: "President",
+    });
+  });
+
+  it("leaves waiting a card whose text matches none of the person's entries", async () => {
+    const data = join(folder, "BrothersData.js");
+    await writeFile(
+      data,
+      `
+        export const eboard = [
+          { role: "President", name: "Hal Example", email: "hal@example.com",
+            image: "/headshots-fall2026/hal.webp", involvement: "Big Red Hacks" },
+        ];
+        export const brotherhood = [
+          { className: "Xi Class", members: [
+            { name: "Hal Example", email: "hal@example.com",
+              image: "/headshots-fall2026/hal.webp", involvement: "Club Swim" },
+          ] },
+        ];
+      `,
+    );
+    const hal = await db.store.create(
+      "people",
+      minimal("people", {
+        name: "Hal Example",
+        email: "hal@example.com",
+        pledgeClass: "Xi",
+        involvement: "Big Red Hacks, Club Swim",
+      }),
+    );
+
+    const run = await script("brothers-page.mjs", ["--data", data]);
+    expect(run.stdout).toContain("approved: 0");
+    expect(run.stdout).toContain(
+      "waiting for an admin (the portal differs from the page): 1\n    Hal Example",
+    );
+    expect(await db.store.get("people", hal.id)).toMatchObject({
+      showOnSite: true,
+      siteApprovedAt: null,
+    });
+  });
+
   it("is a one-time import: a later run keeps members' and admins' choices", async () => {
     const data = join(folder, "BrothersData.js");
     await writeFile(data, PAGE);

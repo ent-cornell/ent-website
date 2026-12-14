@@ -922,8 +922,10 @@ People who are not current members (alumni, hidden) are skipped. Every other mat
 `siteRole` and `siteRoleOrder` (the e-board list's order, from 1), and the entry's image as
 `photo` when they have none. `showEmailOnSite` is set only when their portal email is the one the
 page shows (letter case aside); otherwise the email stays private. The approval by `brothers
-page` comes only when the card the portal would show has the page's name, pledge class,
-graduation year, majors, minors, involvement, hobbies and photo; otherwise the card waits in
+page` comes only when the card the portal would show has the name, pledge class, graduation
+year, majors, minors, involvement and hobbies of one of the person's entries (runs of spaces and
+a page "N/A" for an empty field don't count) and the photo of one of them (an e-board member has
+an e-board and a class entry, which can differ); otherwise the card waits in
 Admin, entcornell.com, where an admin sees those fields before approving. It prints counts and,
 from the public file only (never from the database), the names it could not match, left waiting,
 left without their email, or skipped as not current members; add or fix those people, then run
