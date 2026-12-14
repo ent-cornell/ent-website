@@ -192,6 +192,22 @@ describe("feedBrothers", () => {
     expect(members[1].extra).toBeUndefined();
   });
 
+  it("leaves out the rows a member left empty", async () => {
+    open(
+      json({
+        people: [
+          { id: "p_aaaaaaaaaa", name: "Ada Example", pledgeClass: "Xi", gradYear: 2030 },
+          { id: "p_bbbbbbbbbb", name: "Bo Example", pledgeClass: "Xi", minors: "Music" },
+        ],
+      }),
+    );
+    await screen.findByRole("heading", { name: "Xi Class" });
+    const [ada, bo] = section("Xi Class").querySelectorAll(".m-card");
+    const rows = (card) => [...card.querySelectorAll(".m-line")].map((line) => line.textContent);
+    expect(rows(ada)).toEqual(["Year: 2030"]);
+    expect(rows(bo)).toEqual(["Major/Minor: Music"]);
+  });
+
   it("shows a card's note on the page", async () => {
     open(
       json({

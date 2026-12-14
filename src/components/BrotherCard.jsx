@@ -1,8 +1,11 @@
 import React from "react";
 
+const filled = (value) => String(value ?? "").trim() !== "";
+
 /**
  * One brother's card on /brothers, also the preview on the portal's Account page. The email
- * line and the Contact button show only when there is an email.
+ * line and the Contact button show only when there is an email, and a row the member left empty
+ * is left out.
  */
 export default function BrotherCard({
   role,
@@ -34,19 +37,26 @@ export default function BrotherCard({
           <strong>{name}</strong>
         </p>
         <p className="m-email-line">{email}</p>
-        <p className="m-line">
-          <span>Year:</span> {year}
-        </p>
-        <p className="m-line">
-          <span>Major/Minor:</span> {major}
-          {minors ? `; ${minors}` : ""}
-        </p>
-        <p className="m-line">
-          <span>Involvements:</span> {involvement}
-        </p>
-        <p className="m-line">
-          <span>Hobbies:</span> {hobbies}
-        </p>
+        {filled(year) && (
+          <p className="m-line">
+            <span>Year:</span> {year}
+          </p>
+        )}
+        {(filled(major) || filled(minors)) && (
+          <p className="m-line">
+            <span>Major/Minor:</span> {[major, minors].filter(filled).join("; ")}
+          </p>
+        )}
+        {filled(involvement) && (
+          <p className="m-line">
+            <span>Involvements:</span> {involvement}
+          </p>
+        )}
+        {filled(hobbies) && (
+          <p className="m-line">
+            <span>Hobbies:</span> {hobbies}
+          </p>
+        )}
         {email && (
           <a className="m-btn" href={`mailto:${email}`}>
             Contact
