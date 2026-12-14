@@ -13,6 +13,7 @@
 // lib/schema.js, versions untouched; it stops on a live name with no key, or a new clash.
 // 0009: every live venture on show today is approved for entcornell.com by "migration 0009",
 // versions untouched, and the public feed keeps listing exactly those.
+// 0010: invites gain a code; the ones made before it have none, and their links keep working.
 // And production's path: a database at 0002 with seed data runs 0003 to the newest in one go.
 import { copyFile, mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -22,6 +23,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 // helpers.js comes first: its guard stops a run that is not on a *_test database.
 import { testDatabase } from "./helpers.js";
 import { migrate } from "../../db/migrate.js";
+import { sha256Hex } from "../../lib/ids.js";
 import { ventureNameKey } from "../../lib/schema.js";
 import { createStore } from "../../lib/store/index.js";
 
@@ -678,6 +680,27 @@ describe("migration 0009 on ventures written before it", () => {
       { actor: "Fran Founder", resetsSiteApproval: true },
     );
     expect(renamed).toMatchObject({ siteApprovedAt: null, siteApprovedBy: null, version: 3 });
+  });
+});
+
+describe("migration 0010 on invites made before it", () => {
+  const schema = upgradeSchema("upgrade_0010_test", "0010");
+
+  it("leaves them without a code, and their links still work", async () => {
+    const tokenHash = sha256Hex("an invite token from before codes");
+    await schema.query(
+      `insert into invites (id, token_hash, label, role, max_uses, expires_at)
+       values ('inv_before0001', $1, 'Old link', 'member', 2, now() + interval '7 days')`,
+      [tokenHash],
+    );
+    expect(await schema.upTo("0010")).toEqual(["0010_invite_codes"]);
+    const store = await schema.store();
+    expect(await store.invites.consume(tokenHash)).toMatchObject({
+      id: "inv_before0001",
+      uses: 1,
+      hasCode: false,
+      valid: true,
+    });
   });
 });
 

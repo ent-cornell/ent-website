@@ -345,6 +345,33 @@ describe("Portal gate", () => {
     expect(await screen.findByLabelText("Password")).toBeInTheDocument();
   });
 
+  it("leads a pending account with a code, which lets it in once one works", async () => {
+    const wrong = "That code doesn't work. Check it with whoever sent it.";
+    const { user, fetch } = open("/portal", {
+      "GET auth/session": PENDING,
+      "POST auth/code": (init) =>
+        JSON.parse(init.body).code === "7kq2 m9xd"
+          ? json({ ...MEMBER, decision: "invite" })
+          : fail(400, "invalid", wrong),
+    });
+    const field = await screen.findByLabelText(
+      "Have a code from the chapter? Type it to get in now",
+    );
+    // The note to the admins stays, after the code, as the other way in.
+    const note = screen.getByLabelText("Tell the admins who you are");
+    expect(field.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByText(/An admin can approve your account instead/)).toBeInTheDocument();
+    await user.type(field, "0000-0000");
+    await user.click(screen.getByRole("button", { name: "Get in" }));
+    expect(await screen.findByText(wrong)).toBeInTheDocument();
+    expect(sent(fetch, "GET bootstrap")).toBeUndefined();
+    await user.clear(field);
+    await user.type(field, "7kq2 m9xd");
+    await user.click(screen.getByRole("button", { name: "Get in" }));
+    expect(await screen.findByText("Member Directory")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Almost in" })).not.toBeInTheDocument();
+  });
+
   it("turns a disabled account away", async () => {
     mockGoogle();
     const { user } = open("/portal", {

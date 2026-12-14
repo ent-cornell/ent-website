@@ -1,5 +1,7 @@
-// Invite links (admins): POST /admin/invites, GET /admin/invites and
-// POST /admin/invites/:id/revoke. The token is shown once; only its SHA-256 is stored.
+// Invite links and codes (admins): POST /admin/invites, GET /admin/invites and
+// POST /admin/invites/:id/revoke. The token and, for a member invite, the code are shown once;
+// only the token's SHA-256 and the code's keyed hash (lib/auth/inviteCode.js) are stored.
+import { inviteCodeHash, newInviteCode } from "../auth/inviteCode.js";
 import { invalid, notFound } from "../http/errors.js";
 import { INVITE_ID, newInviteToken, sha256Hex } from "../ids.js";
 import { serializeInvite } from "../serialize.js";
@@ -36,27 +38,52 @@ function checkAdminInvite(values) {
   }
 }
 
+// Two codes made at once can be the same (1 in 2^40); the store refuses the second, and a new
+// code is drawn.
+const CODE_TRIES = 5;
+
+const codeTaken = (error) => error?.code === "conflict" && error.details?.field === "codeHash";
+
+async function createWithCode(ctx, fields) {
+  for (let attempt = 1; ; attempt += 1) {
+    const code = newInviteCode();
+    try {
+      const codeHash = inviteCodeHash(ctx.config.sessionSecret, code);
+      return { invite: await ctx.store.invites.create({ ...fields, codeHash }), code };
+    } catch (error) {
+      if (!codeTaken(error) || attempt >= CODE_TRIES) throw error;
+    }
+  }
+}
+
 // POST /admin/invites { label, pledgeClass?, personId?, role?, maxUses?, expiresInDays? }
-//   → 201 { invite, token, url }. An admin account's invites are revoked when it stops being
-// an admin (see handlers/accounts.js).
+//   → 201 { invite, token, url, code }. A member invite also gets a code ("XXXX-XXXX") that a
+// pending Google account can type (POST /auth/code); an admin invite has none, so code is null.
+// An admin account's invites are revoked when it stops being an admin (see
+// handlers/accounts.js).
 export async function createInvite(ctx) {
   const values = validateBody(INVITE_FIELDS, ctx.body);
   checkAdminInvite(values);
   if (values.personId) await requireLivePerson(ctx, values.personId);
   const token = newInviteToken();
-  const defaultDays = values.role === "admin" ? ADMIN_INVITE_DAYS : MEMBER_INVITE_DAYS;
+  const role = values.role ?? "member";
+  const defaultDays = role === "admin" ? ADMIN_INVITE_DAYS : MEMBER_INVITE_DAYS;
   const days = values.expiresInDays ?? defaultDays;
-  const invite = await ctx.store.invites.create({
+  const fields = {
     tokenHash: sha256Hex(token),
     label: values.label,
     pledgeClass: values.pledgeClass,
     personId: values.personId,
-    role: values.role ?? "member",
+    role,
     maxUses: values.maxUses ?? 1,
     expiresAt: new Date(ctx.now().getTime() + days * DAY_MS).toISOString(),
     createdBy: ctx.principal.actor,
     createdByAccountId: ctx.principal.account?.id ?? null,
-  });
+  };
+  const { invite, code } =
+    role === "member"
+      ? await createWithCode(ctx, fields)
+      : { invite: await ctx.store.invites.create(fields), code: null };
   await ctx.audit("invite.create", {
     details: { inviteId: invite.id, role: invite.role, maxUses: invite.maxUses },
   });
@@ -66,6 +93,7 @@ export async function createInvite(ctx) {
       invite: serializeInvite(invite, ctx.now()),
       token,
       url: `${ctx.config.publicUrl}/portal/join#invite=${token}`,
+      code,
     },
   };
 }

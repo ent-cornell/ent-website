@@ -355,6 +355,52 @@ describe("both stores", () => {
     expect(memory).toEqual(postgres);
   });
 
+  it("give invites codes and use them by code the same way", async () => {
+    const { memory, postgres } = await onBothStores(async (store, step) => {
+      const person = id("p", 1);
+      const future = new Date(Date.now() + 86_400_000).toISOString();
+      const past = new Date(Date.now() - 60_000).toISOString();
+      const code = (name) => sha256Hex(`code ${name}`);
+      const invite = (name, extra = {}) =>
+        store.invites.create({
+          tokenHash: sha256Hex(`token ${name}`),
+          codeHash: code(name),
+          label: name,
+          maxUses: 2,
+          expiresAt: future,
+          ...extra,
+        });
+      await step(() => store.create("people", { id: person, name: "Invited", status: "active" }));
+      await step(() => invite("class", { pledgeClass: "Xi" }));
+      await step(() => invite("person", { personId: person, maxUses: 1 }));
+      await step(() => invite("expired", { expiresAt: past }));
+      const revoked = await step(() => invite("revoked"));
+      await step(() => store.invites.revoke(revoked.id));
+      await step(() => invite("no code", { codeHash: null }));
+      // Refusals: a code another invite has, a code on an admin invite, a hash that isn't hex.
+      await step(() => invite("again", { codeHash: code("class") }));
+      await step(() => invite("admin", { role: "admin", personId: person, maxUses: 1 }));
+      await step(() => invite("bad", { codeHash: "not hex" }));
+      await step(() => invite("number", { codeHash: 7 }));
+
+      await step(() => store.invites.findByCodeHash(code("class")));
+      await step(() => store.invites.findByCodeHash(code("admin")));
+      await step(() => store.invites.findByCodeHash(code("unknown")));
+      await step(() => store.invites.consumeByCode(code("class")));
+      // The link and the code share the uses.
+      await step(() => store.invites.consume(sha256Hex("token class")));
+      await step(() => store.invites.consumeByCode(code("class")));
+      await step(() => store.invites.consumeByCode(code("person")));
+      await step(() => store.invites.consumeByCode(code("person")));
+      await step(() => store.invites.consumeByCode(code("expired")));
+      await step(() => store.invites.consumeByCode(code("revoked")));
+      await step(() => store.invites.consumeByCode(code("unknown")));
+      await step(() => store.invites.consumeByCode(null));
+      await step(() => store.invites.list());
+    });
+    expect(memory).toEqual(postgres);
+  });
+
   it("keep settings, the audit log, photos and rate limits the same way", async () => {
     const { memory, postgres } = await onBothStores(async (store, step) => {
       await step(() => store.settings.get());

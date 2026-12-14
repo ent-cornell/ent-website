@@ -8,6 +8,16 @@ import { errorText, fieldError, shortDate, useLoad } from "./useLoad";
 // one named person, once, within 2 days.
 const DAYS = { member: 14, admin: 2 };
 const MAX_DAYS = { member: 60, admin: 2 };
+const MAX_USES = 500;
+
+// One code for the whole chapter: a member invite for no one in particular, as long and with as
+// many uses as invites allow.
+const CHAPTER_CODE = {
+  label: "Chapter code",
+  role: "member",
+  maxUses: MAX_USES,
+  expiresInDays: MAX_DAYS.member,
+};
 const EMPTY = {
   label: "",
   pledgeClass: "",
@@ -68,7 +78,7 @@ function InviteForm({ people, classes, onCreated }) {
 
   return (
     <form className="portal-admin-form" onSubmit={submit}>
-      <h3>New invite link</h3>
+      <h3>New invite</h3>
       <datalist id="admin-classes">
         {classes.map((c) => (
           <option key={c.id} value={c.name}>
@@ -109,7 +119,7 @@ function InviteForm({ people, classes, onCreated }) {
       <label className="portal-field">
         {admin ? "For (needed for an admin link)" : "For one person (optional)"}
         <select value={form.personId} required={admin} onChange={set("personId")}>
-          <option value="">Anyone with the link</option>
+          <option value="">Anyone with the link or code</option>
           {people.map((p) => (
             <option key={p.id} value={p.id}>
               {p.name}
@@ -124,7 +134,7 @@ function InviteForm({ people, classes, onCreated }) {
           <input
             type="number"
             min={1}
-            max={admin ? 1 : 500}
+            max={admin ? 1 : MAX_USES}
             required
             disabled={admin}
             value={form.maxUses}
@@ -150,39 +160,94 @@ function InviteForm({ people, classes, onCreated }) {
       </p>
       <div>
         <button type="submit" className="portal-button" disabled={busy}>
-          Make link
+          Make invite
         </button>
       </div>
     </form>
   );
 }
 
-// The API shows a link's token once, so the page does too.
-function NewLink({ url, onDone }) {
+// A value to hand out, with its own copy button.
+function CopyField({ label, what, value, mono }) {
   const [copied, setCopied] = useState("");
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(url);
+      await navigator.clipboard.writeText(value);
       setCopied("Copied.");
     } catch {
-      setCopied("Select the link and copy it.");
+      setCopied(`Select the ${what} and copy it.`);
     }
   };
   return (
-    <div className="portal-admin-link">
-      <p>
-        <strong>Copy this link now.</strong> It won't be shown again.
-      </p>
+    <div className="portal-admin-copy-field">
       <div className="portal-admin-copy">
-        <input readOnly aria-label="Invite link" value={url} onFocus={(e) => e.target.select()} />
+        <input
+          readOnly
+          aria-label={label}
+          className={mono ? "is-code" : undefined}
+          value={value}
+          onFocus={(e) => e.target.select()}
+        />
         <button type="button" className="portal-button" onClick={copy}>
-          Copy
+          Copy {what}
         </button>
       </div>
       <output className="portal-admin-status">{copied}</output>
+    </div>
+  );
+}
+
+// The API shows a link's token and its code once, so the page does too.
+function NewInvite({ url, code, onDone }) {
+  return (
+    <div className="portal-admin-link">
+      <p>
+        <strong>Copy {code ? "these" : "this link"} now.</strong>{" "}
+        {code ? "They won't be shown again." : "It won't be shown again."}
+      </p>
+      <CopyField label="Invite link" what="link" value={url} />
+      {code && <CopyField label="Invite code" what="code" value={code} mono />}
+      <p>
+        {code
+          ? "Send the link, or tell people to sign in with Google on the portal and type the code. Either one lets them in right away."
+          : "Send the link to the person it's for. An admin invite has no code."}
+      </p>
       <button type="button" className="portal-link" onClick={onDone}>
         Done
       </button>
+    </div>
+  );
+}
+
+// One click for a code the whole chapter can use, shown like any new invite.
+function ChapterCode({ onCreated }) {
+  const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const make = async () => {
+    setBusy(true);
+    try {
+      onCreated(await api.post("admin/invites", CHAPTER_CODE));
+      setError(null);
+    } catch (err) {
+      setError(err);
+    }
+    setBusy(false);
+  };
+  return (
+    <div className="portal-admin-form portal-admin-chapter">
+      <h3>Chapter code</h3>
+      <p className="portal-admin-meta">
+        One code for everyone in the chapter: it works {MAX_USES} times for {MAX_DAYS.member} days
+        and isn't tied to anyone. Share it at chapter or in the group chat.
+      </p>
+      <p className="portal-admin-error" role="alert">
+        {error ? errorText(error) : ""}
+      </p>
+      <div>
+        <button type="button" className="portal-button is-outline" disabled={busy} onClick={make}>
+          Make a chapter code
+        </button>
+      </div>
     </div>
   );
 }
@@ -208,6 +273,7 @@ function InviteRow({ invite, onSaved }) {
     invite.pledgeClass,
     person && `For ${person.name}`,
     `${invite.uses} of ${invite.maxUses} used`,
+    invite.hasCode ? "Link and code" : "Link only",
     invite.valid && `Works until ${shortDate(invite.expiresAt)}`,
     state === "Expired" && `Ended ${shortDate(invite.expiresAt)}`,
     invite.createdBy && `Made by ${invite.createdBy}`,
@@ -247,8 +313,8 @@ export default function AdminInvites() {
   const people = [...data.people].sort((a, b) => a.name.localeCompare(b.name));
   const invites = load.value?.invites ?? [];
 
-  const add = ({ invite, url }) => {
-    setCreated(url);
+  const add = ({ invite, url, code }) => {
+    setCreated({ url, code: code ?? null });
     load.set((value) => ({ invites: [invite, ...(value?.invites ?? [])] }));
   };
   const replace = (next) =>
@@ -258,15 +324,20 @@ export default function AdminInvites() {
     <section aria-labelledby="admin-invites">
       <h2 id="admin-invites">Invites</h2>
       <p className="portal-intro">
-        Whoever signs in with Google from an invite link gets in right away. Make one link per
-        pledge class with as many uses as people, or one for a single person.
+        Each member invite comes as a link and a code. Whoever opens the link and signs in with
+        Google, or signs in with Google and types the code, gets in right away, with no approval
+        needed. Make one per pledge class with as many uses as people, one for a single person, or a
+        chapter code for everyone.
       </p>
       {created ? (
-        <NewLink url={created} onDone={() => setCreated(null)} />
+        <NewInvite url={created.url} code={created.code} onDone={() => setCreated(null)} />
       ) : (
-        <InviteForm people={people} classes={data.classes ?? []} onCreated={add} />
+        <>
+          <ChapterCode onCreated={add} />
+          <InviteForm people={people} classes={data.classes ?? []} onCreated={add} />
+        </>
       )}
-      <h3 className="portal-admin-subtitle">Links</h3>
+      <h3 className="portal-admin-subtitle">Invites made</h3>
       <LoadStatus load={load} />
       {load.value && (
         <>
@@ -275,7 +346,7 @@ export default function AdminInvites() {
               <InviteRow key={invite.id} invite={invite} onSaved={replace} />
             ))}
           </ul>
-          {invites.length === 0 && <p className="portal-empty">No invite links yet.</p>}
+          {invites.length === 0 && <p className="portal-empty">No invites yet.</p>}
         </>
       )}
     </section>

@@ -143,12 +143,21 @@ describe("Admin invites", () => {
     valid: true,
   };
 
-  it("makes a link, shows it once with a copy button, and lists it", async () => {
+  it("makes an invite, shows its link and code once with copy buttons, and lists it", async () => {
     const url = "https://www.example.com/portal/join#invite=made-up-token";
+    const code = "7KQ2-M9XD";
     const { fetch, user } = openAdmin("invites", {
       "GET admin/invites": { invites: [] },
       "POST admin/invites": (init) =>
-        json({ invite: { ...INVITE, ...JSON.parse(init.body), uses: 0 }, token: "t", url }, 201),
+        json(
+          {
+            invite: { ...INVITE, ...JSON.parse(init.body), uses: 0, hasCode: true },
+            token: "t",
+            url,
+            code,
+          },
+          201,
+        ),
     });
     await user.type(await screen.findByLabelText("Note"), "Omicron class");
     await user.type(screen.getByLabelText("Pledge class"), "Omicron");
@@ -156,7 +165,7 @@ describe("Admin invites", () => {
     await user.type(screen.getByLabelText("Uses"), "20");
     await user.clear(screen.getByLabelText("Days it works"));
     await user.type(screen.getByLabelText("Days it works"), "7");
-    await user.click(screen.getByRole("button", { name: "Make link" }));
+    await user.click(screen.getByRole("button", { name: "Make invite" }));
 
     expect(calls(fetch, "POST admin/invites")[0].body).toEqual({
       label: "Omicron class",
@@ -166,15 +175,67 @@ describe("Admin invites", () => {
       expiresInDays: 7,
     });
     expect(await screen.findByLabelText("Invite link")).toHaveValue(url);
-    expect(screen.getByText(/It won't be shown again/)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Copy" }));
+    expect(screen.getByLabelText("Invite code")).toHaveValue(code);
+    expect(screen.getByText(/They won't be shown again/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Send the link, or tell people to sign in with Google .* type the code/),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Copy link" }));
     // user-event puts a clipboard of its own on navigator.
     expect(await navigator.clipboard.readText()).toBe(url);
-    expect(screen.getByText("Copied.")).toBeInTheDocument();
-    expect(screen.getByText(/0 of 20 used/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Copy code" }));
+    expect(await navigator.clipboard.readText()).toBe(code);
+    expect(screen.getAllByText("Copied.")).toHaveLength(2);
+    expect(screen.getByText(/0 of 20 used · Link and code/)).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Done" }));
     expect(screen.queryByLabelText("Invite link")).toBeNull();
+    expect(screen.queryByLabelText("Invite code")).toBeNull();
+  });
+
+  it("shows an admin invite's link alone, since it has no code", async () => {
+    const url = "https://www.example.com/portal/join#invite=admin-token";
+    const { user } = openAdmin("invites", {
+      "GET admin/invites": { invites: [] },
+      "POST admin/invites": (init) =>
+        json(
+          { invite: { ...INVITE, ...JSON.parse(init.body), uses: 0 }, token: "t", url, code: null },
+          201,
+        ),
+    });
+    await user.type(await screen.findByLabelText("Note"), "Next admin");
+    await user.selectOptions(screen.getByLabelText("Makes a"), "admin");
+    await user.selectOptions(screen.getByLabelText(/needed for an admin link/), "p_patexample");
+    await user.click(screen.getByRole("button", { name: "Make invite" }));
+    expect(await screen.findByLabelText("Invite link")).toHaveValue(url);
+    expect(screen.queryByLabelText("Invite code")).toBeNull();
+    expect(screen.getByText(/An admin invite has no code/)).toBeInTheDocument();
+  });
+
+  it("makes a chapter code in one click: anyone, 500 uses, 60 days", async () => {
+    const { fetch, user } = openAdmin("invites", {
+      "GET admin/invites": { invites: [] },
+      "POST admin/invites": (init) =>
+        json(
+          {
+            invite: { ...INVITE, ...JSON.parse(init.body), pledgeClass: null, uses: 0 },
+            token: "t",
+            url: "https://www.example.com/portal/join#invite=chapter-token",
+            code: "AB12-CD34",
+          },
+          201,
+        ),
+    });
+    expect(await screen.findByText(/One code for everyone in the chapter/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Make a chapter code" }));
+    expect(calls(fetch, "POST admin/invites")[0].body).toEqual({
+      label: "Chapter code",
+      role: "member",
+      maxUses: 500,
+      expiresInDays: 60,
+    });
+    expect(await screen.findByLabelText("Invite code")).toHaveValue("AB12-CD34");
+    expect(screen.getByText("Chapter code", { selector: "strong" })).toBeInTheDocument();
   });
 
   it("makes an admin link for one person, once", async () => {
@@ -193,7 +254,7 @@ describe("Admin invites", () => {
       }),
     });
     await user.type(await screen.findByLabelText("Note"), "Late link");
-    await user.click(screen.getByRole("button", { name: "Make link" }));
+    await user.click(screen.getByRole("button", { name: "Make invite" }));
     expect(await screen.findByText("at most 60")).toBeInTheDocument();
     expect(screen.getByText("Check the invite.")).toBeInTheDocument();
   });

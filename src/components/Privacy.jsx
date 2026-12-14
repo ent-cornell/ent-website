@@ -31,8 +31,8 @@ export default function Privacy() {
               change it; other brothers see it without the mark.
             </li>
             <li>
-              Sign-in records: when an account signed in, with a scrambled (hashed) form of its IP
-              address. We keep them for 180 days.
+              Sign-in records: when an account signed in or typed an invite code (never the code
+              itself), with a scrambled (hashed) form of its IP address. We keep them for 180 days.
             </li>
             <li>
               A change history: who added or changed which fields of a profile, venture or other
