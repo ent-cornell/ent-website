@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { api, waitMessage } from "./api";
 import GoogleSignIn from "./GoogleSignIn";
@@ -214,6 +214,13 @@ function Frame() {
     if (member) forgetInvite();
   }, [member]);
 
+  // On a phone the nav scrolls sideways: keep the current page's tab in view.
+  const navRef = useRef(null);
+  useEffect(() => {
+    const active = navRef.current?.querySelector(`a[href="${pathname}"]`);
+    active?.scrollIntoView?.({ inline: "center", block: "nearest" });
+  }, [pathname]);
+
   let page;
   if (pathname.startsWith("/portal/admin") && !isAdmin) {
     page = <p className="portal-empty">Only admins can open this page.</p>;
@@ -238,7 +245,7 @@ function Frame() {
 
   return (
     <div className="portal-frame">
-      <nav className="portal-nav" aria-label="Portal">
+      <nav className="portal-nav" aria-label="Portal" ref={navRef}>
         {pages.map(([to, label]) => (
           <NavLink key={to} to={to} end={to === "/portal"}>
             {label}

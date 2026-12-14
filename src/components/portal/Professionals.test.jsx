@@ -320,9 +320,31 @@ describe("Professionals", () => {
     const form = screen.getByRole("dialog", { name: "Add a professional" });
     await user.type(within(form).getByLabelText(/Full name/), "Casey Newperson");
     await user.click(within(form).getByRole("button", { name: "Add" }));
-    expect(await within(form).findByText("must be an http(s) URL")).toBeInTheDocument();
+    expect(
+      await within(form).findByText("Use a link that starts with https://."),
+    ).toBeInTheDocument();
     expect(within(form).getByLabelText("LinkedIn")).toHaveAttribute("aria-invalid", "true");
     expect(within(form).getByRole("alert")).toHaveTextContent("Check the fields marked below.");
+  });
+
+  it("links only plain emails and http(s) links", async () => {
+    const odd = {
+      ...CONTACTS[2],
+      email: "judge@example.com?bcc=spy%40evil.example",
+      website: "javascript:alert(1)",
+      linkedin: "https://linkedin.example.com/in/riley",
+    };
+    const { user } = open(MEMBER, {
+      "GET bootstrap": () => bootstrap({ contacts: [CONTACTS[0], CONTACTS[1], odd] }),
+    });
+    await user.click(await screen.findByText("Riley Teacher"));
+    const row = rows().find((item) => item.textContent.includes("Riley Teacher"));
+    expect(within(row).queryByRole("link", { name: "Email" })).toBeNull();
+    expect(within(row).queryByRole("link", { name: "Website" })).toBeNull();
+    expect(within(row).getByRole("link", { name: "LinkedIn" })).toHaveAttribute(
+      "rel",
+      "noopener noreferrer",
+    );
   });
 
   it("hides Edit from the brother password", async () => {
@@ -366,6 +388,22 @@ describe("Professionals", () => {
     });
     expect(patch.headers["If-Match"]).toBe("1");
     expect(screen.getByText(/Managing Partner, Fake Fund/)).toBeInTheDocument();
+    // Focus is back on the button that opened the form.
+    expect(screen.getByRole("button", { name: "Edit Alex Investor" })).toHaveFocus();
+  });
+
+  it("gives focus back to the Edit button when the form is cancelled or closed", async () => {
+    const { user } = open(MEMBER);
+    await user.click(await screen.findByText("Alex Investor"));
+    const edit = screen.getByRole("button", { name: "Edit Alex Investor" });
+    for (const close of ["Cancel", "Close"]) {
+      edit.focus();
+      await user.keyboard("{Enter}");
+      const form = screen.getByRole("dialog", { name: "Edit Alex Investor" });
+      await user.click(within(form).getByRole("button", { name: close }));
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(edit).toHaveFocus();
+    }
   });
 
   it("saves an interaction again after someone else saved it first", async () => {
@@ -428,9 +466,11 @@ describe("Professionals", () => {
     const form = screen.getByRole("dialog", { name: "Edit Spring speaker night" });
     await user.type(within(form).getByLabelText("Links"), "not a link");
     await user.click(within(form).getByRole("button", { name: "Save" }));
-    expect(await within(form).findByText("must be an http(s) URL")).toBeInTheDocument();
+    expect(
+      await within(form).findByText("Use a link that starts with https://."),
+    ).toBeInTheDocument();
     expect(within(form).getByLabelText("Links")).toHaveAccessibleDescription(
-      "One link per line. must be an http(s) URL",
+      "One link per line. Use a link that starts with https://.",
     );
   });
 
@@ -469,5 +509,7 @@ describe("Professionals", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(names()).toEqual(["Alex Investor", "Riley Teacher"]);
     expect(callsTo(fetch, "DELETE /api/portal/contacts/c_jordanop00")).toHaveLength(2);
+    // Its Edit button is gone with it, so focus goes to the page's heading.
+    expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
   });
 });

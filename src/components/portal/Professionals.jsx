@@ -6,6 +6,7 @@ import {
   WARMTH,
   optionLabel,
 } from "../../../portal-api/lib/schema.js";
+import { linkHref, mailHref } from "./api";
 import CountMark from "./CountMark";
 import PageTitle from "./PageTitle";
 import RecordForm from "./ProfessionalForms";
@@ -143,9 +144,13 @@ function Interaction({ interaction, contacts, onEdit }) {
         <ul className="portal-interaction-links">
           {interaction.links.map((link) => (
             <li key={link}>
-              <a href={link} target="_blank" rel="noreferrer">
-                {link.replace(/^https?:\/\/(www\.)?/, "")}
-              </a>
+              {linkHref(link) ? (
+                <a href={linkHref(link)} target="_blank" rel="noopener noreferrer">
+                  {link.replace(/^https?:\/\/(www\.)?/, "")}
+                </a>
+              ) : (
+                link
+              )}
             </li>
           ))}
         </ul>
@@ -167,10 +172,10 @@ function Contact({ entry, open, onLog, onEdit }) {
     ["Notes", contact.notes],
   ].filter(([, value]) => value);
   const links = [
-    contact.email && ["Email", `mailto:${contact.email}`],
-    contact.linkedin && ["LinkedIn", contact.linkedin],
-    contact.website && ["Website", contact.website],
-  ].filter(Boolean);
+    ["Email", mailHref(contact.email)],
+    ["LinkedIn", linkHref(contact.linkedin)],
+    ["Website", linkHref(contact.website)],
+  ].filter(([, href]) => href);
 
   return (
     <li>
@@ -216,7 +221,7 @@ function Contact({ entry, open, onLog, onEdit }) {
                 <a
                   key={label}
                   href={href}
-                  {...(label === "Email" ? {} : { target: "_blank", rel: "noreferrer" })}
+                  {...(label === "Email" ? {} : { target: "_blank", rel: "noopener noreferrer" })}
                 >
                   {label}
                 </a>

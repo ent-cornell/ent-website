@@ -381,6 +381,11 @@ their order.
 | `resources`    | `resources`                                                  | A useful link or document                       |                                                      |
 | `classes`      | `pledge_classes`                                             | A pledge class (Theta, Iota, …, Xi, Omicron, …) |                                                      |
 
+An `email` field takes a plain address only (letters, digits and `. _ + ' -` before the `@`, a
+dotted domain after it), so a `mailto:` link built from it can't carry extra recipients, a
+subject or a body. Rows saved before this rule keep their value until edited, but an import
+refuses them.
+
 A venture's `sectors` are up to three of `VENTURE_SECTORS` (AI, B2B, Consumer apps, Consumer
 goods, Fintech, Healthcare, Biotech, Deeptech, Climate, Education, Hospitality, Marketplaces,
 Media, Social impact), most important first; the API takes any capitalization and stores the list's spelling.

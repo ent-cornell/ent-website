@@ -1,12 +1,13 @@
 import { useEffect, useRef } from "react";
 import PersonDetails, { Avatar } from "./PersonDetails";
+import { useModalDialog } from "./useModalDialog";
 
 // `matches` are the people with the most in common: [{ person, shared }].
 export default function PersonDialog({ person, matches = [], onOpen, onClose }) {
   const ref = useRef(null);
+  useModalDialog(ref);
   useEffect(() => {
     const dialog = ref.current;
-    if (!dialog.open) dialog.showModal();
     // A click on the backdrop lands on the dialog itself. Keyboards have Escape and Close.
     const onClick = (e) => {
       if (e.target === dialog) onClose();

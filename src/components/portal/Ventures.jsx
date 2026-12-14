@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { photoUrl } from "./api";
+import { linkHref, photoUrl } from "./api";
 import CountMark from "./CountMark";
 import PageTitle from "./PageTitle";
 import { usePortal } from "./PortalContext";
@@ -30,7 +30,9 @@ function VentureCard({ venture, onEdit }) {
   const logo = photoUrl(venture.logo);
   const status = statusLabel(statusOf(venture));
   const founders = (venture.founderIds ?? []).filter((id) => peopleById.has(id));
-  const links = LINKS.filter(([key]) => venture[key]);
+  const links = LINKS.map(([key, label]) => [key, label, linkHref(venture[key])]).filter(
+    ([, , href]) => href,
+  );
   const tags = sectorsOf(venture);
   const stage = STAGE_OPTIONS.find(({ value }) => value === venture.stage)?.label;
 
@@ -80,8 +82,8 @@ function VentureCard({ venture, onEdit }) {
         )}
         {(links.length > 0 || onEdit) && (
           <p className="portal-venture-links">
-            {links.map(([key, label]) => (
-              <a key={key} href={venture[key]} target="_blank" rel="noopener noreferrer">
+            {links.map(([key, label, href]) => (
+              <a key={key} href={href} target="_blank" rel="noopener noreferrer">
                 {label}
               </a>
             ))}

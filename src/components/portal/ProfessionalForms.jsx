@@ -3,6 +3,8 @@ import { SCHEMA } from "../../../portal-api/lib/schema.js";
 import { api, waitMessage } from "./api";
 import DeleteRecord from "./DeleteRecord";
 import { usePortal } from "./PortalContext";
+import { useModalDialog } from "./useModalDialog";
+import { fieldMessage } from "./fieldMessages";
 
 // The fields each form asks for, in order. Labels, limits and options come from the API's own
 // schema, so the form and the server never disagree.
@@ -287,10 +289,11 @@ export default function RecordForm({
   const ref = useRef(null);
   const id = useId();
 
+  useModalDialog(ref);
+  // Go to the first field with a problem, which scrolls the form to it.
   useEffect(() => {
-    const dialog = ref.current;
-    if (!dialog.open) dialog.showModal();
-  }, []);
+    if (error?.fields) ref.current?.querySelector('[aria-invalid="true"]')?.focus();
+  }, [error]);
 
   const options = {
     people: [...data.people].sort(byName),
@@ -341,7 +344,7 @@ export default function RecordForm({
             name={name}
             spec={spec}
             value={values[name]}
-            error={errors[name]}
+            error={fieldMessage(errors[name])}
             options={options[spec.of]}
             onChange={(value) => setValues((current) => ({ ...current, [name]: value }))}
           />

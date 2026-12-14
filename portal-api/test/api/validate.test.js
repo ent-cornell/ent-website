@@ -173,6 +173,23 @@ describe("field types", () => {
     expect(problems(() => createPerson({ email: "not an email" }, admin))).toEqual({
       email: "not a valid email",
     });
+    expect(createPerson({ email: "pat.o'brien+ent@mail.example.com" }, admin).email).toBe(
+      "pat.o'brien+ent@mail.example.com",
+    );
+    // Nothing a mailto: link would read as more recipients, a subject or a body.
+    for (const email of [
+      "judge@example.com?bcc=spy%40evil.example",
+      "judge@example.com,spy@evil.example",
+      "judge@example.com&body=hi",
+      "judge%40x@example.com",
+      "judge@example.com#x",
+      "judge@example.com/x",
+      "judge@example",
+    ]) {
+      expect(problems(() => createPerson({ email }, admin))).toEqual({
+        email: "not a valid email",
+      });
+    }
   });
 
   it("url: http or https only, at most 500 characters", () => {

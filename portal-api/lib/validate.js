@@ -26,7 +26,9 @@ const SERVER_FIELDS = new Set([
 ]);
 
 const INVALID = Symbol("invalid");
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// A plain address: no ?, &, %, #, / or comma, so a mailto: link built from it can't add
+// recipients, a subject or a body.
+const EMAIL = /^[a-z0-9._+'-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,6})?)?(Z|[+-]\d{2}:\d{2})$/;
 const NETID = /^[a-z]{2,4}[0-9]{1,6}$/;

@@ -90,7 +90,7 @@ function AccountRow({ account, people, taken, isSelf, onSaved, onStale }) {
             Save profile
           </button>
         )}
-        {account.status === "active" && (
+        {account.status === "active" && !isSelf && (
           <button
             type="button"
             className="portal-button is-outline"
@@ -100,7 +100,7 @@ function AccountRow({ account, people, taken, isSelf, onSaved, onStale }) {
             {admin ? "Remove admin" : "Make admin"}
           </button>
         )}
-        {account.status === "disabled" ? (
+        {account.status === "disabled" && (
           <button
             type="button"
             className="portal-button is-outline"
@@ -109,7 +109,8 @@ function AccountRow({ account, people, taken, isSelf, onSaved, onStale }) {
           >
             Turn back on
           </button>
-        ) : (
+        )}
+        {account.status !== "disabled" && !isSelf && (
           <button
             type="button"
             className="portal-button is-outline"
@@ -120,6 +121,12 @@ function AccountRow({ account, people, taken, isSelf, onSaved, onStale }) {
           </button>
         )}
       </div>
+      {/* The API refuses both for your own account, so they aren't offered. */}
+      {isSelf && (
+        <p className="portal-hint">
+          Another admin has to remove your admin role or disable your account.
+        </p>
+      )}
       <p className="portal-admin-error" role="alert">
         {error}
       </p>

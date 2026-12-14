@@ -116,20 +116,15 @@ describe("Admin accounts", () => {
     expect(within(row).getByText(/Profile: Pat Example/)).toBeInTheDocument();
   });
 
-  it("shows the API's error when an admin tries to demote themself", async () => {
-    const { user } = openAdmin("accounts", {
-      "PATCH admin/accounts/a_adminself": fail(
-        403,
-        "forbidden",
-        "You can't remove your own admin role or disable your own account.",
-      ),
-    });
+  it("offers no Remove admin or Disable on the admin's own row", async () => {
+    openAdmin("accounts");
     const row = (await screen.findByText("You")).closest("li");
-    await user.click(within(row).getByRole("button", { name: "Remove admin" }));
-    expect(await within(row).findByRole("alert")).toHaveTextContent(
-      "You can't remove your own admin role",
-    );
-    expect(within(row).getByText("Admin")).toBeInTheDocument();
+    expect(within(row).queryByRole("button", { name: "Remove admin" })).toBeNull();
+    expect(within(row).queryByRole("button", { name: "Disable" })).toBeNull();
+    expect(within(row).getByText(/another admin has to/i)).toBeInTheDocument();
+    // Other rows keep them.
+    const other = screen.getByText("Pat Example", { selector: "strong" }).closest("li");
+    expect(within(other).getByRole("button", { name: "Disable" })).toBeInTheDocument();
   });
 });
 

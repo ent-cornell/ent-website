@@ -246,7 +246,7 @@ describe("Ventures page", () => {
     await user.type(within(form).getByLabelText("One-liner"), "Books for clubs.");
     await user.click(within(form).getByRole("button", { name: "Save" }));
 
-    expect(await within(form).findByText("unknown field")).toBeInTheDocument();
+    expect(await within(form).findByText("Unknown field.")).toBeInTheDocument();
     expect(within(form).getByRole("alert")).toHaveTextContent("Check the fields.");
     const [[, init]] = calls(fetch, "PATCH ventures/v_ledgerly00");
     expect(init.headers["If-Match"]).toBe("4");

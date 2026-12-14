@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { RESOURCE_CATEGORIES, SCHEMA, optionLabel } from "../../../portal-api/lib/schema.js";
-import { api } from "./api";
+import { api, linkHref } from "./api";
 import CountMark from "./CountMark";
 import DeleteRecord from "./DeleteRecord";
 import PageTitle from "./PageTitle";
@@ -60,12 +60,13 @@ function hostOf(url) {
 }
 
 function ResourceItem({ resource, by, onEdit }) {
-  const host = resource.url && hostOf(resource.url);
+  const url = linkHref(resource.url);
+  const host = url && hostOf(url);
   return (
     <li className="portal-resource">
       <h3>
-        {resource.url ? (
-          <a href={resource.url} target="_blank" rel="noreferrer">
+        {url ? (
+          <a href={url} target="_blank" rel="noopener noreferrer">
             {resource.title}
           </a>
         ) : (

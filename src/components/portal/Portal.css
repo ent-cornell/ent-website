@@ -735,6 +735,10 @@ html:has(.portal-dialog[open]) {
   background: #f3e6e2;
   line-height: 1.5;
 }
+/* An invite link opened while reading with the password, above the page. */
+.portal-reader-invite {
+  margin: 0 0 24px;
+}
 .portal-box p {
   margin: 0 0 12px;
 }

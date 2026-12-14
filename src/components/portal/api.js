@@ -73,11 +73,34 @@ export const api = {
   upload: (path, file) => request("POST", path, { file }),
 };
 
+// A site image as the API stores one (SITE_PHOTO in portal-api/lib/validate.js): a plain path
+// with no "//", "." or ".." that a browser could turn into another site or route.
+const SITE_PHOTO = /^\/[A-Za-z0-9_.'-][A-Za-z0-9/_.'-]*$/;
+// An email a mailto: link can't smuggle recipients or a message into: no ?, &, %, #, / or comma.
+const PLAIN_EMAIL = /^[A-Za-z0-9._+'-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/;
+
 /** The address of a person's photo or a venture's logo: a site image or an upload. */
 export function photoUrl(photo) {
-  if (!photo) return null;
+  if (typeof photo !== "string" || !photo) return null;
   if (photo.startsWith("upload:")) return `${BASE}photos/${encodeURIComponent(photo.slice(7))}`;
-  return photo.startsWith("/") ? photo : null;
+  const plain = SITE_PHOTO.test(photo) && !photo.split("/").some((p) => p === "." || p === "..");
+  return plain && !photo.includes("//") ? photo : null;
+}
+
+/** A stored link as an href: http(s) only, else null. The API checks too; this is the backstop. */
+export function linkHref(value) {
+  if (typeof value !== "string" || !/^https?:\/\//i.test(value.trim())) return null;
+  try {
+    const url = new URL(value.trim());
+    return ["http:", "https:"].includes(url.protocol) && url.hostname ? value.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A mailto: link for a plain email address, else null. */
+export function mailHref(email) {
+  return typeof email === "string" && PLAIN_EMAIL.test(email) ? `mailto:${email}` : null;
 }
 
 /** "Try again in 3 minutes." for a 429, from its Retry-After. */

@@ -1,4 +1,5 @@
 import { OPEN_TO, optionLabel } from "../../../portal-api/lib/schema.js";
+import { linkHref, mailHref } from "./api";
 import { usePortal } from "./PortalContext";
 
 // Some members' `style` also sizes the large photo on the Brothers page: only the crop applies.
@@ -39,7 +40,10 @@ export default function PersonDetails({ person }) {
   const links = [
     ["LinkedIn", profile.linkedin],
     ["Website", profile.website],
-  ].filter(([, url]) => url);
+  ]
+    .map(([label, url]) => [label, linkHref(url)])
+    .filter(([, url]) => url);
+  const email = mailHref(person.email);
   return (
     <div className="portal-details">
       {profile.bio && <p className="portal-bio">{profile.bio}</p>}
@@ -53,8 +57,8 @@ export default function PersonDetails({ person }) {
       </dl>
       <div className="portal-actions">
         {/* The brother password doesn't see emails. */}
-        {person.email && (
-          <a className="portal-button" href={`mailto:${person.email}`}>
+        {email && (
+          <a className="portal-button" href={email}>
             Email {person.name.split(" ")[0]}
           </a>
         )}

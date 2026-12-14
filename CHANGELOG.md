@@ -203,6 +203,12 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 
 ### Security
 
+- The portal renders only http(s) links from records (ventures, profiles, professionals,
+  interactions, resources), only `mailto:` links for plain email addresses, and only photos
+  that are a plain site path or an upload, so a stored value can't open another scheme, add
+  hidden recipients to an email or load an image from another site. Every link that opens a new
+  tab has `rel="noopener noreferrer"`. The portal API now takes only plain email addresses (no
+  `?`, `&`, `%`, `#`, `/` or comma).
 - The Student Ventures page no longer lets a portal venture replace a card from
   `StudentVenturesData.js`: a feed venture with the same name only fills in what the static
   entry lacks, never its name, description, link or founders, since any member can edit a
@@ -227,6 +233,16 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 
 ### Fixed
 
+- Admin, Accounts no longer offers Remove admin or Disable on the admin's own row, which the
+  API always refused; a hint says another admin has to make that change.
+- Portal dialogs (venture, professional, interaction and person) give focus back to the button
+  that opened them however they close, or to the page's heading when that button is gone after
+  a delete.
+- On a phone, the portal's nav scrolls the current page's tab into view.
+- Long words in a portal venture card wrap instead of being cut off and pushing the status out.
+- Form problems are easier to find: the forms go to the first field with a problem, show it as
+  a sentence ("Use a link that starts with https://.") instead of the API's words, and the
+  profile form asks for a name before sending anything.
 - An address no route knows, such as a mistyped or outdated link, shows "Page not found" with
   the navbar, the footer and links to Home and Student Ventures instead of a blank page; under
   `/portal/` it shows inside the portal, with its nav and a link to the directory.

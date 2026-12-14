@@ -11,6 +11,8 @@ import {
   VENTURE_SECTORS,
   VENTURE_STATUSES,
 } from "./ventureOptions";
+import { useModalDialog } from "./useModalDialog";
+import { fieldMessage } from "./fieldMessages";
 
 const TEXT_FIELDS = [
   "name",
@@ -97,7 +99,7 @@ function FieldError({ id, error }) {
   if (!error) return null;
   return (
     <span id={id} className="portal-field-error">
-      {error}
+      {fieldMessage(error)}
     </span>
   );
 }
@@ -317,10 +319,13 @@ export default function VentureForm({ venture, onClose, onDeleted = onClose }) {
   };
   const onInput = (key) => (e) => set(key)(e.target.value);
 
+  useModalDialog(ref);
+  // Go to the first field with a problem, which scrolls the form to it.
   useEffect(() => {
-    const dialog = ref.current;
-    if (!dialog.open) dialog.showModal();
-  }, []);
+    if (Object.values(errors).some(Boolean)) {
+      ref.current?.querySelector('[aria-invalid="true"]')?.focus();
+    }
+  }, [errors]);
 
   const toggleSector = (sector) => {
     const chosen = values.sectors;

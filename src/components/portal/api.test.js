@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { PortalError, SESSION_ENDED, api, photoUrl, waitMessage } from "./api";
+import { PortalError, SESSION_ENDED, api, linkHref, mailHref, photoUrl, waitMessage } from "./api";
 
 const json = (body, status = 200, headers = {}) =>
   new Response(JSON.stringify(body), {
@@ -98,5 +98,44 @@ describe("api", () => {
     expect(photoUrl("/headshots-fall2026/someone.webp")).toBe("/headshots-fall2026/someone.webp");
     expect(photoUrl(null)).toBeNull();
     expect(photoUrl("javascript:alert(1)")).toBeNull();
+    // Nothing a browser would turn into another site or a private route.
+    for (const unsafe of [
+      "//elsewhere.example/x.png",
+      "/\t/elsewhere.example/x.png",
+      "/\\elsewhere.example/x.png",
+      "/images//elsewhere.png",
+      "/api/portal/public/../photos/x",
+      "/images/%2e%2e/x.png",
+      "https://elsewhere.example/x.png",
+      "data:image/png;base64,AAAA",
+    ]) {
+      expect(photoUrl(unsafe)).toBeNull();
+    }
+    expect(photoUrl("/headshots/O'Brien-Headshot.webp")).toBe("/headshots/O'Brien-Headshot.webp");
+  });
+
+  it("renders only http(s) links and plain email addresses", () => {
+    expect(linkHref("https://venture.example/deck")).toBe("https://venture.example/deck");
+    expect(linkHref("http://venture.example")).toBe("http://venture.example");
+    for (const unsafe of [
+      "javascript:alert(1)",
+      "data:text/html,hi",
+      "venture.example",
+      "",
+      null,
+    ]) {
+      expect(linkHref(unsafe)).toBeNull();
+    }
+    expect(mailHref("judge@example.com")).toBe("mailto:judge@example.com");
+    for (const unsafe of [
+      "judge@example.com?bcc=spy%40evil.example",
+      "judge@example.com,spy@evil.example",
+      "judge@example.com&body=hi",
+      "judge@example.com#x",
+      "not-an-email",
+      null,
+    ]) {
+      expect(mailHref(unsafe)).toBeNull();
+    }
   });
 });

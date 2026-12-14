@@ -118,8 +118,12 @@
 }
 .portal-venture-body {
   display: grid;
+  /* One column that may shrink below its longest word, so long text wraps inside the card. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
+  min-width: 0;
   padding: 18px 18px 20px;
+  overflow-wrap: anywhere;
 }
 .portal-venture-body h2 {
   font-size: 1.35rem;

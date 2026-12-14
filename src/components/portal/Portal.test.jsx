@@ -153,6 +153,17 @@ afterEach(() => {
 });
 
 describe("Portal pages", () => {
+  it("keeps the current page's tab in view in the nav", async () => {
+    const scrolled = vi.spyOn(Element.prototype, "scrollIntoView");
+    openSignedIn("/portal/account");
+    expect(await screen.findByRole("heading", { level: 1, name: "Account" })).toBeInTheDocument();
+    const nav = screen.getByRole("navigation", { name: "Portal" });
+    const tab = within(nav).getByRole("link", { name: "Account" });
+    await waitFor(() => expect(scrolled.mock.contexts).toContain(tab));
+    const call = scrolled.mock.calls[scrolled.mock.contexts.indexOf(tab)];
+    expect(call[0]).toEqual({ inline: "center", block: "nearest" });
+  });
+
   it("says a portal page doesn't exist, inside the portal", async () => {
     openSignedIn("/portal/nope");
     expect(
@@ -601,12 +612,18 @@ describe("Account", () => {
     expect(second.headers["If-Match"]).toBe("5");
   });
 
-  it("shows the API's problem next to its field", async () => {
+  it("shows the API's problem next to its field, as a sentence, and goes to it", async () => {
     const { user } = open("/portal/account", {
       "GET auth/session": MEMBER,
       "GET me": ME,
       "PATCH me/profile": json(
-        { error: { code: "invalid", message: "Check the form.", fields: { website: "bad URL" } } },
+        {
+          error: {
+            code: "invalid",
+            message: "Check the form.",
+            fields: { website: "must be an http(s) link" },
+          },
+        },
         400,
       ),
     });
@@ -614,7 +631,24 @@ describe("Account", () => {
     await user.type(screen.getByLabelText("Website"), "not a link");
     await user.click(screen.getByRole("button", { name: "Save changes" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Check the form.");
-    expect(screen.getByLabelText("Website")).toHaveAccessibleDescription("bad URL");
+    const website = screen.getByLabelText("Website");
+    expect(website).toHaveAccessibleDescription("Use a link that starts with https://.");
+    await waitFor(() => expect(website).toHaveFocus());
+  });
+
+  it("asks for a name before saving, at the name field", async () => {
+    const { user, fetch } = open("/portal/account", {
+      "GET auth/session": MEMBER,
+      "GET me": ME,
+    });
+    await user.click(await screen.findByRole("button", { name: "Edit profile" }));
+    const name = screen.getByLabelText("Full name");
+    await user.clear(name);
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Add your name.");
+    expect(name).toHaveAccessibleDescription("Add your name.");
+    expect(name).toHaveFocus();
+    expect(calls(fetch, "PATCH me/profile")).toHaveLength(0);
   });
 
   it("lets a member without a profile add one", async () => {

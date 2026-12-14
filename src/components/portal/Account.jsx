@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { SCHEMA } from "../../../portal-api/lib/schema.js";
 import { api, waitMessage } from "./api";
 import GoogleSignIn from "./GoogleSignIn";
@@ -8,6 +8,7 @@ import PageTitle from "./PageTitle";
 import { toPerson } from "./people";
 import PersonDetails, { Avatar } from "./PersonDetails";
 import { usePortal } from "./PortalContext";
+import { fieldMessage } from "./fieldMessages";
 
 const FIELDS = SCHEMA.people.fields;
 
@@ -165,10 +166,23 @@ function ProfileForm({ person, start, onSaved, onCancel }) {
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState({});
   const [saving, setSaving] = useState(false);
+  const formRef = useRef(null);
   const enriched = new Set(base?.enrichedFields ?? []);
+
+  // A problem with a field can be far up a long form: go to the first one, which scrolls to it.
+  useEffect(() => {
+    if (Object.values(fieldErrors).some(Boolean)) {
+      formRef.current?.querySelector('[aria-invalid="true"]')?.focus();
+    }
+  }, [fieldErrors]);
 
   const submit = async (e) => {
     e.preventDefault();
+    if (!values.name.trim()) {
+      setError("Add your name.");
+      setFieldErrors({ name: "Add your name." });
+      return;
+    }
     const same = (key) =>
       JSON.stringify(toValue(key, values[key])) === JSON.stringify(toValue(key, initial[key]));
     const keys = base ? KEYS.filter((key) => !same(key)) : KEYS;
@@ -209,7 +223,7 @@ function ProfileForm({ person, start, onSaved, onCancel }) {
   };
 
   return (
-    <form className="portal-form" onSubmit={submit} noValidate>
+    <form ref={formRef} className="portal-form" onSubmit={submit} noValidate>
       {GROUPS.map(([legend, keys]) => (
         <fieldset key={legend}>
           <legend>{legend}</legend>
@@ -218,7 +232,7 @@ function ProfileForm({ person, start, onSaved, onCancel }) {
               key={key}
               name={key}
               value={values[key]}
-              error={fieldErrors[key]}
+              error={fieldMessage(fieldErrors[key])}
               enriched={enriched.has(key)}
               onChange={(value) => setValues((current) => ({ ...current, [key]: value }))}
             />
