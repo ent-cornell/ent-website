@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef } from "react";
-import { useNavigationType } from "react-router-dom";
+import { useLocation, useNavigationType } from "react-router-dom";
 import "./Brothers.css";
 import ApplyNowButton from "./ApplyNowButton";
 import BrotherCard from "./BrotherCard";
@@ -14,9 +14,12 @@ import { useBrothersPage } from "./brothersPage";
 // new visit by address (typed, bookmarked or from another site) as POP too, like Back.
 const SPOT = "brothers-scroll";
 
-// The visit's mark, kept in its entry in the browser's history, which Back and Forward bring
-// back and a new visit doesn't have. React Router's own fields in that entry stay as they are.
-function visitMark() {
+// A visit is its entry in the browser's history, which Back and Forward bring back: React
+// Router's key for it. The first page a tab loads has the key "default" whatever the visit, so
+// that entry gets a mark of its own, written next to React Router's fields, which stay as they
+// are.
+function visitOf(key) {
+  if (key && key !== "default") return key;
   try {
     const state = window.history.state;
     const kept = state && typeof state === "object" ? state : {};
@@ -53,6 +56,7 @@ export default function Members() {
   // (brothersPage.js). Nothing shows while it loads.
   const page = useBrothersPage();
   const arrival = useNavigationType();
+  const { key } = useLocation();
 
   // A brother's page loads now, so a click on a card shows it at once.
   useEffect(() => {
@@ -63,12 +67,17 @@ export default function Members() {
   // App.jsx); coming back to the same visit with Back, once the cards are there, returns to it
   // once.
   const visit = useRef(null);
+  // Again whenever React Router writes the entry anew while the page stays: a link to /brothers
+  // on /brothers itself (the navbar's, the footer's) gives it a new key.
   useLayoutEffect(() => {
-    visit.current = visitMark();
-    return () => {
+    visit.current = visitOf(key);
+  }, [key]);
+  useLayoutEffect(
+    () => () => {
       if (window.scrollY > 0) remember(visit.current, window.scrollY);
-    };
-  }, []);
+    },
+    [],
+  );
   useEffect(() => {
     if (!page) return;
     const spot = arrival === "POP" ? remembered(visit.current) : 0;

@@ -109,8 +109,11 @@ function matcher(people) {
 }
 
 const lower = (value) => clean(value).toLowerCase();
-// "Xi Class" and "Xi" name the same class.
-const classKey = (value) => lower(value).replace(/\s+class$/, "");
+// "Xi Class", "xi" and "Xi  class" name the same class, as the page's headings do.
+const classKey = (value) =>
+  lower(value)
+    .replace(/\s+/g, " ")
+    .replace(/ class$/, "");
 
 // Whether the person has made any choice about their card, or an admin has for them.
 function hasCardChoice(person) {
@@ -202,7 +205,7 @@ function classShown(person, entries) {
 // a change to the text it lets members edit without review (year, majors, minors, involvement,
 // hobbies) keeps the approval here too, and so does a change of letter case or spacing in the
 // name. An e-board member's class is their class entry's (classShown), and an email the card
-// shows is fine while the page shows that address too.
+// shows is fine only as the import itself would show it (plan): every entry shows that address.
 function approvalStale(person, entries) {
   if (person.siteApprovedBy !== ACTOR || !person.siteApprovedAt) return false;
   const photo = clean(person.photo);
@@ -212,7 +215,9 @@ function approvalStale(person, entries) {
   const pictured = entries.some((entry) => clean(entry.image) === photo);
   const emails = entries.map((entry) => lower(entry.email)).filter(Boolean);
   const emailShown =
-    !person.showEmailOnSite || !clean(person.email) || emails.includes(lower(person.email));
+    !person.showEmailOnSite ||
+    !clean(person.email) ||
+    (emails.length > 0 && emails.every((email) => email === lower(person.email)));
   return !named || !classShown(person, entries) || !pictured || !emailShown;
 }
 

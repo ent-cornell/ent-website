@@ -1,11 +1,11 @@
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes, useNavigate } from "react-router-dom";
+import { Link, MemoryRouter, Route, Routes, useNavigate } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import BrotherCard from "./BrotherCard";
 import BrotherProfile from "./BrotherProfile";
 import Brothers from "./Brothers";
-import { feedBrothers, safePhoto } from "./brothersFeed";
+import { classTitle, feedBrothers, safePhoto } from "./brothersFeed";
 import { cardLine } from "./brothersPage";
 
 // Made-up people: the repository is public. The page reads this list in place of
@@ -83,11 +83,12 @@ function BackPage() {
   );
 }
 
-function open(answer, profile = <BackPage />) {
+function open(answer, profile = <BackPage />, navbar = null) {
   const fetch = vi.fn(async () => (typeof answer === "function" ? answer() : answer));
   vi.stubGlobal("fetch", fetch);
   render(
     <MemoryRouter initialEntries={["/brothers"]}>
+      {navbar}
       <Routes>
         <Route path="/brothers" element={<Brothers />} />
         <Route path="/brothers/:slug" element={profile} />
@@ -206,6 +207,22 @@ describe("Brothers", () => {
     await waitFor(() => expect(scrollTo).toHaveBeenCalledWith(0, 1800));
   });
 
+  it("keeps the spot after a link to /brothers on /brothers itself", async () => {
+    const user = userEvent.setup();
+    const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    open(() => json({ people: FEED }), <BackPage />, <Link to="/brothers">Navbar Brothers</Link>);
+    await screen.findByRole("heading", { name: "Xi Class" });
+    // In the browser, the router writes the entry anew without the page's mark, then renders.
+    window.history.replaceState({ idx: 0 }, "");
+    await user.click(screen.getByRole("link", { name: "Navbar Brothers" }));
+    vi.spyOn(window, "scrollY", "get").mockReturnValue(1800);
+    await user.click(section("Xi Class").querySelectorAll(".m-card a")[1]);
+    vi.spyOn(window, "scrollY", "get").mockReturnValue(0);
+    await user.click(await screen.findByRole("button", { name: "Back" }));
+    await screen.findByRole("heading", { name: "Xi Class" });
+    await waitFor(() => expect(scrollTo).toHaveBeenCalledWith(0, 1800));
+  });
+
   it("opens a new visit at the top, whatever spot an earlier visit kept", async () => {
     const user = userEvent.setup();
     const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
@@ -244,6 +261,24 @@ describe("feedBrothers", () => {
         members: [expect.objectContaining({ name: "Bo Example", email: undefined })],
       },
     ]);
+  });
+
+  it("puts a class under one heading however the portal spells it", () => {
+    const { brotherhood } = feedBrothers([
+      { id: "p_aaaaaaaaaa", name: "Ada Example", pledgeClass: "Kappa" },
+      { id: "p_bbbbbbbbbb", name: "Bo Example", pledgeClass: "kappa  class" },
+      { id: "p_cccccccccc", name: "Cy Example", pledgeClass: "KAPPA CLASS" },
+      { id: "p_dddddddddd", name: "Dee Example", pledgeClass: "Iota" },
+    ]);
+    expect(brotherhood.map((group) => group.className)).toEqual(["Iota Class", "Kappa Class"]);
+    expect(brotherhood[1].members.map((person) => person.name)).toEqual([
+      "Ada Example",
+      "Bo Example",
+      "Cy Example",
+    ]);
+    expect(classTitle("alpha beta")).toBe("Alpha Beta Class");
+    expect(classTitle("Founders")).toBe("Founders Class");
+    expect(classTitle("Class")).toBe("Class");
   });
 
   it("orders each class by the card's class order, then by name, and shows its note", () => {

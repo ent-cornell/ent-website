@@ -1004,8 +1004,9 @@ API, not in the database, so the API from before migration 0011 that still serve
 deploy lets a member edit an approved card and keep the approval. If it ran before the deploy
 anyway, run it again once the deploy is live: a later run takes the `brothers page` approval off
 any card it brought in whose name, class or photo no longer matches the page, or that shows an
-email the page doesn't, and lists them under "approval taken off" (`--dry-run` lists them without
-writing). An e-board member's class is checked against their class entry, since their e-board
+email the import itself would have left off (one that isn't the address every one of the
+person's entries shows), and lists them under "approval taken off" (`--dry-run` lists them
+without writing). An e-board member's class is checked against their class entry, since their e-board
 entry names none. It does the same for anyone it
 brought in who matches no entry on the page any more, and prints only their number, since their
 names would come from the database. Text a member may change without review (year, majors,

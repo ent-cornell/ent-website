@@ -297,7 +297,9 @@ the Admin page's Pledge classes section (`AdminClasses.jsx`). The details are in
 `src/components/brothersFeed.js`, loaded only with the page, lays the feed out as
 `BrothersData.js` does: the Executive Board first (everyone with a role, by its order then
 name), then every pledge class, oldest first (`classIndex`), people in a class by their class order
-(`siteOrder`) and then by name, and people with no class last under "More brothers". The page is
+(`siteOrder`) and then by name, and people with no class last under "More brothers". A class is
+one heading however the portal spells it ("Kappa", "kappa class"), its Greek letters written the
+usual way (`classTitle`). The page is
 a grid of square photos (`BrotherCard.jsx`), four a row on a wide screen, three on a narrower one
 and two on a phone, each with the name and one line under it: the e-board role on the Executive
 Board, elsewhere the major and graduation year ("Information Science '30"), and the card's note

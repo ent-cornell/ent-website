@@ -3,7 +3,7 @@
 // chose to show their card and an admin approved. BrothersData.js is the fallback, shown
 // whenever the feed can't be read in time or lists nobody. The page loads this file only when it
 // opens.
-import { ID_PREFIX, classIndex, isSitePhoto } from "../../portal-api/lib/schema.js";
+import { GREEK_LETTERS, ID_PREFIX, classIndex, isSitePhoto } from "../../portal-api/lib/schema.js";
 
 const FEED = "/api/portal/public/people";
 // How long the page waits for the feed before it shows the static list.
@@ -64,8 +64,20 @@ const byName = (a, b) =>
 const inClass = (a, b) => a.classOrder - b.classOrder || byName(a, b);
 
 // "Xi" is shown as "Xi Class", the way the page names its classes (also the Account page's
-// preview).
-export const classTitle = (name) => (/\bclass$/i.test(name) ? name : `${name} Class`);
+// preview). Greek letters are written as the page writes them whatever their letter case
+// ("kappa" is "Kappa Class"), and runs of spaces count as one, so however the portal spells a
+// class, its people share one heading.
+export function classTitle(name) {
+  const given = String(name ?? "")
+    .trim()
+    .replace(/\s+/g, " ");
+  const base = given.replace(/(?:^| )class$/i, "");
+  if (!base) return given;
+  const letters = base
+    .split(" ")
+    .map((word) => GREEK_LETTERS.find((letter) => letter.toLowerCase() === word.toLowerCase()));
+  return `${letters.every(Boolean) ? letters.join(" ") : base} Class`;
+}
 
 // Oldest class first, as the page lists them (classIndex: Theta before Iota), then names that
 // aren't Greek letters, then people with no class.
@@ -100,15 +112,19 @@ export function feedBrothers(feed) {
     .sort((a, b) => a.roleOrder - b.roleOrder || byName(a, b));
   const classes = new Map();
   for (const person of [...people].sort(inClass)) {
-    const key = person.pledgeClass ?? "";
-    classes.set(key, [...(classes.get(key) ?? []), person]);
+    const title = person.pledgeClass ? classTitle(person.pledgeClass) : "";
+    const group = classes.get(title.toLowerCase()) ?? { title, members: [] };
+    group.members.push(person);
+    classes.set(title.toLowerCase(), group);
   }
-  const brotherhood = [...classes.keys()].sort(compareClasses).map((key) => ({
-    className: key ? classTitle(key) : NO_CLASS,
-    // Only a heading: a brother's own page names no class for them (findBrother).
-    ...(key ? {} : { noClass: true }),
-    members: classes.get(key),
-  }));
+  const brotherhood = [...classes.values()]
+    .sort((a, b) => compareClasses(a.title, b.title))
+    .map(({ title, members }) => ({
+      className: title || NO_CLASS,
+      // Only a heading: a brother's own page names no class for them (findBrother).
+      ...(title ? {} : { noClass: true }),
+      members,
+    }));
   return { eboard, brotherhood };
 }
 

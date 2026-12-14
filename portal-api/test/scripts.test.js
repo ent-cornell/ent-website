@@ -606,6 +606,51 @@ describe("db:brothers-page", () => {
     }
   });
 
+  it("takes its own approval off an email turned on that the page shows two ways", async () => {
+    const data = join(folder, "BrothersData.js");
+    // Dee's e-board card and class card show different addresses, so the import leaves the
+    // email off.
+    await writeFile(
+      data,
+      `
+        export const eboard = [
+          { role: "President", name: "Dee Example", email: "dee@example.com",
+            image: "/headshots-fall2026/dee.webp" },
+        ];
+        export const brotherhood = [
+          { className: "Alpha Beta Class", members: [
+            { name: "Dee Example", email: "dee.class@example.com",
+              image: "/headshots-fall2026/dee.webp" },
+          ] },
+        ];
+      `,
+    );
+    // A class name with a run of spaces is still the page's class.
+    const dee = await db.store.create(
+      "people",
+      minimal("people", {
+        name: "Dee Example",
+        email: "dee@example.com",
+        pledgeClass: "Alpha  Beta",
+      }),
+    );
+    const first = await script("brothers-page.mjs", ["--data", data]);
+    expect(first.stdout).toContain("approved: 1");
+    expect(first.stdout).toContain("email left off (the portal's email is not the page's): 1");
+    expect(await db.store.get("people", dee.id)).toMatchObject({
+      showEmailOnSite: false,
+      siteApprovedBy: "brothers page",
+    });
+    // Through the API from before migration 0011, Dee turns the email on.
+    await db.store.update("people", dee.id, { showEmailOnSite: true }, { actor: "Dee Example" });
+    const again = await script("brothers-page.mjs", ["--data", data]);
+    expect(again).toMatchObject({ code: 0, stderr: "" });
+    expect(again.stdout).toContain(
+      "approval taken off (changed since the import): 1\n    Dee Example",
+    );
+    expect((await db.store.get("people", dee.id)).siteApprovedAt).toBeNull();
+  });
+
   it("leaves waiting a board member whose class isn't the one the page lists them under", async () => {
     const data = join(folder, "BrothersData.js");
     await writeFile(data, PAGE);
