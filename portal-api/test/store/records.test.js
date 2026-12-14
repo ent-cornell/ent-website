@@ -400,6 +400,8 @@ describe("writers who aren't admins", () => {
     const moved = await store.update("people", ids.dee, { bigId: ids.ann }, member);
     expect(moved.bigId).toBe(ids.ann);
 
+    // Ann's team moves to 2nd and keeps Bo; the row sent back as Dee saw it keeps Cy; Bo's 2nd
+    // place, left out, goes.
     const placements = [
       { place: "2nd", personIds: [ids.ann] },
       { place: "1st", personIds: [] },
@@ -408,13 +410,70 @@ describe("writers who aren't admins", () => {
     const results = await store.update("competitions", competition, { placements }, member);
     expect(results.placements.map((row) => [row.place, row.personIds])).toEqual([
       ["2nd", [ids.ann, ids.bo]],
-      ["1st", [ids.bo]],
+      ["1st", [ids.cy]],
       ["3rd", [ids.dee]],
     ]);
 
     // An admin's change is taken as sent.
     const admin = await store.update("ventures", venture, { founderIds: [ids.ann] });
     expect(admin.founderIds).toEqual([ids.ann]);
+  });
+
+  it("are refused someone hidden since their view was read, unless it is themselves", async () => {
+    const { store } = db;
+    const { ids, venture, member } = await seedUnseen();
+    // The member's view still lists Ann, whom an admin hides before the write.
+    await store.update("people", ids.ann, { hidden: true });
+    await expect(
+      store.update("ventures", venture, { founderIds: [ids.ann] }, member),
+    ).rejects.toMatchObject({
+      code: "invalid_ref",
+      details: { field: "founderIds", ids: [ids.ann] },
+    });
+    await expect(
+      store.create("ventures", minimal("ventures", { founderIds: [ids.ann] }), member),
+    ).rejects.toMatchObject({ code: "invalid_ref", details: { ids: [ids.ann] } });
+    // Dee, hidden too, still links Dee.
+    await store.update("people", ids.dee, { hidden: true });
+    const own = await store.update("ventures", venture, { founderIds: [ids.dee] }, member);
+    expect(own.founderIds).toEqual([ids.dee, ids.bo, ids.cy]);
+  });
+
+  it("keep hidden team members on their own team when places tie", async () => {
+    const { store } = db;
+    const { ids, member } = await seedUnseen();
+    const eve = await store.create("people", minimal("people", { name: "Eve", hidden: true }));
+    const contest = await store.create(
+      "competitions",
+      minimal("competitions", {
+        placements: [
+          { place: "Finalist", teamNames: "Alpha", personIds: [ids.bo] },
+          { place: "Finalist", teamNames: "Beta", personIds: [eve.id, ids.ann] },
+        ],
+      }),
+    );
+    const alpha = { place: "Finalist", teamNames: "Alpha" };
+    const beta = { place: "Finalist", teamNames: "Beta", personIds: [ids.ann] };
+    const save = async (placements) => {
+      const saved = await store.update("competitions", contest.id, { placements }, member);
+      return saved.placements.map((row) => [row.teamNames, row.place, row.personIds]);
+    };
+    expect(await save([beta, alpha])).toEqual([
+      ["Beta", "Finalist", [ids.ann, eve.id]],
+      ["Alpha", "Finalist", [ids.bo]],
+    ]);
+    expect(
+      await save([
+        { ...alpha, place: "1st" },
+        { ...beta, teamNames: "Beta team" },
+      ]),
+    ).toEqual([
+      ["Alpha", "1st", [ids.bo]],
+      ["Beta team", "Finalist", [ids.ann, eve.id]],
+    ]);
+    expect(await save([{ ...beta, teamNames: "Beta team" }])).toEqual([
+      ["Beta team", "Finalist", [ids.ann, eve.id]],
+    ]);
   });
 
   it("are recorded as authors by name and person", async () => {

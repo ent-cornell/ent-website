@@ -689,9 +689,87 @@ describe("both stores", () => {
     expect(at(15).bigId).toBe(id("p", 2));
     expect(at(16).placements.map((row) => row.personIds)).toEqual([
       [id("p", 1), id("p", 2)],
-      [id("p", 2)],
+      [id("p", 3)],
       [id("p", 4)],
     ]);
     expect(at(22).person).toMatchObject({ createdByPersonId: id("p", 5) });
+  });
+
+  it("find authors through their accounts and check hidden flags at write time the same way", async () => {
+    const { memory, postgres } = await onBothStores(async (store, step) => {
+      const [ann, own] = [id("p", 1), id("p", 2)];
+      const resource = (n, fields = {}) => ({
+        id: id("r", n),
+        title: "Deck",
+        category: "templates",
+        ...fields,
+      });
+      await step(() => store.create("people", { id: ann, name: "Ann", status: "active" }));
+      await step(() => store.create("people", { id: own, name: "Own", status: "active" }));
+      const account = await step(() =>
+        store.accounts.create({ googleSub: "g1", email: "g1@example.com", emailVerified: true }),
+      );
+      // Written before the account has a profile: the author is found once it has one.
+      const author = { actor: "Nia Google", actorAccountId: account.id };
+      await step(() => store.create("resources", resource(1), author));
+      await step(() => store.update("resources", id("r", 1), { title: "Deck 2" }, author));
+      await step(() => store.accounts.linkPerson(account.id, own));
+      await step(() => store.get("resources", id("r", 1)));
+      await step(() => store.softDelete("people", own, { actor: "Admin" }));
+      await step(() => store.softDelete("resources", id("r", 1), author));
+      await step(() => store.restore("resources", id("r", 1), author));
+      await step(() => store.listDeleted());
+      // An import by a member is theirs, except a createdBy the file names.
+      const importer = { actor: "Ann", actorPersonId: ann, actorAccountId: account.id };
+      await step(() =>
+        store.importCollections(
+          {
+            resources: [
+              resource(2),
+              resource(3, { createdBy: "Old Author" }),
+              resource(1, { title: "Deck 3" }),
+            ],
+          },
+          importer,
+        ),
+      );
+      await step(() => store.list("resources"));
+      // A view read before Ann was hidden doesn't let a member link her.
+      await step(() => store.update("people", ann, { hidden: true }));
+      const stale = { actor: "Own", actorPersonId: own, seesPerson: () => true };
+      await step(() =>
+        store.create("ventures", { id: id("v", 1), name: "V", founderIds: [ann] }, stale),
+      );
+      const self = { actor: "Ann", actorPersonId: ann, seesPerson: () => true };
+      await step(() =>
+        store.create("ventures", { id: id("v", 2), name: "W", founderIds: [ann] }, self),
+      );
+      // Photos for a viewer who isn't an admin.
+      const bytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
+      const photo = (n) => `${String(n).repeat(22)}`;
+      await step(() => store.photos.put({ id: photo(1), contentType: "image/png", bytes }));
+      await step(() => store.update("people", ann, { photo: `upload:${photo(1)}` }));
+      await step(() => store.photos.get(photo(1), { personId: null, accountId: null }));
+      await step(() => store.photos.get(photo(1), { personId: ann, accountId: null }));
+      await step(() => store.exportAll());
+    });
+    expect(memory).toEqual(postgres);
+    const at = (step) => postgres[step];
+    expect(at(4)).toMatchObject({ createdBy: "Nia Google", createdByPersonId: null });
+    expect(at(6)).toMatchObject({ createdByPersonId: id("p", 2), updatedByPersonId: id("p", 2) });
+    const imported = Object.fromEntries(at(12).map((record) => [record.id, record]));
+    expect(imported[id("r", 2)]).toMatchObject({ createdByPersonId: id("p", 1) });
+    expect(imported[id("r", 3)]).toMatchObject({
+      createdBy: "Old Author",
+      createdByPersonId: null,
+      updatedByPersonId: id("p", 1),
+    });
+    expect(at(14)).toEqual({
+      error: "invalid_ref",
+      details: { field: "founderIds", ids: [id("p", 1)] },
+    });
+    expect(at(15).founderIds).toEqual([id("p", 1)]);
+    expect(at(18)).toBeNull();
+    expect(at(19)).toMatchObject({ contentType: "image/png" });
   });
 });

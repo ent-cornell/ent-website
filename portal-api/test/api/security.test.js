@@ -50,6 +50,7 @@ describe("X-ENT-Portal header", () => {
       bytes: Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]),
       createdBy: "Seed",
     });
+    await app.addPerson({ photo: "upload:AAAAAAAAAAAAAAAAAAAAAA" });
     const result = await app.call("GET", "photos/AAAAAAAAAAAAAAAAAAAAAA", {
       cookie,
       headers: { "X-ENT-Portal": null },

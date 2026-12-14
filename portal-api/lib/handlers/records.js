@@ -2,6 +2,7 @@
 // PATCH /:collection/:id (optional If-Match: <version>), DELETE /:collection/:id and
 // POST /:collection/:id/restore (admins; deletes are soft).
 import { canEditRecord, canSeeRecord, isAdmin } from "../access.js";
+import { RATE_LIMITS, takeAttempt } from "../auth/rateLimit.js";
 import { forbidden, invalid, notFound } from "../http/errors.js";
 import { parseIfMatch } from "../http/request.js";
 import { newRecordId, recordIdPattern } from "../ids.js";
@@ -26,15 +27,72 @@ export async function requireLivePerson(ctx, personId) {
   return person;
 }
 
-// Who writes, for the store: the name and person stored as createdBy and updatedBy and, for
-// everyone but admins, who they can see. The store refuses a link to anyone else as if they
-// didn't exist, and a change keeps the stored links to them.
-export function writer(ctx, view) {
+// Who writes, as the store records it in createdBy and updatedBy: the name and, for a Google
+// account, the account and the person it is linked to.
+export function authorOf(principal) {
   return {
-    actor: ctx.principal.actor,
-    actorPersonId: ctx.principal.actorPersonId ?? null,
-    seesPerson: view.admin ? undefined : view.seesPerson,
+    actor: principal.actor,
+    actorPersonId: principal.actorPersonId ?? null,
+    actorAccountId: principal.account?.id ?? null,
   };
+}
+
+// The author and, for everyone but admins, who they can see. The store refuses a link to anyone
+// else as if they didn't exist, and a change keeps the stored links to them.
+export function writer(ctx, view) {
+  return { ...authorOf(ctx.principal), seesPerson: view.admin ? undefined : view.seesPerson };
+}
+
+// A person's email and NetID are unique among all live people, hidden ones too, so a member who
+// sets theirs to a value someone they can't see already has is refused. The refusal reads the
+// same as for a value someone they see has, but it still says the value is taken. So a member
+// changes these fields only a few times a day, and each refusal goes to the audit log.
+const UNIQUE_PEOPLE_FIELDS = ["email", "netid"];
+
+// Counts a member's change of their email or NetID (values: the validated fields they send,
+// existing: the record they change, if any) against the daily cap.
+export async function limitUniqueChanges(ctx, values, existing = null) {
+  if (isAdmin(ctx.principal)) return;
+  const changes = UNIQUE_PEOPLE_FIELDS.some(
+    (field) => typeof values[field] === "string" && values[field] !== existing?.[field],
+  );
+  if (!changes) return;
+  const key = `unique:${ctx.principal.account?.id ?? ctx.principal.kind}`;
+  await takeAttempt(ctx.store, key, RATE_LIMITS.uniqueValuesPerAccount);
+}
+
+// True when the member sees all of the loop a new big would close: everyone from that big up to
+// their own profile is someone they can see.
+async function loopInView(ctx, view, id, bigId) {
+  const bigs = new Map((await ctx.store.lineage()).map((node) => [node.id, node.bigId]));
+  const walked = new Set();
+  let person = bigId ?? null;
+  while (person && view.seesPerson(person) && !walked.has(person)) {
+    if (person === id) return true;
+    walked.add(person);
+    person = bigs.get(person) ?? null;
+  }
+  return false;
+}
+
+// The store's refusal of a member's write about a person, as the member gets it. A big that
+// would close a loop through someone they can't see is refused without naming the loop, which
+// would point at that person. That refusal and an email or NetID already in use go to the
+// audit log, so the admins see anyone probing for hidden members.
+export async function memberRefusal(ctx, view, { recordId, bigId }, error) {
+  if (view.admin) return error;
+  const refused = (field, reason) =>
+    ctx.audit("record.refused", { collection: "people", recordId, details: { field, reason } });
+  const loop = error?.code === "lineage_cycle" && recordId !== null;
+  if (loop && !(await loopInView(ctx, view, recordId, bigId))) {
+    await refused("bigId", "hidden_loop");
+    return invalid("Ask an admin to set that big.", { bigId: "ask an admin" });
+  }
+  const field = error?.details?.field;
+  if (error?.code === "conflict" && UNIQUE_PEOPLE_FIELDS.includes(field)) {
+    await refused(field, "already_used");
+  }
+  return error;
 }
 
 export async function listRecords(ctx) {
@@ -95,11 +153,14 @@ export async function patchRecord(ctx, collection, id) {
     ownProfile: collection === "people" && ctx.principal.account?.personId === existing.id,
   });
   const patch = confirmedByOwner(ctx, collection, existing, values);
+  if (collection === "people") await limitUniqueChanges(ctx, values, existing);
   const view = await ctx.view();
-  const item = await ctx.store.update(collection, id, patch, {
-    ...writer(ctx, view),
-    expectedVersion,
-  });
+  const item = await ctx.store
+    .update(collection, id, patch, { ...writer(ctx, view), expectedVersion })
+    .catch(async (error) => {
+      if (collection !== "people") throw error;
+      throw await memberRefusal(ctx, view, { recordId: id, bigId: patch.bigId }, error);
+    });
   await ctx.audit("record.update", {
     collection,
     recordId: id,

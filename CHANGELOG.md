@@ -28,8 +28,16 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
   hidden people out for everyone but admins, so their littles start trees of their own. A
   successful login gives its attempt back only to the window it was counted in. Everyone but
   admins now reads the portal as if hidden and deleted people did not exist (a member still sees
-  their own profile): no link, author name or family name leads to them, a member's link to one
-  is refused like an unknown id, and an edit keeps the links its writer can't see.
+  their own profile): no link, author name, family name or photo leads to them, a member's link
+  to one is refused like an unknown id, even when an admin hides them during the write, and an
+  edit keeps the links its writer can't see. Records keep the Google account of who wrote them,
+  so a member who wrote before having a profile, after it was deleted or through an import stays
+  unnamed once hidden, and migration 0004 fills in the authors of older rows from the audit log.
+  A competition's placements keep their hidden team members on the same team when places tie,
+  and admins can save a list a member's edit took past its limit. A big that would close a loop
+  through someone hidden gets a neutral refusal, a member changes their own email or NetID at
+  most 5 times a day, and both refusals are audited. Migrations 0003 and 0004 must run before
+  the code that needs them is deployed.
 - Deployment checks for the portal API: `GET /api/portal/health` answers `503` unless the
   configuration is complete and Postgres answers with the newest migration applied, and the
   deployment serves no static file but `robots.txt`, so the function's source is never served.

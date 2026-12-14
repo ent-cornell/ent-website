@@ -18,6 +18,9 @@ export const RATE_LIMITS = {
   googleRejectionsLogged: { windowSeconds: FIFTEEN_MINUTES, max: 1 },
   inviteCheckPerIp: { windowSeconds: FIFTEEN_MINUTES, max: 30 },
   requestNotesPerAccount: { windowSeconds: ONE_DAY, max: 5 },
+  // A member's changes to their own email or NetID, which a hidden member's can refuse (see
+  // limitUniqueChanges in handlers/records.js).
+  uniqueValuesPerAccount: { windowSeconds: ONE_DAY, max: 5 },
   photoUploadsPerUploader: { windowSeconds: ONE_DAY, max: 20 },
 };
 

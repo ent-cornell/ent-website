@@ -211,6 +211,50 @@ describe("photos", () => {
     expect(await store.photos.prune()).toBe(0);
   });
 
+  it("gives a viewer who isn't an admin only their uploads and photos they may see", async () => {
+    const { store } = db;
+    const bytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
+    const account = await store.accounts.create({
+      googleSub: "g-photos",
+      email: "photos@example.com",
+      emailVerified: true,
+    });
+    const [listed, hidden, own, logo, gone, uploaded] = Array.from({ length: 6 }, photoId);
+    for (const id of [listed, hidden, own, logo, gone]) {
+      await store.photos.put({ id, contentType: "image/png", bytes });
+    }
+    await store.photos.put({ id: uploaded, contentType: "image/png", bytes });
+    await db.sql.query("update photos set created_by_account_id = $1 where id = $2", [
+      account.id,
+      uploaded,
+    ]);
+    const self = minimal("people", { photo: `upload:${own}`, hidden: true });
+    for (const person of [
+      minimal("people", { photo: `upload:${listed}` }),
+      minimal("people", { photo: `upload:${hidden}`, hidden: true }),
+      self,
+    ]) {
+      await store.create("people", person);
+    }
+    await store.create("ventures", minimal("ventures", { logo: `upload:${logo}` }));
+    const deleted = await store.create("ventures", minimal("ventures", { logo: `upload:${gone}` }));
+    await store.softDelete("ventures", deleted.id);
+
+    const viewer = { personId: self.id, accountId: account.id };
+    const shown = async (id, who) => (await store.photos.get(id, who)) !== null;
+    expect(
+      await Promise.all([listed, hidden, own, logo, gone, uploaded].map((id) => shown(id, viewer))),
+    ).toEqual([true, false, true, true, false, true]);
+    const brother = { personId: null, accountId: null };
+    expect(
+      await Promise.all(
+        [listed, hidden, own, logo, gone, uploaded].map((id) => shown(id, brother)),
+      ),
+    ).toEqual([true, false, false, true, false, false]);
+    // Without a viewer (an admin), every photo.
+    expect(await shown(hidden, null)).toBe(true);
+  });
+
   it("refuses bad ids, types, sizes and duplicates", async () => {
     const { store } = db;
     const bytes = new Uint8Array([1, 2, 3]);

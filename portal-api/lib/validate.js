@@ -251,8 +251,14 @@ function normalizeRef(value, spec, path, errors) {
     : fail(errors, path, "not a valid id");
 }
 
-function normalizeRefs(value, spec, path, errors) {
-  return normalizeList(value, spec, path, errors, (item) => normalizeRef(item, spec, path, errors));
+// An admin's list of people may run past maxItems: a member's edit keeps the people that member
+// can't see next to the ones they send (keepUnseenLinks in lib/store/records.js), which can
+// take a list past the limit, and admins still have to be able to save and import it.
+function normalizeRefs(value, spec, path, errors, options = {}) {
+  const limits = spec.of === "people" && options.isAdmin ? { ...spec, maxItems: null } : spec;
+  return normalizeList(value, limits, path, errors, (item) =>
+    normalizeRef(item, spec, path, errors),
+  );
 }
 
 // A site image path ("/headshots/x.webp") or an uploaded photo ("upload:<22 characters>").

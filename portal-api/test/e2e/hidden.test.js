@@ -131,3 +131,52 @@ describe("a hidden member", () => {
     expect(JSON.stringify(read.json)).not.toContain("Sam Secret");
   });
 });
+
+describe("a member hidden later", () => {
+  it("stays unnamed on what they wrote before they had a profile", async () => {
+    const { portal, admin, vera } = await hiddenMember();
+    const invite = await portal.call("POST", "admin/invites", {
+      cookie: admin,
+      body: { label: "Nia", pledgeClass: "Xi", maxUses: 1 },
+    });
+    const who = { sub: "nia-new", email: "nia-new@example.com", name: "Nia Google" };
+    const { cookie } = await portal.signIn(who, invite.json.token);
+    const early = await created(portal, cookie, "resources", {
+      title: "Early notes",
+      category: "templates",
+    });
+    expect(early.createdBy).toBe("Nia Google");
+    const profile = await portal.call("POST", "me/profile", { cookie, body: { name: "Nia New" } });
+    const nia = profile.json.person.id;
+    await portal.call("PATCH", `people/${nia}`, { cookie: admin, body: { hidden: true } });
+    const read = await portal.call("GET", `resources/${early.id}`, { cookie: vera.cookie });
+    expect(read.json.item).toMatchObject({ createdBy: "A member", updatedBy: "A member" });
+    const full = await portal.call("GET", `resources/${early.id}`, { cookie: admin });
+    expect(full.json.item).toMatchObject({ createdBy: "Nia Google", createdByPersonId: nia });
+  });
+
+  it("can't be traced through a refused big or their photo", async () => {
+    const { portal, admin, sam, vera, pia } = await hiddenMember();
+    // Sam, hidden, is Vera's little and Pia's big: Pia as Vera's big would close a loop.
+    await portal.call("PATCH", `people/${sam.id}`, { cookie: admin, body: { bigId: vera.id } });
+    const loop = await portal.call("PATCH", "me/profile", {
+      cookie: vera.cookie,
+      body: { bigId: pia.id },
+    });
+    expect([loop.status, loop.json.error.fields]).toEqual([400, { bigId: "ask an admin" }]);
+
+    const upload = await portal.call("POST", "photos", {
+      cookie: sam.cookie,
+      raw: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]),
+    });
+    await portal.call("PATCH", "me/profile", {
+      cookie: sam.cookie,
+      body: { photo: upload.json.photo },
+    });
+    const path = `photos/${upload.json.photo.slice("upload:".length)}`;
+    const status = async (cookie) => (await portal.call("GET", path, { cookie })).status;
+    const brother = await portal.login(BROTHER_PASSWORD);
+    expect([await status(vera.cookie), await status(brother)]).toEqual([404, 404]);
+    expect([await status(sam.cookie), await status(admin)]).toEqual([200, 200]);
+  });
+});

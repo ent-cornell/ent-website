@@ -4,6 +4,7 @@
 // family name down through them, and nobody can link to them, nor unlink them by editing a
 // list. Admins see and write the data as it is. All names here are made up.
 import { describe, expect, it } from "vitest";
+import { newRecordId } from "../../lib/ids.js";
 import { ADMIN_PASSWORD, BROTHER_PASSWORD, createTestApp } from "../helpers/app.js";
 
 const UNKNOWN = "p_zzzzzzzzzz";
@@ -224,6 +225,89 @@ describe("authors a viewer can't see", () => {
     expect(await read(brother)).toMatchObject({ createdBy: "A member", updatedBy: "A member" });
   });
 
+  it("include an admin whose own profile is hidden, on what they import", async () => {
+    const w = await world();
+    const { app } = w;
+    const hana = await app.adminAccount({ person: { name: "Hana Hidden", hidden: true } });
+    const shared = await app.call("POST", "resources", {
+      cookie: w.admin.cookie,
+      body: { title: "Deck template", category: "templates" },
+    });
+    const fresh = newRecordId("resources");
+    const imported = await app.call("POST", "admin/import", {
+      cookie: hana.cookie,
+      body: {
+        collections: {
+          resources: [
+            { id: fresh, title: "Pitch checklist", category: "templates" },
+            { id: shared.json.item.id, title: "Deck template, second take", category: "templates" },
+          ],
+        },
+      },
+    });
+    expect(imported.status).toBe(200);
+    const read = async (cookie, id) =>
+      (await app.call("GET", `resources/${id}`, { cookie })).json.item;
+    expect(await read(w.viewer.cookie, fresh)).toMatchObject({
+      createdBy: "A member",
+      updatedBy: "A member",
+    });
+    expect(await read(w.viewer.cookie, shared.json.item.id)).toMatchObject({
+      title: "Deck template, second take",
+      createdBy: "Ada Admin",
+      updatedBy: "A member",
+    });
+    expect(await read(hana.cookie, fresh)).toMatchObject({
+      createdBy: "Hana Hidden",
+      createdByPersonId: hana.person.id,
+      updatedByPersonId: hana.person.id,
+    });
+  });
+
+  it("include a member who wrote before they had a profile, or after it was deleted", async () => {
+    const w = await world();
+    const { app } = w;
+    const read = async (cookie, id) =>
+      (await app.call("GET", `resources/${id}`, { cookie })).json.item;
+    const write = (cookie, title) =>
+      app.call("POST", "resources", { cookie, body: { title, category: "templates" } });
+
+    // Nia writes before making a profile, which is hidden later.
+    const account = await app.addAccount({ name: "Nia Google" });
+    const nia = await app.sessionCookie({ accountId: account.id });
+    const early = (await write(nia, "Early notes")).json.item;
+    expect(early.createdBy).toBe("Nia Google");
+    const profile = await app.call("POST", "me/profile", {
+      cookie: nia,
+      body: { name: "Nia New" },
+    });
+    const niaPerson = profile.json.person.id;
+    await app.store.update("people", niaPerson, { hidden: true });
+    expect(await read(w.viewer.cookie, early.id)).toMatchObject({
+      createdBy: "A member",
+      updatedBy: "A member",
+    });
+    expect(await read(w.admin.cookie, early.id)).toMatchObject({
+      createdBy: "Nia Google",
+      createdByPersonId: niaPerson,
+    });
+
+    // Dee's profile is deleted, and Dee writes on under the Google name.
+    const dee = await app.member({ person: { name: "Dee Gone" }, account: { name: "Dee Google" } });
+    await app.store.softDelete("people", dee.person.id);
+    const late = (await write(dee.cookie, "Late notes")).json.item;
+    expect(await read(w.admin.cookie, late.id)).toMatchObject({
+      createdBy: "Dee Google",
+      createdByPersonId: dee.person.id,
+    });
+    expect(await read(w.viewer.cookie, late.id)).toMatchObject({
+      createdBy: "A member",
+      updatedBy: "A member",
+    });
+    await app.store.restore("people", dee.person.id);
+    expect(await read(w.viewer.cookie, late.id)).toMatchObject({ createdBy: "Dee Google" });
+  });
+
   it("leave the names of authors the viewer sees, and of the admin password, as they are", async () => {
     const w = await world();
     const { app } = w;
@@ -367,8 +451,8 @@ describe("writing links", () => {
     expect(moved.json.person.bigId).toBe(w.peer);
     expect((await stored("people", me)).bigId).toBe(w.peer);
 
-    // Placements pair up by place, in order among equal places, and keep their hidden team
-    // members; a stored placement the member leaves out goes with its links.
+    // Placements pair up with the stored row of the same team (Pia's moves to 3rd and keeps
+    // Sam), or else the same place, and keep their hidden team members.
     const results = await app.call("PATCH", `competitions/${w.competition}`, {
       cookie,
       body: {
@@ -387,9 +471,85 @@ describe("writing links", () => {
     const rows = (await stored("competitions", w.competition)).placements;
     expect(rows.map((row) => [row.place, row.personIds])).toEqual([
       ["2nd", [w.sam]],
-      ["1st", [me, w.sam]],
-      ["3rd", [w.peer]],
+      ["1st", [me, w.gone]],
+      ["3rd", [w.peer, w.sam]],
     ]);
+  });
+
+  it("keeps hidden team members on their own team when places tie", async () => {
+    const w = await world();
+    const { app } = w;
+    const hal = await app.addPerson({ name: "Hal Hidden", hidden: true });
+    const contest = await app.addRecord("competitions", {
+      name: "Spring Pitch Night",
+      placements: [
+        { place: "Finalist", teamNames: "Alpha", personIds: [w.sam] },
+        { place: "Finalist", teamNames: "Beta", personIds: [hal.id] },
+      ],
+    });
+    // The rows as the member sees and sends them: no hidden team members.
+    const alpha = { place: "Finalist", teamNames: "Alpha" };
+    const beta = { place: "Finalist", teamNames: "Beta" };
+    const save = async (placements) => {
+      const result = await app.call("PATCH", `competitions/${contest.id}`, {
+        cookie: w.viewer.cookie,
+        body: { placements },
+      });
+      expect(result.status).toBe(200);
+      const stored = await app.store.get("competitions", contest.id);
+      return stored.placements.map((row) => [row.teamNames, row.place, row.personIds]);
+    };
+    expect(await save([beta, alpha])).toEqual([
+      ["Beta", "Finalist", [hal.id]],
+      ["Alpha", "Finalist", [w.sam]],
+    ]);
+    expect(await save([{ ...alpha, place: "1st" }, beta])).toEqual([
+      ["Alpha", "1st", [w.sam]],
+      ["Beta", "Finalist", [hal.id]],
+    ]);
+    expect(await save([beta])).toEqual([["Beta", "Finalist", [hal.id]]]);
+    // A row of another team in a place left free doesn't take the hidden members of the row
+    // that held it.
+    expect(await save([{ place: "Finalist", teamNames: "Gamma" }])).toEqual([
+      ["Gamma", "Finalist", []],
+    ]);
+  });
+
+  it("lets admins save and import a list a member's edit took past its limit", async () => {
+    const w = await world();
+    const { app } = w;
+    const others = [];
+    for (let n = 0; n < 10; n += 1) {
+      others.push((await app.addPerson({ name: `Founder ${n}` })).id);
+    }
+    const venture = await app.addRecord("ventures", {
+      name: "Crowded Labs",
+      founderIds: [w.sam, ...others.slice(0, 9)],
+    });
+    const member = await app.call("PATCH", `ventures/${venture.id}`, {
+      cookie: w.viewer.cookie,
+      body: { founderIds: others },
+    });
+    expect(member.status).toBe(200);
+    const stored = (await app.store.get("ventures", venture.id)).founderIds;
+    expect(stored).toEqual([...others, w.sam]);
+    const admin = await app.call("PATCH", `ventures/${venture.id}`, {
+      cookie: w.admin.cookie,
+      body: { founderIds: stored, tagline: "Eleven founders" },
+    });
+    expect(admin.status).toBe(200);
+    const exported = await app.call("GET", "admin/export", { cookie: w.admin.cookie });
+    const restored = await app.call("POST", "admin/import", {
+      cookie: w.admin.cookie,
+      body: { collections: exported.json.collections },
+    });
+    expect(restored.status).toBe(200);
+    // A member still sends ten at most.
+    const tooMany = await app.call("PATCH", `ventures/${venture.id}`, {
+      cookie: w.viewer.cookie,
+      body: { founderIds: [...others, w.peer] },
+    });
+    expect(tooMany.json.error.fields).toEqual({ founderIds: "too many (max 10)" });
   });
 
   it("are the admins' to make and drop as they like", async () => {
@@ -407,5 +567,110 @@ describe("writing links", () => {
     });
     expect(dropped.json.item.founderIds).toEqual([w.peer]);
     expect((await app.store.get("ventures", w.venture)).founderIds).toEqual([w.peer]);
+  });
+});
+
+describe("refusals that could point at someone hidden", () => {
+  it("name no loop in the lineage that runs through someone the member can't see", async () => {
+    const w = await world();
+    const { app } = w;
+    const me = w.viewer.person.id;
+    const hal = await app.addPerson({ name: "Hal Hidden", bigId: me, hidden: true });
+    const xena = await app.addPerson({ name: "Xena Example", bigId: hal.id });
+    const lu = await app.addPerson({ name: "Lu Listed", bigId: me });
+    const setBig = (bigId) =>
+      app.call("PATCH", "me/profile", { cookie: w.viewer.cookie, body: { bigId } });
+
+    // A loop the member can see is named as one.
+    const seen = await setBig(lu.id);
+    expect(seen.status).toBe(400);
+    expect(seen.json.error.fields).toEqual({ bigId: "would make a loop" });
+    // One through Hal is not: the answer says to ask an admin, who sees it in the audit log.
+    const unseen = await setBig(xena.id);
+    expect(unseen.status).toBe(400);
+    expect(unseen.json.error).toMatchObject({
+      code: "invalid",
+      message: "Ask an admin to set that big.",
+      fields: { bigId: "ask an admin" },
+    });
+    expect(JSON.stringify(unseen.json)).not.toMatch(/loop/i);
+    const refused = (await app.store.audit.list()).filter(
+      (entry) => entry.action === "record.refused",
+    );
+    expect(refused.map((entry) => [entry.recordId, entry.details])).toEqual([
+      [me, { field: "bigId", reason: "hidden_loop" }],
+    ]);
+    // An admin gets the plain answer.
+    const admin = await app.call("PATCH", `people/${me}`, {
+      cookie: w.admin.cookie,
+      body: { bigId: xena.id },
+    });
+    expect(admin.json.error.fields).toEqual({ bigId: "would make a loop" });
+  });
+
+  it("cap a member's email and NetID changes, and log each value already in use", async () => {
+    const w = await world();
+    const { app } = w;
+    await app.store.update("people", w.sam, { email: "sam.secret@example.com" });
+    const set = (body) => app.call("PATCH", "me/profile", { cookie: w.viewer.cookie, body });
+
+    const taken = await set({ email: "sam.secret@example.com" });
+    expect(taken.status).toBe(409);
+    for (let n = 1; n <= 4; n += 1) {
+      expect((await set({ email: `vera${n}@example.com` })).status).toBe(200);
+    }
+    // Five a day: then every change of either is refused alike, whether the value is free.
+    for (const body of [
+      { email: "vera5@example.com" },
+      { netid: "vv123" },
+      { email: "sam.secret@example.com" },
+    ]) {
+      expect((await set(body)).status).toBe(429);
+    }
+    expect((await set({ headline: "Still here", email: "vera4@example.com" })).status).toBe(200);
+    const refused = (await app.store.audit.list()).filter(
+      (entry) => entry.action === "record.refused",
+    );
+    expect(refused.map((entry) => entry.details)).toEqual([
+      { field: "email", reason: "already_used" },
+    ]);
+    // Admins aren't capped.
+    for (let n = 0; n < 6; n += 1) {
+      const result = await app.call("PATCH", `people/${w.peer}`, {
+        cookie: w.admin.cookie,
+        body: { email: `pia${n}@example.com` },
+      });
+      expect(result.status).toBe(200);
+    }
+  });
+});
+
+describe("photos of people a viewer can't see", () => {
+  it("are a 404 for everyone but admins and the member", async () => {
+    const w = await world();
+    const { app } = w;
+    const ids = { sam: "SamSamSamSamSamSamSam1", pia: "PiaPiaPiaPiaPiaPiaPia1" };
+    for (const [person, photo] of [
+      [w.sam, ids.sam],
+      [w.peer, ids.pia],
+    ]) {
+      await app.store.photos.put({
+        id: photo,
+        contentType: "image/png",
+        bytes: Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]),
+        createdBy: "Ada Admin",
+        createdByAccountId: w.admin.account.id,
+      });
+      await app.store.update("people", person, { photo: `upload:${photo}` });
+    }
+    const status = async (cookie, id) => (await app.call("GET", `photos/${id}`, { cookie })).status;
+    const brother = await app.login(BROTHER_PASSWORD);
+    for (const cookie of [w.viewer.cookie, brother]) {
+      expect([await status(cookie, ids.sam), await status(cookie, ids.pia)]).toEqual([404, 200]);
+    }
+    expect(await status(w.secret.cookie, ids.sam)).toBe(200);
+    expect(await status(w.admin.cookie, ids.sam)).toBe(200);
+    await app.store.update("people", w.sam, { hidden: false });
+    expect(await status(w.viewer.cookie, ids.sam)).toBe(200);
   });
 });

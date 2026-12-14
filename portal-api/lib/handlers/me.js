@@ -7,7 +7,7 @@ import { conflict, forbidden, notFound, signInRequired } from "../http/errors.js
 import { newRecordId } from "../ids.js";
 import { serializeAccount, serializeRecord } from "../serialize.js";
 import { validateBody, validateRecord } from "../validate.js";
-import { patchRecord, writer } from "./records.js";
+import { limitUniqueChanges, memberRefusal, patchRecord, writer } from "./records.js";
 
 const REQUEST_FIELDS = { note: { type: "text", max: 500 } };
 
@@ -65,13 +65,15 @@ export async function createProfile(ctx) {
     { ...defaults, ...ctx.body },
     { mode: "create", isAdmin: isAdmin(ctx.principal), ownProfile: true },
   );
+  await limitUniqueChanges(ctx, values);
   const id = newRecordId("people");
   // The member wrote it: the new person is its author.
-  const options = { ...writer(ctx, await ctx.view()), actorPersonId: id };
+  const view = await ctx.view();
+  const options = { ...writer(ctx, view), actorPersonId: id };
   const { account: linked, person } = await ctx.store.accounts
     .createProfile(account.id, { ...values, id }, options)
-    .catch((error) => {
-      throw profileTaken(error);
+    .catch(async (error) => {
+      throw profileTaken(await memberRefusal(ctx, view, { recordId: null }, error));
     });
   await ctx.audit("profile.create", {
     collection: "people",

@@ -187,9 +187,10 @@ function accountMethods(state) {
     async createProfile(accountId, record, options = {}) {
       const current = existing(accountId);
       if (isLivePerson(current.personId)) throw alreadyLinked();
-      const person = createPerson(record, options);
+      const authored = { ...options, actorAccountId: accountId };
+      const person = createPerson(record, authored);
       const account = save(touchAccount(current, { ...current, personId: person.id }, iso()));
-      return { account, person: reviewPerson(person.id, options) };
+      return { account, person: reviewPerson(person.id, authored) };
     },
 
     async touchLogin(id) {
@@ -468,7 +469,7 @@ function toBuffer(bytes) {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-function photoMethods({ photos, accounts, iso, now, photoInUse }) {
+function photoMethods({ photos, accounts, iso, now, photoInUse, photoShown }) {
   return {
     async put({ id, contentType, bytes, createdBy, createdByAccountId } = {}) {
       if (typeof id !== "string" || !PHOTO_ID.test(id)) {
@@ -515,9 +516,13 @@ function photoMethods({ photos, accounts, iso, now, photoInUse }) {
       };
     },
 
-    async get(id) {
+    // As in photos.js: with a viewer, only a photo they uploaded or may see on a record.
+    async get(id, viewer = null) {
       const photo = photos.get(id);
-      return photo ? { contentType: photo.contentType, bytes: Buffer.from(photo.bytes) } : null;
+      if (!photo) return null;
+      const uploaded = viewer?.accountId && photo.createdByAccountId === viewer.accountId;
+      if (viewer && !uploaded && !photoShown(id, viewer.personId ?? null)) return null;
+      return { contentType: photo.contentType, bytes: Buffer.from(photo.bytes) };
     },
 
     async prune() {

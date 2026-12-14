@@ -6,6 +6,7 @@ import { activePasswordHash, issueSession, passwordStamp } from "../auth/session
 import { invalid } from "../http/errors.js";
 import { intParam } from "../http/request.js";
 import { validateBody, validateImport } from "../validate.js";
+import { authorOf } from "./records.js";
 
 const PASSWORD_FIELDS = {
   kind: {
@@ -104,7 +105,8 @@ export async function exportAll(ctx) {
 
 // POST /admin/import { collections }: upserts by id in one transaction. Accepts what
 // GET /admin/export returns; deleted records in it are skipped, as are records deleted in the
-// database. A record it inserts keeps its createdAt, createdBy and reviewedAt.
+// database. A record it inserts keeps its createdAt, createdBy and reviewedAt; the admin who
+// imports is the author of everything else, as for any write.
 export async function importAll(ctx) {
   const extra = Object.keys(ctx.body).filter((key) => key !== "collections");
   if (extra.length > 0) {
@@ -114,9 +116,7 @@ export async function importAll(ctx) {
     );
   }
   const validated = validateImport(ctx.body.collections);
-  const counts = await ctx.store.importCollections(validated.collections, {
-    actor: ctx.principal.actor,
-  });
+  const counts = await ctx.store.importCollections(validated.collections, authorOf(ctx.principal));
   // skipped: records deleted in the file, and records deleted in the database since the export
   // (an import never rewrites or brings back a deleted record).
   const imported = {};

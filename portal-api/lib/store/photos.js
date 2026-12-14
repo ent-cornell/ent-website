@@ -21,6 +21,19 @@ const UNUSED = PHOTO_COLUMNS.map(
     `not exists (select 1 from ${ident(table)} r where r.${ident(column)} = 'upload:' || p.id)`,
 ).join(" and ");
 
+// A photo someone who isn't an admin may load ($2 their person, $3 their account): one they
+// uploaded, or one a live record they may see uses (a person only when listed, or their own).
+const SHOWN = [
+  "p.created_by_account_id = $3",
+  ...PHOTO_COLUMNS.map(({ table, column }) => {
+    const seen = table === "people" ? " and (not r.hidden or r.id = $2)" : "";
+    return (
+      `exists (select 1 from ${ident(table)} r where r.${ident(column)} = 'upload:' || p.id ` +
+      `and r.deleted_at is null${seen})`
+    );
+  }),
+].join(" or ");
+
 function toBuffer(bytes) {
   if (bytes instanceof ArrayBuffer) return Buffer.from(bytes);
   if (bytes instanceof Uint8Array) return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.length);
@@ -65,10 +78,14 @@ export function photoMethods(ctx) {
     return { bytes: rows[0].bytes, oldestAt: iso(rows[0].oldestAt) };
   }
 
-  async function get(id) {
+  // The photo, or null. viewer: { personId, accountId } of someone who isn't an admin, who
+  // only gets a photo SHOWN lets them load.
+  async function get(id, viewer = null) {
+    const shown = viewer ? ` and (${SHOWN})` : "";
+    const params = viewer ? [id, viewer.personId ?? null, viewer.accountId ?? null] : [id];
     const { rows } = await ctx.query(
-      'select content_type as "contentType", bytes from photos where id = $1',
-      [id],
+      `select content_type as "contentType", bytes from photos p where p.id = $1${shown}`,
+      params,
     );
     return rows[0] ?? null;
   }

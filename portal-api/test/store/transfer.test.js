@@ -247,6 +247,42 @@ describe("importCollections", () => {
     });
   });
 
+  it("makes a member who imports the author of what they change, by person and account", async () => {
+    const { store } = db;
+    const importer = await store.create("people", minimal("people", { name: "Imp Example" }));
+    const account = await store.accounts.create({
+      googleSub: "g-importer",
+      email: "importer@example.com",
+      emailVerified: true,
+    });
+    const author = { actor: "Imp Example", actorPersonId: importer.id, actorAccountId: account.id };
+    const existing = await store.create("resources", minimal("resources"), { actor: "Author" });
+    const fresh = minimal("resources");
+    const named = { ...minimal("resources"), createdBy: "Old Author" };
+    await store.importCollections(
+      { resources: [fresh, named, { ...existing, title: "Changed" }] },
+      author,
+    );
+    expect(await store.get("resources", fresh.id)).toMatchObject({
+      createdBy: "Imp Example",
+      createdByPersonId: importer.id,
+      updatedBy: "Imp Example",
+      updatedByPersonId: importer.id,
+    });
+    expect(await store.get("resources", named.id)).toMatchObject({
+      createdBy: "Old Author",
+      createdByPersonId: null,
+      updatedByPersonId: importer.id,
+    });
+    expect(await store.get("resources", existing.id)).toMatchObject({
+      title: "Changed",
+      createdBy: "Author",
+      createdByPersonId: null,
+      updatedBy: "Imp Example",
+      updatedByPersonId: importer.id,
+    });
+  });
+
   it("takes the author's person only with the author's name, and refuses a bad one", async () => {
     const { store } = db;
     const alone = { ...minimal("resources"), createdByPersonId: newId("people") };
