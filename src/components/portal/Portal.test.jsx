@@ -785,7 +785,9 @@ describe("Account", () => {
     await userEvent
       .setup({ applyAccept: false })
       .upload(input, new File(["gif"], "me.gif", { type: "image/gif" }));
-    expect(screen.getByRole("alert")).toHaveTextContent("Use a WebP, JPEG or PNG image.");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Use a photo: JPEG, PNG, WebP or HEIC.",
+    );
     expect(input).toHaveAttribute("aria-invalid", "true");
     expect(screen.queryByRole("button", { name: "Save photo" })).not.toBeInTheDocument();
 

@@ -10,6 +10,7 @@ import { toPerson } from "./people";
 import PersonDetails, { Avatar } from "./PersonDetails";
 import { usePortal } from "./PortalContext";
 import { fieldMessage } from "./fieldMessages";
+import { IMAGE_ACCEPT, prepareImage } from "./imageUpload";
 import SiteProfile from "./SiteProfile";
 
 const FIELDS = SCHEMA.people.fields;
@@ -260,9 +261,6 @@ function ProfileForm({ person, start, onSaved, onCancel }) {
   );
 }
 
-const PHOTO_TYPES = ["image/webp", "image/jpeg", "image/png"];
-const MAX_PHOTO_BYTES = 1_500_000;
-
 /** The member's own photo: pick an image, see it, then save it to the profile. */
 function PhotoField({ person, onSaved, onRefresh }) {
   const [file, setFile] = useState(null);
@@ -280,17 +278,16 @@ function PhotoField({ person, onSaved, onRefresh }) {
     setError("");
   };
 
-  const pick = (e) => {
-    const picked = e.target.files?.[0];
+  const pick = async (e) => {
+    const chosen = e.target.files?.[0];
     e.target.value = "";
-    if (!picked) return;
+    if (!chosen) return;
     reset();
-    if (!PHOTO_TYPES.includes(picked.type)) {
-      setError("Use a WebP, JPEG or PNG image.");
-      return;
-    }
-    if (picked.size > MAX_PHOTO_BYTES) {
-      setError("That image is over 1.5 MB. Try a smaller one.");
+    let picked;
+    try {
+      picked = await prepareImage(chosen);
+    } catch (err) {
+      setError(err.message);
       return;
     }
     setFile(picked);
@@ -332,13 +329,15 @@ function PhotoField({ person, onSaved, onRefresh }) {
       <input
         id={`${id}-file`}
         type="file"
-        accept={PHOTO_TYPES.join(",")}
+        accept={IMAGE_ACCEPT}
         disabled={busy}
         aria-describedby={[`${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ")}
         aria-invalid={error ? true : undefined}
         onChange={pick}
       />
-      <small id={`${id}-hint`}>A WebP, JPEG or PNG image, up to 1.5 MB.</small>
+      <small id={`${id}-hint`}>
+        Any photo, from a phone too. Big photos are made smaller first.
+      </small>
       {file && (
         <div className="portal-photo-actions">
           <button type="button" className="portal-button" disabled={busy} onClick={save}>

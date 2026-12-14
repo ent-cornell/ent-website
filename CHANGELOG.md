@@ -473,6 +473,9 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
   that a backup taken between a migration and its deploy leaves out the new fields (take a fresh
   export right after the deploy), and that a rollback to code from before migration 0011 can't
   import a newer backup as it is.
+- Photos straight from a phone can be uploaded. The Account page's photo and a venture's logo
+  shrink a picture over 1.5 MB, or a HEIC photo where the browser opens it, to 1200 px on its
+  longest side before it is sent, instead of refusing it.
 - A member's new pledge class sends their approved card back to an admin, as a new name or photo
   does, so no member adds a section heading to `/brothers` alone. The Admin page and the Account
   page say so, and the Admin page says that the card's other text goes live at once and is

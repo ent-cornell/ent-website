@@ -16,6 +16,7 @@ import {
 } from "./ventureOptions";
 import { useModalDialog } from "./useModalDialog";
 import { fieldMessage } from "./fieldMessages";
+import { IMAGE_ACCEPT, prepareImage } from "./imageUpload";
 
 const TEXT_FIELDS = [
   "name",
@@ -32,7 +33,6 @@ const LINKS = [
   ["linkedin", "LinkedIn"],
   ["deckUrl", "Pitch deck"],
 ];
-const MAX_LOGO_BYTES = 1_500_000;
 const MAX_FOUNDERS = 10;
 
 function initialValues(venture, me) {
@@ -271,20 +271,12 @@ function LogoField({ logo, onChange, onError }) {
   const [busy, setBusy] = useState(false);
   const src = photoUrl(logo);
   const pick = async (e) => {
-    const file = e.target.files?.[0];
+    const chosen = e.target.files?.[0];
     e.target.value = "";
-    if (!file) return;
-    if (!["image/webp", "image/jpeg", "image/png"].includes(file.type)) {
-      onError("Use a WebP, JPEG or PNG image.");
-      return;
-    }
-    if (file.size > MAX_LOGO_BYTES) {
-      onError("That image is over 1.5 MB. Try a smaller one.");
-      return;
-    }
+    if (!chosen) return;
     setBusy(true);
     try {
-      onChange(await uploadLogo(file));
+      onChange(await uploadLogo(await prepareImage(chosen)));
       onError(null);
     } catch (error) {
       onError(error.message);
@@ -295,13 +287,7 @@ function LogoField({ logo, onChange, onError }) {
   return (
     <div className="portal-form-logo">
       <VentureImage src={src} />
-      <input
-        type="file"
-        aria-label="Logo"
-        accept="image/webp,image/jpeg,image/png"
-        disabled={busy}
-        onChange={pick}
-      />
+      <input type="file" aria-label="Logo" accept={IMAGE_ACCEPT} disabled={busy} onChange={pick} />
       {busy && <output>Uploading...</output>}
       {logo && !busy && (
         <button type="button" className="portal-link" onClick={() => onChange(null)}>
