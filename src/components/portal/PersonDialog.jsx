@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import AdminSiteRole from "./AdminSiteRole";
 import DeleteRecord from "./DeleteRecord";
 import PersonDetails, { Avatar } from "./PersonDetails";
 import { useModalDialog } from "./useModalDialog";
@@ -59,7 +60,8 @@ export default function PersonDialog({ person, matches = [], onOpen, onClose }) 
             </ul>
           </section>
         )}
-        {/* Admins only: DeleteRecord renders nothing for anyone else. */}
+        {/* Admins only: these render nothing for anyone else. */}
+        {person.id && <AdminSiteRole id={person.id} />}
         {person.id && (
           <DeleteRecord
             collection="people"

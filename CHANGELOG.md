@@ -8,6 +8,30 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 
 ### Added
 
+- Brothers add their own card to the public Brothers page from the portal, as founders put
+  ventures on Student Ventures. The Account page has "Show my profile on entcornell.com", which
+  says exactly what shows publicly (name, photo, pledge class, graduation year, majors and
+  minors, campus involvement and hobbies, an e-board role, and the email only if they choose),
+  with a preview of the card, a choice to show the email and a Contact button, a slider for the
+  photo's crop and the card's status (on the site, waiting for approval, or off). An admin
+  approves a card before it shows, and again after a member's new name or photo, or when they
+  turn the email on; turning it off takes it off within a few minutes. The Admin page's
+  entcornell.com section lists the brothers waiting and those changed since approval next to the
+  ventures, with Approve, "Looks fine" and "Take off", and the person dialog lets admins set the
+  e-board role and its order. `/brothers` shows the new public feed (`GET /public/people`, with
+  `GET /public/people/:id/photo` for uploaded photos): the e-board first, in order, then each
+  pledge class oldest first, with no cards while it loads. `BrothersData.js` stays the fallback
+  when the feed fails or lists nobody. Migration 0011 adds `show_on_site`, `show_email_on_site`,
+  `photo_focus`, `site_role`, `site_role_order` and the `site_approved_*` columns to `people`,
+  with everyone off the site, and `npm run db:brothers-page -- [--dry-run]` brings the static
+  page's people into the portal once (matched by email, NetID, then name). It leaves anyone it
+  brought in before or who already chose alone, skips alumni, shows an email only when the
+  portal's is the page's, and approves only cards that match the page; the rest wait in Admin,
+  which now shows each card's majors, minors, involvement and hobbies. A member's move from
+  alumni back to a listed status, and a delete, take the approval away, and the card's status
+  says when an approved card is held back because the person is hidden or alumni. The
+  privacy page says which fields a card shows.
+
 - Invite codes, so members get in without waiting for an admin. Every member invite now also
   has an 8-character code from Crockford's base32 (no I, L, O or U), shown once as `XXXX-XXXX`
   next to the link; admin invites have none. A Google account waiting as pending types it on the

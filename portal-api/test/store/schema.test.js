@@ -27,9 +27,15 @@ const SYSTEM = {
 };
 // Columns the store keeps beyond the schema's fields. ventures.name_key is generated from the
 // name (migrations 0007 and 0008) and never read or written by the store; the site_approved_*
-// columns (migration 0009) hold the virtual field siteApproved.
+// columns (migrations 0009 and 0011) hold the virtual field siteApproved.
 const EXTRA = {
-  people: { reviewed_at: "timestamptz", enriched_fields: "text[]" },
+  people: {
+    reviewed_at: "timestamptz",
+    enriched_fields: "text[]",
+    site_approved_at: "timestamptz",
+    site_approved_by: "text",
+    site_approved_by_account_id: "text",
+  },
   ventures: {
     name_key: "text",
     site_approved_at: "timestamptz",

@@ -9,7 +9,13 @@ describe("Privacy", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Privacy" })).toBeInTheDocument();
     expect(screen.getByText(/never sell what google sends/i)).toBeInTheDocument();
     // It says what is public, what is kept for good and what a deletion leaves behind.
-    expect(screen.getByText(/one part is public/i)).toHaveTextContent("names of its founders");
+    expect(screen.getByText(/two parts are public/i)).toHaveTextContent("names of its founders");
+    expect(screen.getByText(/choose to show a profile card/i)).toHaveTextContent(
+      "pledge class, graduation year, majors and minors",
+    );
+    expect(screen.getByText(/choose to show a profile card/i)).toHaveTextContent(
+      "email only if they choose",
+    );
     expect(screen.queryByText(/nothing in the portal is public/i)).not.toBeInTheDocument();
     expect(screen.getByText(/a change history/i)).toHaveTextContent("as long as the portal runs");
     expect(screen.getByText(/can't yet erase it completely/i)).toHaveTextContent("35 days");

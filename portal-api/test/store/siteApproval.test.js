@@ -238,4 +238,104 @@ describe("both stores", () => {
     expect(memory.slice(17, 19)).toEqual([false, true]);
     expect(memory.slice(-2)).toEqual([true, false]);
   });
+
+  it("approve people for the Brothers page, and take a member's approval away on a change to the card", async () => {
+    const { memory, postgres } = await onBothStores(async (store, step) => {
+      const [ada, bo] = [1, 2].map((n) => id("p", n));
+      const admin = { actor: "Ada Admin" };
+      const member = { actor: "Bo Example", actorPersonId: bo, resetsSiteApproval: true };
+      const approved = async () => Boolean((await store.get("people", bo)).siteApprovedAt);
+      const approve = () => store.update("people", bo, { siteApproved: true }, admin);
+      await step(() => store.create("people", { id: ada, name: "Ada Example", status: "active" }));
+      await step(() =>
+        store.create(
+          "people",
+          {
+            id: bo,
+            name: "Bo Example",
+            status: "active",
+            email: "bo@example.com",
+            showOnSite: true,
+            siteApproved: true,
+            siteRole: "President",
+            siteRoleOrder: 1,
+          },
+          admin,
+        ),
+      );
+      // Other changes, and a rename of case and spacing, keep it. So does turning it off.
+      await step(() => store.update("people", bo, { hobbies: "Chess", photoFocus: 40 }, member));
+      await step(() => store.update("people", bo, { name: "bo   EXAMPLE" }, member));
+      await step(() => store.update("people", bo, { showOnSite: false }, member));
+      await step(approved);
+      // A new name, a new photo or turning the email on each take it away.
+      await step(() => store.update("people", bo, { name: "Bo Changed" }, member));
+      await step(approved);
+      await step(approve);
+      await step(() => store.update("people", bo, { photo: "/headshots/bo.webp" }, member));
+      await step(approved);
+      await step(approve);
+      await step(() => store.update("people", bo, { showEmailOnSite: true }, member));
+      await step(approved);
+      await step(approve);
+      // With the email on, a new email does too; turning it off does not.
+      await step(() => store.update("people", bo, { email: "bo2@example.com" }, member));
+      await step(approved);
+      await step(approve);
+      await step(() => store.update("people", bo, { showEmailOnSite: false }, member));
+      await step(approved);
+      // An admin's own changes keep it.
+      await step(() => store.update("people", bo, { name: "Admin Renamed" }, admin));
+      await step(approved);
+      // An export carries the approval, and an import keeps it.
+      await step(() =>
+        store.importCollections(
+          {
+            people: [
+              {
+                id: ada,
+                siteApprovedAt: "2026-12-01T00:00:00.000Z",
+                siteApprovedBy: "brothers page",
+              },
+            ],
+          },
+          { actor: "Importer" },
+        ),
+      );
+      await step(async () => (await store.get("people", ada)).siteApprovedBy);
+      // A member moving from alumni back to a listed status takes it away; between listed
+      // statuses keeps it.
+      await step(() => store.update("people", bo, { status: "alumni" }, admin));
+      await step(approved);
+      await step(() => store.update("people", bo, { status: "active" }, member));
+      await step(approved);
+      await step(approve);
+      await step(() => store.update("people", bo, { status: "away" }, member));
+      await step(approved);
+      // Deleting takes it away, so a restore doesn't show the card at once.
+      await step(() => store.softDelete("people", bo, admin));
+      await step(() => store.restore("people", bo, admin));
+      await step(approved);
+      await step(() => store.exportAll());
+    });
+    expect(memory).toEqual(postgres);
+    expect(memory[1]).toMatchObject({
+      siteApprovedBy: "Ada Admin",
+      siteRole: "President",
+      siteRoleOrder: 1,
+      showOnSite: true,
+    });
+    const checks = [5, 7, 10, 13, 16, 19, 21];
+    expect(checks.map((index) => memory[index])).toEqual([
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+    ]);
+    expect(memory[23]).toBe("brothers page");
+    expect([25, 27, 30, 33].map((index) => memory[index])).toEqual([true, false, true, false]);
+  });
 });

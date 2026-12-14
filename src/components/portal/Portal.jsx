@@ -5,7 +5,7 @@ import GoogleSignIn from "./GoogleSignIn";
 import { forgetInvite, takeInviteFromAddress, useGoogleSignIn, useInvite } from "./invite";
 import InviteNote from "./InviteNote";
 import { PortalProvider, usePortal } from "./PortalContext";
-import { isWaiting } from "./siteApproval";
+import { waitingCount } from "./siteApproval";
 import "./Portal.css";
 
 const PAGES = [
@@ -264,8 +264,9 @@ function Frame() {
   const { session, data, loadError, reload, isAdmin } = usePortal();
   const { pathname } = useLocation();
   const pages = isAdmin ? [...PAGES, ["/portal/admin", "Admin"]] : PAGES;
-  // An admin sees how many ventures wait for their approval before showing on entcornell.com.
-  const waiting = isAdmin && data ? data.ventures.filter(isWaiting).length : 0;
+  // An admin sees how many ventures and people wait for their approval before showing on
+  // entcornell.com.
+  const waiting = isAdmin && data ? waitingCount(data) : 0;
   const member = session.kind === "account";
 
   // A member who is already in has no use for an invite.

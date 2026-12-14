@@ -16,6 +16,10 @@ export const COLLECTIONS = [
   "classes",
 ];
 
+// The collections an admin approves for entcornell.com: a venture for the Student Ventures page,
+// a person for the Brothers page (showOnSite, siteApproved and siteApprovedAt on both).
+export const SITE_APPROVAL = new Set(["people", "ventures"]);
+
 // Record ids look like `p_k3x9m2q7wd`: the collection's prefix, then 10 random characters.
 export const ID_PREFIX = {
   people: "p",
@@ -44,6 +48,10 @@ export const PERSON_STATUS = [
   { value: "away", label: "Away" },
   { value: "alumni", label: "Alumni" },
 ];
+
+// The people the Brothers page on entcornell.com may list (GET /public/people): current members.
+// Alumni leave it.
+export const SITE_PERSON_STATUSES = ["active", "new_member", "away"];
 
 export const OPEN_TO = [
   { value: "coffee_chats", label: "Coffee chats" },
@@ -170,7 +178,8 @@ export const RESOURCE_CATEGORIES = [
 // Fields marked `adminOnly` can only be set by an admin session.
 // Fields marked `virtual` have no column of their own: the store turns them into others.
 // Fields marked `signIn` match a Google sign-in to the person, so only an admin sets them on
-// someone else's profile; a member may set them on their own.
+// someone else's profile; a member may set them on their own. Fields marked `ownOnly` follow
+// the same rule: a member's own choices about their public card.
 // Fields marked `membersOnly` are left out for sessions that only know the shared password.
 const SOURCES = { type: "sources", label: "Sources" };
 
@@ -233,6 +242,32 @@ export const SCHEMA = {
       family: { type: "string", label: "Family name", max: 60 },
       photo: { type: "photo", label: "Photo" },
       hidden: { type: "bool", label: "Hidden from the directory", adminOnly: true },
+      // The member's card on entcornell.com/brothers (GET /public/people): shown when the member
+      // turns showOnSite on and an admin approves it (siteApproved), with only the card's fields:
+      // name, photo, pledge class, graduation year, majors, minors, involvement and hobbies, and
+      // the email only with showEmailOnSite. `ownOnly` fields are set by the member on their own
+      // profile and by admins, never by a member on someone else's.
+      showOnSite: { type: "bool", label: "Show my profile on entcornell.com", ownOnly: true },
+      showEmailOnSite: { type: "bool", label: "Show my email on entcornell.com", ownOnly: true },
+      // Where the card's crop sits on the photo, from the top (0) to the bottom (100).
+      photoFocus: { type: "int", label: "Photo position", min: 0, max: 100, ownOnly: true },
+      // The e-board role the card shows ("President"), and where it comes in the e-board, lowest
+      // first. Only admins set them.
+      siteRole: {
+        type: "string",
+        label: "E-board role on entcornell.com",
+        max: 60,
+        adminOnly: true,
+      },
+      siteRoleOrder: { type: "int", label: "E-board order", min: 0, max: 999, adminOnly: true },
+      // As for ventures: not a column. A member's change to their name or photo, or turning their
+      // email on, takes the approval away (siteApprovalChange); see the README.
+      siteApproved: {
+        type: "bool",
+        label: "Approved for entcornell.com",
+        adminOnly: true,
+        virtual: true,
+      },
       sources: SOURCES,
     },
   },

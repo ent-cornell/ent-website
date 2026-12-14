@@ -1,62 +1,28 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import "./Brothers.css";
 import ApplyNowButton from "./ApplyNowButton";
+import BrotherCard from "./BrotherCard";
 import { brotherhood, eboard } from "./BrothersData";
 
 const visible = (members) => members.filter((m) => !m.hidden);
 
-function MemberCard({
-  role,
-  name,
-  email,
-  year,
-  major,
-  minors,
-  involvement,
-  hobbies,
-  image,
-  extra,
-  showRole = false,
-  style,
-}) {
-  return (
-    <article className="m-card">
-      <div className="m-card-media">
-        <img src={image} style={style} alt={name} loading="lazy" />
-      </div>
-      <div className="m-card-body">
-        {showRole && (
-          <p className="m-role">
-            <strong>{role}</strong>
-          </p>
-        )}
-        {extra && <p className="member-extra">{extra}</p>}
-        <p className="m-name">
-          <strong>{name}</strong>
-        </p>
-        <p className="m-email-line">{email}</p>
-        <p className="m-line">
-          <span>Year:</span> {year}
-        </p>
-        <p className="m-line">
-          <span>Major/Minor:</span> {major}
-          {minors ? `; ${minors}` : ""}
-        </p>
-        <p className="m-line">
-          <span>Involvements:</span> {involvement}
-        </p>
-        <p className="m-line">
-          <span>Hobbies:</span> {hobbies}
-        </p>
-        <a className="m-btn" href={`mailto:${email}`}>
-          Contact
-        </a>
-      </div>
-    </article>
-  );
-}
-
 export default function Members() {
+  // The portal's public feed, or the static list when the feed fails or lists nobody. Nothing
+  // shows while it loads, so a member who turned their card off is never shown from the static
+  // list on the way. The feed's code loads only with this page.
+  const [page, setPage] = useState(null);
+
+  useEffect(() => {
+    let live = true;
+    import("./brothersFeed")
+      .then(({ loadBrothers }) => loadBrothers())
+      .catch(() => null)
+      .then((shown) => live && setPage(shown ?? { eboard, brotherhood }));
+    return () => {
+      live = false;
+    };
+  }, []);
+
   return (
     <div className="members-page">
       {/* HERO */}
@@ -70,23 +36,28 @@ export default function Members() {
         </div>
       </section>
 
-      <main className="m-container">
-        {/* E-BOARD */}
-        <h2 className="m-section-title">EXECUTIVE BOARD</h2>
-        <div className="m-card-grid">
-          {visible(eboard).map((m, i) => (
-            <MemberCard key={`e-${i}`} {...m} showRole />
-          ))}
-        </div>
+      <main className="m-container" aria-busy={page === null}>
+        {page === null && <p className="m-loading">Loading the brotherhood.</p>}
+        {/* E-BOARD: left out while the portal lists nobody with an e-board role. */}
+        {page && visible(page.eboard).length > 0 && (
+          <>
+            <h2 className="m-section-title">EXECUTIVE BOARD</h2>
+            <div className="m-card-grid">
+              {visible(page.eboard).map((m, i) => (
+                <BrotherCard key={m.id ?? `e-${i}`} {...m} showRole />
+              ))}
+            </div>
+          </>
+        )}
 
         {/* BROTHERHOOD */}
-        <h2 className="m-section-title">Brotherhood</h2>
-        {brotherhood.map((group, gi) => (
-          <section className="m-class-block" key={gi}>
+        {page && <h2 className="m-section-title">Brotherhood</h2>}
+        {page?.brotherhood.map((group, gi) => (
+          <section className="m-class-block" key={group.className ?? gi}>
             <h3 className="m-class-title">{group.className}</h3>
             <div className="m-card-grid">
               {visible(group.members).map((m, i) => (
-                <MemberCard key={`${group.className}-${i}`} {...m} />
+                <BrotherCard key={m.id ?? `${group.className}-${i}`} {...m} />
               ))}
             </div>
           </section>

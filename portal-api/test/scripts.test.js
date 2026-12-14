@@ -205,6 +205,237 @@ describe("db:seed and db:export", () => {
   });
 });
 
+describe("db:brothers-page", () => {
+  let folder;
+  beforeEach(async () => {
+    folder = await mkdtemp(join(tmpdir(), "portal-brothers-"));
+  });
+  afterEach(() => rm(folder, { recursive: true, force: true }));
+
+  // A page in BrothersData.js's shape, with made-up people.
+  const PAGE = `
+    export const eboard = [
+      { role: "President", name: "Ada Example", email: "ae123@cornell.edu",
+        image: "/headshots-fall2026/ada.webp", style: { objectPosition: "center 35%" } },
+      { role: "VP Finance", name: "Bo Example", email: "bo@example.com",
+        image: "/headshots-fall2026/bo.webp", style: { objectPosition: "center 20" } },
+      { role: "VP Gone", name: "Hidden Entry", email: "hid@example.com", hidden: true },
+    ];
+    export const brotherhood = [
+      { className: "Xi Class", members: [
+        { name: "Ada Example", email: "ae123@cornell.edu", image: "/headshots-fall2026/ada.webp",
+          style: { objectPosition: "center 50%" } },
+        { name: "Cy Example", email: "cy@cornell.edu", image: "/headshots-fall2026/cy.webp" },
+        { name: "Nobody Here", email: "nh1@cornell.edu", image: "/headshots-fall2026/nh.webp" },
+      ] },
+    ];
+  `;
+
+  it("matches the page's people by email, NetID and name, and a second run changes nothing", async () => {
+    const data = join(folder, "BrothersData.js");
+    await writeFile(data, PAGE);
+    const ada = await db.store.create(
+      "people",
+      minimal("people", {
+        name: "Ada Example",
+        netid: "ae123",
+        email: "ada@example.com",
+        pledgeClass: "Xi",
+      }),
+    );
+    const bo = await db.store.create(
+      "people",
+      minimal("people", {
+        name: "Bo Example",
+        email: "bo@example.com",
+        photo: "/headshots-fall2026/own.webp",
+      }),
+    );
+    const cy = await db.store.create(
+      "people",
+      minimal("people", { name: "Cy Example", pledgeClass: "Xi" }),
+    );
+    const other = await db.store.create("people", minimal("people", { name: "Dee Other" }));
+
+    const dry = await script("brothers-page.mjs", ["--dry-run", "--data", data]);
+    expect(dry).toMatchObject({ code: 0, stderr: "" });
+    expect(dry.stdout).toContain("would change: 3");
+    expect(dry.stdout).toContain("Dry run: nothing was written.");
+    expect((await db.store.get("people", ada.id)).showOnSite).toBe(false);
+
+    const first = await script("brothers-page.mjs", ["--data", data]);
+    expect(first).toMatchObject({ code: 0, stderr: "" });
+    expect(first.stdout).toContain("entries on the page: 5");
+    expect(first.stdout).toContain("people matched: 3");
+    expect(first.stdout).toContain("changed: 3");
+    expect(first.stdout).toContain("approved: 2");
+    expect(first.stdout).toContain("not matched: 1\n    Nobody Here");
+    // Ada was matched by NetID and her portal email is another one, and Cy by name with none:
+    // their emails stay private.
+    expect(first.stdout).toContain(
+      "email left off (the portal's email is not the page's): 2\n    Ada Example\n    Cy Example",
+    );
+    // Bo's portal photo is not the page's: an admin looks first.
+    expect(first.stdout).toContain(
+      "waiting for an admin (the portal differs from the page): 1\n    Bo Example",
+    );
+    // Names from the database never print: only the file's entries do.
+    expect(first.stdout).not.toContain("Dee Other");
+
+    expect(await db.store.get("people", ada.id)).toMatchObject({
+      showOnSite: true,
+      showEmailOnSite: false,
+      photoFocus: 35,
+      siteRole: "President",
+      siteRoleOrder: 1,
+      photo: "/headshots-fall2026/ada.webp",
+      siteApprovedBy: "brothers page",
+      updatedBy: "brothers page",
+    });
+    expect(await db.store.get("people", bo.id)).toMatchObject({
+      showOnSite: true,
+      showEmailOnSite: true,
+      photoFocus: 20,
+      siteRole: "VP Finance",
+      siteRoleOrder: 2,
+      photo: "/headshots-fall2026/own.webp",
+      siteApprovedAt: null,
+    });
+    expect(await db.store.get("people", cy.id)).toMatchObject({
+      showOnSite: true,
+      siteRole: null,
+      photoFocus: null,
+      photo: "/headshots-fall2026/cy.webp",
+      siteApprovedBy: "brothers page",
+    });
+    expect(await db.store.get("people", other.id)).toMatchObject({
+      showOnSite: false,
+      siteApprovedAt: null,
+    });
+
+    const versions = (await db.store.list("people")).map((person) => person.version);
+    const second = await script("brothers-page.mjs", ["--data", data]);
+    expect(second.stdout).toContain("changed: 0");
+    expect(second.stdout).toContain("left as they are (brought in before, or chose already): 3");
+    expect((await db.store.list("people")).map((person) => person.version)).toEqual(versions);
+  });
+
+  it("is a one-time import: a later run keeps members' and admins' choices", async () => {
+    const data = join(folder, "BrothersData.js");
+    await writeFile(data, PAGE);
+    const ada = await db.store.create(
+      "people",
+      minimal("people", { name: "Ada Example", email: "ae123@cornell.edu", pledgeClass: "Xi" }),
+    );
+    const cy = await db.store.create(
+      "people",
+      minimal("people", { name: "Cy Example", email: "cy@cornell.edu", pledgeClass: "Xi" }),
+    );
+    const first = await script("brothers-page.mjs", ["--data", data]);
+    expect(first.stdout).toContain("approved: 2");
+    // Cy turns the card and the email off; an admin edits Ada's role and takes her off.
+    await db.store.update(
+      "people",
+      cy.id,
+      { showOnSite: false, showEmailOnSite: false },
+      { actor: "Cy Example", resetsSiteApproval: true },
+    );
+    await db.store.update(
+      "people",
+      ada.id,
+      { siteRole: "Chair", siteRoleOrder: 4, photoFocus: 60, siteApproved: false },
+      { actor: "Admin" },
+    );
+    const again = await script("brothers-page.mjs", ["--data", data]);
+    expect(again.stdout).toContain("changed: 0");
+    expect(await db.store.get("people", cy.id)).toMatchObject({
+      showOnSite: false,
+      showEmailOnSite: false,
+    });
+    expect(await db.store.get("people", ada.id)).toMatchObject({
+      siteRole: "Chair",
+      siteRoleOrder: 4,
+      photoFocus: 60,
+      siteApprovedAt: null,
+    });
+  });
+
+  it("keeps a portal email that differs private, sends changed cards to an admin and skips alumni", async () => {
+    const data = join(folder, "BrothersData.js");
+    await writeFile(
+      data,
+      `
+      export const eboard = [];
+      export const brotherhood = [
+        { className: "Xi Class", members: [
+          { name: "Robin Sample", email: "robin.sample@gmail.com", year: "2028",
+            major: "Economics", involvement: "Debate", image: "/headshots-fall2026/robin.webp" },
+          { name: "Sam Sample", email: "ss1@cornell.edu", involvement: "Rowing",
+            image: "/headshots-fall2026/sam.webp" },
+          { name: "Kai Sample", email: "kai@example.com", image: "/headshots-fall2026/kai.webp" },
+        ] },
+      ];
+    `,
+    );
+    const robin = await db.store.create(
+      "people",
+      minimal("people", {
+        name: "Robin Sample",
+        email: "rs999@cornell.edu",
+        pledgeClass: "Xi",
+        gradYear: 2028,
+        majors: "Economics",
+        involvement: "Debate",
+      }),
+    );
+    const sam = await db.store.create(
+      "people",
+      minimal("people", {
+        name: "Sam Sample",
+        netid: "ss1",
+        email: "ss1@cornell.edu",
+        pledgeClass: "Xi",
+        involvement: "A members-only note",
+      }),
+    );
+    const kai = await db.store.create(
+      "people",
+      minimal("people", { name: "Kai Sample", status: "alumni", pledgeClass: "Xi" }),
+    );
+    const run = await script("brothers-page.mjs", ["--data", data]);
+    expect(run).toMatchObject({ code: 0, stderr: "" });
+    expect(run.stdout).toContain(
+      "email left off (the portal's email is not the page's): 1\n    Robin Sample",
+    );
+    expect(run.stdout).toContain(
+      "waiting for an admin (the portal differs from the page): 1\n    Sam Sample",
+    );
+    expect(run.stdout).toContain("not current members, left off: 1\n    Kai Sample");
+    expect(await db.store.get("people", robin.id)).toMatchObject({
+      showOnSite: true,
+      showEmailOnSite: false,
+      siteApprovedBy: "brothers page",
+    });
+    expect(await db.store.get("people", sam.id)).toMatchObject({
+      showOnSite: true,
+      showEmailOnSite: true,
+      siteApprovedAt: null,
+    });
+    expect(await db.store.get("people", kai.id)).toMatchObject({
+      showOnSite: false,
+      showEmailOnSite: false,
+      siteApprovedAt: null,
+      photo: null,
+    });
+  });
+
+  it("refuses an unknown option", async () => {
+    const run = await script("brothers-page.mjs", ["--force"]);
+    expect(run.code).toBe(1);
+    expect(run.stderr).toContain("Usage: npm run db:brothers-page");
+  });
+});
+
 describe("db:reset", () => {
   it("does nothing without --yes", async () => {
     const run = await script("reset.mjs");
