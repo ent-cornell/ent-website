@@ -53,9 +53,10 @@ Option 4.
   job (a Postgres service container); the root checks lint and format `portal-api/` too.
 - A schema change needs a migration next to the `lib/schema.js` change; a test fails when the
   two disagree.
-- There is a database to run: migrations before deploys, backups (exports plus the provider's
-  point-in-time restore) and connection limits (a pooled connection string, at most 3
-  connections per function instance).
+- There is a database to run: migrations before deploys (over the direct connection string, as
+  a pooler can't hold their lock), backups (exports plus the provider's point-in-time restore)
+  and connection limits (a pooled connection string, at most 3 connections per function
+  instance).
 - Google sign-in needs an OAuth client (`GOOGLE_CLIENT_ID`) that lists the site's origins;
   without it only the two passwords work.
 - The v1 edit keys are gone: `claimed` now means an active account links to the person. The

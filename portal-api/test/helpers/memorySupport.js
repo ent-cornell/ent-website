@@ -18,6 +18,13 @@ function taken(field) {
   return new StoreError("conflict", "That value is already used by another record.", { field });
 }
 
+function alreadyLinked() {
+  return new StoreError("conflict", "The account is already linked to a profile.", {
+    field: "personId",
+    reason: "already_linked",
+  });
+}
+
 // Accounts --------------------------------------------------------------------------------
 
 const ACCOUNT_FIELDS = [
@@ -62,7 +69,7 @@ function touchAccount(current, next, time) {
 }
 
 function accountMethods(state) {
-  const { accounts, iso, checkLivePerson } = state;
+  const { accounts, iso, checkLivePerson, isLivePerson, createPerson, reviewPerson } = state;
 
   // In Postgres's order: NOT NULL, then CHECK constraints, then unique indexes.
   function checkRow(row, { isNew = false } = {}) {
@@ -157,9 +164,11 @@ function accountMethods(state) {
         .map(clone);
     },
 
-    async linkPerson(accountId, personId) {
+    async linkPerson(accountId, personId, { replace = false } = {}) {
       const current = existing(accountId);
       if (personId) {
+        const swaps = current.personId !== personId && isLivePerson(current.personId);
+        if (swaps && !replace) throw alreadyLinked();
         checkLivePerson(personId);
         const holder = [...accounts.values()].find(
           (other) => other.personId === personId && other.id !== accountId,
@@ -172,6 +181,15 @@ function accountMethods(state) {
         }
       }
       return save(touchAccount(current, { ...current, personId: personId ?? null }, iso()));
+    },
+
+    // One transaction in Postgres; nothing here awaits, so two at once can't both pass.
+    async createProfile(accountId, record, { actor } = {}) {
+      const current = existing(accountId);
+      if (isLivePerson(current.personId)) throw alreadyLinked();
+      const person = createPerson(record, { actor });
+      const account = save(touchAccount(current, { ...current, personId: person.id }, iso()));
+      return { account, person: reviewPerson(person.id, { actor }) };
     },
 
     async touchLogin(id) {
@@ -193,6 +211,7 @@ const INVITE_CREATABLE = new Set([
   "maxUses",
   "expiresAt",
   "createdBy",
+  "createdByAccountId",
 ]);
 const TOKEN_HASH = /^[0-9a-f]{64}$/;
 
@@ -208,7 +227,7 @@ function inviteValues(fields) {
   const expiresAt = toDate(fields.expiresAt);
   if (!expiresAt) throw invalid("expiresAt is a date.", { field: "expiresAt" });
   const values = { tokenHash, label, role, maxUses, expiresAt: expiresAt.toISOString() };
-  for (const key of ["pledgeClass", "personId", "createdBy"]) {
+  for (const key of ["pledgeClass", "personId", "createdBy", "createdByAccountId"]) {
     const value = optionalString(fields[key]);
     if (value === undefined) throw invalid(`${key} has the wrong type.`, { field: key });
     values[key] = value;
@@ -217,7 +236,7 @@ function inviteValues(fields) {
 }
 
 function inviteMethods(state) {
-  const { invites, iso, now, checkLivePerson } = state;
+  const { invites, accounts, iso, now, checkLivePerson } = state;
 
   // The same columns as the store's, with valid worked out on the store's clock.
   function output(invite) {
@@ -235,6 +254,7 @@ function inviteMethods(state) {
       uses: invite.uses,
       expiresAt: invite.expiresAt,
       createdBy: invite.createdBy,
+      createdByAccountId: invite.createdByAccountId,
       createdAt: invite.createdAt,
       revokedAt: invite.revokedAt,
       valid,
@@ -258,6 +278,12 @@ function inviteMethods(state) {
         throw invalid("A value is out of range.", { field: "role" });
       }
       if (byToken(values.tokenHash)) throw taken("tokenHash");
+      if (values.createdByAccountId && !accounts.has(values.createdByAccountId)) {
+        throw new StoreError("invalid_ref", "A linked record does not exist.", {
+          field: "createdByAccountId",
+          ids: [],
+        });
+      }
       const invite = {
         id: prefixedId("inv"),
         ...values,
@@ -292,6 +318,14 @@ function inviteMethods(state) {
       if (!invite) throw notFound("invite", id);
       invite.revokedAt ??= iso();
       return output(invite);
+    },
+
+    async revokeCreatedBy(accountId) {
+      const open = [...invites.values()].filter(
+        (invite) => invite.createdByAccountId === accountId && output(invite).valid,
+      );
+      for (const invite of open) invite.revokedAt = iso();
+      return open.length;
     },
   };
 }
@@ -343,6 +377,19 @@ function settingsMethods({ settings }) {
       settings.set("sessionEpoch", epoch);
       return epoch;
     },
+
+    async rotatePassword(kind, hash) {
+      const names = { brother: "passwordHash", admin: "adminPasswordHash" };
+      if (!Object.hasOwn(names, kind))
+        throw invalid("kind is brother or admin.", { field: "kind" });
+      if (typeof hash !== "string" || hash === "") {
+        throw invalid("hash has the wrong type.", { field: "hash", reason: "type" });
+      }
+      settings.set(names[kind], hash);
+      const epoch = (settings.get("sessionEpoch") ?? 0) + 1;
+      settings.set("sessionEpoch", epoch);
+      return epoch;
+    },
   };
 }
 
@@ -369,7 +416,10 @@ function auditValue(key, value) {
   return value;
 }
 
-function auditMethods({ auditLog, iso }) {
+const AUTH_RETENTION_MS = 180 * 24 * 60 * 60 * 1000;
+
+function auditMethods(state) {
+  const { iso, now } = state;
   return {
     async append(entry) {
       if (!isPlainObject(entry)) throw invalid("Expected an audit entry.", {});
@@ -379,8 +429,15 @@ function auditMethods({ auditLog, iso }) {
         throw invalid("An audit entry needs an action.", { field: "action" });
       }
       const values = AUDIT_KEYS.map((key) => [key, auditValue(key, entry[key] ?? null)]);
-      const row = { id: auditLog.length + 1, at: iso(), ...Object.fromEntries(values) };
-      auditLog.push(row);
+      const row = { id: state.auditIds + 1, at: iso(), ...Object.fromEntries(values) };
+      state.auditIds = row.id;
+      state.auditLog.push(row);
+      if (entry.action.startsWith("auth.")) {
+        const cutoff = now().getTime() - AUTH_RETENTION_MS;
+        state.auditLog = state.auditLog.filter(
+          (old) => !old.action.startsWith("auth.") || new Date(old.at).getTime() >= cutoff,
+        );
+      }
       return clone(row);
     },
 
@@ -390,7 +447,7 @@ function auditMethods({ auditLog, iso }) {
       if (before !== null && !/^\d+$/.test(String(before))) {
         throw invalid("beforeId is an entry id.", { field: "beforeId" });
       }
-      return auditLog
+      return state.auditLog
         .filter((entry) => before === null || entry.id < Number(before))
         .toReversed()
         .slice(0, size)
@@ -409,9 +466,11 @@ function toBuffer(bytes) {
   return null;
 }
 
-function photoMethods({ photos, iso }) {
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function photoMethods({ photos, accounts, iso, now, photoInUse }) {
   return {
-    async put({ id, contentType, bytes, createdBy } = {}) {
+    async put({ id, contentType, bytes, createdBy, createdByAccountId } = {}) {
       if (typeof id !== "string" || !PHOTO_ID.test(id)) {
         throw invalid("A photo id is 22 base64url characters.", { field: "id" });
       }
@@ -427,27 +486,58 @@ function photoMethods({ photos, iso }) {
         throw invalid("A value is out of range.", { field: "contentType" });
       }
       if (photos.has(id)) throw taken("id");
+      if (createdByAccountId && !accounts.has(createdByAccountId)) {
+        throw new StoreError("invalid_ref", "A linked record does not exist.", {
+          field: "createdByAccountId",
+          ids: [],
+        });
+      }
       photos.set(id, {
         contentType,
         bytes: Buffer.from(buffer),
         createdBy: createdBy ?? null,
+        createdByAccountId: createdByAccountId ?? null,
         createdAt: iso(),
       });
       return { id, contentType, size: buffer.length };
+    },
+
+    async recentUploads(accountId) {
+      const since = now().getTime() - DAY_MS;
+      const recent = [...photos.values()].filter(
+        (photo) =>
+          photo.createdByAccountId === accountId && new Date(photo.createdAt).getTime() > since,
+      );
+      const times = recent.map((photo) => photo.createdAt).sort();
+      return {
+        bytes: recent.reduce((sum, photo) => sum + photo.bytes.length, 0),
+        oldestAt: times[0] ?? null,
+      };
     },
 
     async get(id) {
       const photo = photos.get(id);
       return photo ? { contentType: photo.contentType, bytes: Buffer.from(photo.bytes) } : null;
     },
+
+    async prune() {
+      const cutoff = now().getTime() - DAY_MS;
+      const unused = [...photos.entries()].filter(
+        ([id, photo]) => new Date(photo.createdAt).getTime() < cutoff && !photoInUse(id),
+      );
+      for (const [id] of unused) photos.delete(id);
+      return unused.length;
+    },
   };
 }
 
 // Rate limits -----------------------------------------------------------------------------
 
+const TWO_DAYS_MS = 2 * 24 * 60 * 60 * 1000;
+
 function rateLimitMethods({ limits, now }) {
   function checkOptions({ windowSeconds, max } = {}) {
-    if (!Number.isInteger(windowSeconds) || windowSeconds < 1) {
+    if (!Number.isInteger(windowSeconds) || windowSeconds < 1 || windowSeconds > 86_400) {
       throw invalid("windowSeconds is a whole number of seconds.", { field: "windowSeconds" });
     }
     if (!Number.isInteger(max) || max < 1) {
@@ -466,6 +556,11 @@ function rateLimitMethods({ limits, now }) {
           ? { ...previous, count: previous.count + 1 }
           : { windowStart: time, count: 1 };
       limits.set(key, entry);
+      if (entry.count === 1) {
+        for (const [other, { windowStart }] of limits) {
+          if (windowStart < time - TWO_DAYS_MS) limits.delete(other);
+        }
+      }
       const allowed = entry.count <= options.max;
       const retryAfter = Math.ceil((entry.windowStart + windowMs - time) / 1000);
       return {

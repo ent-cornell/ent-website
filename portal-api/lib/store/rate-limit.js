@@ -1,10 +1,14 @@
-// Fixed-window counters, one row per key (for example "login:<ip hash>" or "login:all").
-// A window starts at a key's first hit and lasts windowSeconds; the next hit after it ends
-// starts a new window at 1.
+// Fixed-window counters, one row per key (for example "login:ip:<ip hash>" or
+// "login:global"). A window starts at a key's first hit and lasts windowSeconds, at most a day;
+// the next hit after it ends starts a new window at 1. Rows whose window started more than two
+// days ago are over and are deleted whenever a new window starts, so keys from addresses that
+// came once don't pile up.
 import { invalid } from "./errors.js";
 
+const MAX_WINDOW_SECONDS = 24 * 60 * 60;
+
 function checkOptions({ windowSeconds, max } = {}) {
-  if (!Number.isInteger(windowSeconds) || windowSeconds < 1) {
+  if (!Number.isInteger(windowSeconds) || windowSeconds < 1 || windowSeconds > MAX_WINDOW_SECONDS) {
     throw invalid("windowSeconds is a whole number of seconds.", { field: "windowSeconds" });
   }
   if (!Number.isInteger(max) || max < 1) throw invalid("max is a whole number.", { field: "max" });
@@ -32,6 +36,9 @@ export function rateLimitMethods(ctx) {
       [key, options.windowSeconds],
     );
     const { count, retryAfter } = rows[0];
+    if (count === 1) {
+      await ctx.query("delete from rate_limits where window_start < now() - interval '2 days'");
+    }
     return result(count, retryAfter, count <= options.max);
   }
 

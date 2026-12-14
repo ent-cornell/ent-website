@@ -2,8 +2,9 @@
 // an active account links to them.
 import { prefixedId } from "../ids.js";
 import { StoreError, invalid, notFound, versionConflict } from "./errors.js";
-import { checkRefs } from "./records.js";
+import { checkRefs, readOne, recordMethods } from "./records.js";
 import { insertRow, isPlainObject, iso, unknownKeys, updateRow } from "./sql.js";
+import { DEFS } from "./tables.js";
 
 // API name → [column, SQL type].
 const COLUMNS = {
@@ -60,9 +61,29 @@ async function checkPerson(db, personId) {
 }
 
 async function lockAccount(db, id) {
-  const { rows } = await db.query("select version from accounts where id = $1 for update", [id]);
+  const { rows } = await db.query(
+    'select version, person_id as "personId" from accounts where id = $1 for update',
+    [id],
+  );
   if (!rows[0]) throw notFound("account", id);
   return rows[0];
+}
+
+// True when the account's current link is to a live person. A link to a deleted person
+// counts as none (see withLinkedPerson), so it may be replaced.
+async function holdsLivePerson(db, account) {
+  if (!account.personId) return false;
+  const { rows } = await db.query("select 1 from people where id = $1 and deleted_at is null", [
+    account.personId,
+  ]);
+  return rows.length > 0;
+}
+
+function alreadyLinked() {
+  return new StoreError("conflict", "The account is already linked to a profile.", {
+    field: "personId",
+    reason: "already_linked",
+  });
 }
 
 export function accountMethods(ctx) {
@@ -122,11 +143,15 @@ export function accountMethods(ctx) {
   }
 
   // personId null unlinks. Linking a person someone else already holds is a conflict, with
-  // that account's id in the details so an admin can find it.
-  async function linkPerson(accountId, personId) {
+  // that account's id in the details so an admin can find it. So is replacing the account's
+  // link to another live person, unless `replace` says that is the point (an admin re-linking):
+  // two sign-ins or saves racing must not swap a member's profile.
+  async function linkPerson(accountId, personId, { replace = false } = {}) {
     return ctx.transaction(async (db) => {
-      await lockAccount(db, accountId);
+      const current = await lockAccount(db, accountId);
       if (personId) {
+        const swaps = current.personId !== personId && (await holdsLivePerson(db, current));
+        if (swaps && !replace) throw alreadyLinked();
         await checkPerson(db, personId);
         const { rows } = await db.query(
           "select id from accounts where person_id = $1 and id <> $2",
@@ -147,6 +172,31 @@ export function accountMethods(ctx) {
     });
   }
 
+  // A member's own new profile, in one transaction that holds the account row: the person is
+  // created, linked and marked reviewed (the member wrote it), or nothing is. Two tabs saving at
+  // once can't both make one: the second waits for the lock, then finds the link.
+  async function createProfile(accountId, record, { actor } = {}) {
+    return ctx.transaction(async (db) => {
+      const current = await lockAccount(db, accountId);
+      if (await holdsLivePerson(db, current)) throw alreadyLinked();
+      const inTransaction = {
+        query: (text, params) => db.query(text, params),
+        transaction: (work) => work(db),
+      };
+      const person = await recordMethods(inTransaction).create("people", record, { actor });
+      await db.query("update accounts set person_id = $2 where id = $1", [accountId, person.id]);
+      await db.query(
+        "update people set reviewed_at = now(), enriched_fields = '{}', updated_by = $2 " +
+          "where id = $1",
+        [person.id, actor ?? null],
+      );
+      return {
+        account: await findOne(db, "id", accountId),
+        person: await readOne(db, DEFS.people, person.id),
+      };
+    });
+  }
+
   // Stamps the sign-in time only; it is not an edit, so the version stays (see the
   // touch_account trigger).
   async function touchLogin(id) {
@@ -158,5 +208,15 @@ export function accountMethods(ctx) {
     return toAccount(rows[0]);
   }
 
-  return { get, findByGoogleSub, getByPersonId, create, update, list, linkPerson, touchLogin };
+  return {
+    get,
+    findByGoogleSub,
+    getByPersonId,
+    create,
+    update,
+    list,
+    linkPerson,
+    createProfile,
+    touchLogin,
+  };
 }

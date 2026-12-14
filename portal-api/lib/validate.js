@@ -4,7 +4,8 @@
 // per field ("experience.0.title" inside objects) and thrown together as one 400.
 //
 // The server owns id, timestamps, versions and the people sign-in fields; sending them is an
-// error, as is any field schema.js doesn't define. `membersOnly` only affects output.
+// error, as is any field schema.js doesn't define. `membersOnly` only affects output; `signIn`
+// fields (email, NetID) are admin only except on the member's own profile.
 import { COLLECTIONS, LIMITS, SCHEMA } from "./schema.js";
 import { invalid } from "./http/errors.js";
 import { recordIdPattern } from "./ids.js";
@@ -25,6 +26,7 @@ const SERVER_FIELDS = new Set([
 const INVALID = Symbol("invalid");
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,6})?)?(Z|[+-]\d{2}:\d{2})$/;
 const NETID = /^[a-z]{2,4}[0-9]{1,6}$/;
 const SITE_PHOTO = /^\/[A-Za-z0-9/_.-]+$/;
 const UPLOAD_PHOTO = /^upload:[A-Za-z0-9_-]{22}$/;
@@ -34,6 +36,10 @@ const MAX_EMAIL = 254;
 const MAX_PHOTO_PATH = 300;
 const MAX_SOURCES = 10;
 const MAX_REPORTED_ERRORS = 50;
+// A field without a max still has one for raw input: see rawLimit.
+const MAX_UNBOUNDED_TEXT = 10_000;
+// createdBy as the API writes it: a name, or "Admin (<name>)".
+const MAX_ACTOR = 120;
 const INT_LIMITS = { min: -2147483648, max: 2147483647 };
 
 const SOURCE_FIELDS = {
@@ -63,22 +69,36 @@ function isBlank(value) {
 
 const join = (prefix, key) => (prefix ? `${prefix}.${key}` : key);
 
-// Trims and removes control characters (Postgres rejects NUL); one-line fields also turn line
-// breaks and tabs into spaces.
+const tooLong = (max) => (max ? `too long (max ${max} characters)` : "too long");
+
+// The longest raw string worth cleaning for a field of `max` characters. Cleaning only trims
+// and folds whitespace, so a value that needs more than half of it removed to fit is refused
+// as it is, before any regex runs over up to a whole request body.
+const rawLimit = (max) => (max ?? MAX_UNBOUNDED_TEXT) * 2 + 64;
+
+// Trims and removes control characters (Postgres rejects NUL); one-line fields also turn each
+// run of line breaks and tabs, with the spaces around it, into one space. Splitting and
+// trimming is linear; a regex with \s* on both sides of the breaks backtracks quadratically
+// over long runs of spaces.
 function cleanText(value, multiline) {
   let text = value.toWellFormed().replace(/\r\n?/g, "\n");
-  if (!multiline) text = text.replace(/\s*[\t\n]+\s*/g, " ");
+  if (!multiline) {
+    text = text
+      .split(/[\t\n]+/)
+      .map((part) => part.trim())
+      .filter(Boolean)
+      .join(" ");
+  }
   return text.replace(/\p{Cc}/gu, (char) => (char === "\n" || char === "\t" ? char : "")).trim();
 }
 
 function normalizeText(value, spec, path, errors, multiline) {
   if (value === null || value === undefined) return null;
   if (typeof value !== "string") return fail(errors, path, "must be text");
+  if (value.length > rawLimit(spec.max)) return fail(errors, path, tooLong(spec.max));
   const text = cleanText(value, multiline);
   if (!text) return null;
-  if (spec.max && text.length > spec.max) {
-    return fail(errors, path, `too long (max ${spec.max} characters)`);
-  }
+  if (spec.max && text.length > spec.max) return fail(errors, path, tooLong(spec.max));
   return text;
 }
 
@@ -86,9 +106,7 @@ function normalizeText(value, spec, path, errors, multiline) {
 function normalizeSecret(value, spec, path, errors) {
   if (value === null || value === undefined || value === "") return null;
   if (typeof value !== "string") return fail(errors, path, "must be text");
-  if (spec.max && value.length > spec.max) {
-    return fail(errors, path, `too long (max ${spec.max} characters)`);
-  }
+  if (spec.max && value.length > spec.max) return fail(errors, path, tooLong(spec.max));
   if (spec.min && value.length < spec.min) {
     return fail(errors, path, `too short (min ${spec.min} characters)`);
   }
@@ -150,6 +168,15 @@ function isRealDate(text) {
   if (!DATE.test(text)) return false;
   const date = new Date(`${text}T00:00:00Z`);
   return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(text);
+}
+
+// A point in time as an export writes it (2026-12-31T12:00:00.000Z), returned in that form.
+function normalizeTimestamp(value, spec, path, errors) {
+  if (value === null || value === undefined || value === "") return null;
+  const date = typeof value === "string" && DATE_TIME.test(value) ? new Date(value) : null;
+  return date && !Number.isNaN(date.getTime())
+    ? date.toISOString()
+    : fail(errors, path, "use a time like 2026-12-31T12:00:00Z");
 }
 
 function normalizeDate(value, spec, path, errors) {
@@ -283,6 +310,7 @@ const TYPES = {
   url: normalizeUrl,
   urls: normalizeUrls,
   date: normalizeDate,
+  timestamp: normalizeTimestamp,
   year: normalizeYear,
   int: normalizeInt,
   bool: normalizeBool,
@@ -301,10 +329,12 @@ function emptyValue(spec) {
   return spec.type === "bool" ? false : null;
 }
 
-function fieldProblem(key, spec, { serverFields, isAdmin }) {
+function fieldProblem(key, spec, { serverFields, isAdmin, ownProfile }) {
   if (serverFields?.has(key)) return "set by the server";
   if (!spec) return "unknown field";
   if (spec.adminOnly && !isAdmin) return "admin only";
+  // A sign-in field on someone else's profile would let whoever owns that email or NetID in.
+  if (spec.signIn && !isAdmin && !ownProfile) return "admin only";
   return TYPES[spec.type] ? null : "unsupported field type";
 }
 
@@ -375,11 +405,12 @@ function requireObject(input, mode) {
 function checkRecord(
   collection,
   input,
-  { mode = "create", isAdmin = false, prefix = "", errors = new Map() } = {},
+  { mode = "create", isAdmin = false, ownProfile = false, prefix = "", errors = new Map() } = {},
 ) {
   const values = normalizeFields(SCHEMA[collection].fields, input, {
     mode,
     isAdmin,
+    ownProfile,
     prefix,
     errors,
     serverFields: SERVER_FIELDS,
@@ -389,10 +420,14 @@ function checkRecord(
 }
 
 // The normalized fields of a record to create (mode "create") or change (mode "patch"), or a
-// 400 with every problem.
-export function validateRecord(collection, input, { mode = "create", isAdmin = false } = {}) {
+// 400 with every problem. ownProfile: the record is the signed-in member's own profile.
+export function validateRecord(
+  collection,
+  input,
+  { mode = "create", isAdmin = false, ownProfile = false } = {},
+) {
   requireObject(input, mode);
-  const { values, errors } = checkRecord(collection, input, { mode, isAdmin });
+  const { values, errors } = checkRecord(collection, input, { mode, isAdmin, ownProfile });
   throwIfErrors(errors);
   return values;
 }
@@ -407,37 +442,72 @@ export function validateBody(fields, input, { mode = "create", isAdmin = false }
   return values;
 }
 
-// Export bookkeeping the import drops (records with a deletedAt are skipped before this).
-const IMPORT_SYSTEM_FIELDS = new Set([
-  "createdAt",
-  "updatedAt",
-  "createdBy",
-  "updatedBy",
-  "deletedAt",
-  "version",
-  "claimed",
-  "reviewedAt",
-]);
+// The history an export carries. A record the import inserts keeps when and by whom it was
+// created and, for people, when the profile was last reviewed; the store never applies them to
+// a record that already exists, so an old file can't undo a newer review. deletedAt is kept
+// only by db:seed (keepDeleted), which restores a backup's deletions too.
+const HISTORY_FIELDS = {
+  createdAt: { type: "timestamp" },
+  createdBy: { type: "string", max: MAX_ACTOR },
+  reviewedAt: { type: "timestamp" },
+  deletedAt: { type: "timestamp" },
+};
+// What the database owns or derives: dropped.
+const DROPPED_FIELDS = new Set(["updatedAt", "updatedBy", "version", "claimed"]);
 const PEOPLE_FIELDS = new Set(Object.keys(SCHEMA.people.fields));
+// The fields that sign someone in never come from public sources: a guessed email or NetID
+// marked enriched would still let its owner in, so a batch can't mark one.
+const SIGN_IN_FIELDS = new Set(
+  Object.entries(SCHEMA.people.fields)
+    .filter(([, spec]) => spec.signIn)
+    .map(([key]) => key),
+);
 
 function enrichedList(value, path, errors) {
   const list = listOf(value, path, errors);
   if (list === INVALID) return [];
   const known = list.filter((name) => PEOPLE_FIELDS.has(name));
   if (known.length !== list.length) fail(errors, path, "lists a field people don't have");
+  if (known.some((name) => SIGN_IN_FIELDS.has(name))) {
+    fail(errors, path, "email and netid can't be marked enriched");
+  }
   return [...new Set(known)];
 }
 
+function keepsHistory(collection, key, keepDeleted) {
+  if (key === "reviewedAt") return collection === "people";
+  if (key === "deletedAt") return keepDeleted;
+  return true;
+}
+
+// The record's history fields, checked. A missing createdAt or createdBy means "now, by
+// whoever imports", so a null one is dropped.
+function importHistory(collection, record, prefix, errors, keepDeleted) {
+  const given = Object.fromEntries(
+    Object.entries(record).filter(
+      ([key]) => Object.hasOwn(HISTORY_FIELDS, key) && keepsHistory(collection, key, keepDeleted),
+    ),
+  );
+  const history = normalizeFields(HISTORY_FIELDS, given, { mode: "patch", prefix, errors });
+  if (history.createdAt === null) delete history.createdAt;
+  if (history.createdBy === null) delete history.createdBy;
+  return history;
+}
+
 // One imported record in the shape the store takes: its id and the fields it carries, checked
-// like a PATCH, plus enrichedFields for people when given. The timestamps and versions an export
-// carries are dropped. Only the given fields are written, so an enrichment batch can carry just
-// the fields it fills in and the rest of the record stays; an export carries every field, so it
-// restores whole records. A record that is new must hold its required fields (the store checks).
-function importRecord(collection, record, prefix, errors) {
+// like a PATCH, its history, and enrichedFields for people when given. Only the given fields
+// are written, so an enrichment batch can carry just the fields it fills in and the rest of the
+// record stays; an export carries every field, so it restores whole records. A record that is
+// new must hold its required fields (the store checks).
+function importRecord(collection, record, prefix, errors, keepDeleted) {
   if (!isPlainObject(record)) return fail(errors, prefix, "must be an object");
   const fields = Object.fromEntries(
     Object.entries(record).filter(
-      ([key]) => key !== "id" && key !== "enrichedFields" && !IMPORT_SYSTEM_FIELDS.has(key),
+      ([key]) =>
+        key !== "id" &&
+        key !== "enrichedFields" &&
+        !DROPPED_FIELDS.has(key) &&
+        !Object.hasOwn(HISTORY_FIELDS, key),
     ),
   );
   const { values } = checkRecord(collection, fields, {
@@ -448,7 +518,8 @@ function importRecord(collection, record, prefix, errors) {
   });
   const validId = typeof record.id === "string" && recordIdPattern(collection).test(record.id);
   if (!validId) fail(errors, `${prefix}.id`, "not a valid id");
-  const out = { id: record.id, ...values };
+  const history = importHistory(collection, record, prefix, errors, keepDeleted);
+  const out = { id: record.id, ...values, ...history };
   if (record.enrichedFields === undefined) return out;
   if (collection === "people") {
     out.enrichedFields = enrichedList(record.enrichedFields, `${prefix}.enrichedFields`, errors);
@@ -458,18 +529,18 @@ function importRecord(collection, record, prefix, errors) {
   return out;
 }
 
-function importList(collection, records, errors) {
+function importList(collection, records, errors, keepDeleted) {
   const out = [];
   const ids = new Set();
   let skipped = 0;
   records.forEach((record, index) => {
     const prefix = `${collection}.${index}`;
     // Deleted records stay deleted: importing an export must not bring them back.
-    if (isPlainObject(record) && record.deletedAt) {
+    if (!keepDeleted && isPlainObject(record) && record.deletedAt) {
       skipped += 1;
       return;
     }
-    const normalized = importRecord(collection, record, prefix, errors);
+    const normalized = importRecord(collection, record, prefix, errors, keepDeleted);
     if (normalized === INVALID) return;
     if (ids.has(normalized.id)) fail(errors, `${prefix}.id`, "repeated id");
     ids.add(normalized.id);
@@ -480,8 +551,9 @@ function importList(collection, records, errors) {
 
 // Validates POST /admin/import's `collections` ({ people: [...], ... }, as GET /admin/export
 // returns them). Returns { collections, skipped } with the deleted records that were skipped
-// counted per collection.
-export function validateImport(input) {
+// counted per collection. db:seed passes keepDeleted, which keeps deleted records and their
+// deletedAt instead, so a backup comes back whole.
+export function validateImport(input, { keepDeleted = false } = {}) {
   if (!isPlainObject(input)) {
     throw invalid("Send { collections: { people: [...], ... } }.", {
       collections: "must be an object",
@@ -498,7 +570,7 @@ export function validateImport(input) {
     } else if (records.length > LIMITS.maxRecordsPerCollection) {
       fail(errors, collection, `too many records (max ${LIMITS.maxRecordsPerCollection})`);
     } else {
-      const result = importList(collection, records, errors);
+      const result = importList(collection, records, errors, keepDeleted);
       collections[collection] = result.records;
       if (result.skipped > 0) skipped[collection] = result.skipped;
     }

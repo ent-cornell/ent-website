@@ -143,6 +143,29 @@ describe("accounts", () => {
     expect((await store.accounts.linkPerson(other.id, person.id)).personId).toBe(person.id);
   });
 
+  it("creates one profile per account, even when two saves race", async () => {
+    const { store } = db;
+    const account = await store.accounts.create({
+      googleSub: "g-race",
+      email: "race@example.com",
+      emailVerified: true,
+      status: "active",
+    });
+    const save = (name) =>
+      store.accounts.createProfile(account.id, minimal("people", { name }), { actor: name });
+    const results = await Promise.allSettled([save("Race One"), save("Race Two")]);
+    expect(results.map((result) => result.status).sort()).toEqual(["fulfilled", "rejected"]);
+    expect(results.find((result) => result.status === "rejected").reason).toMatchObject({
+      code: "conflict",
+      details: { field: "personId", reason: "already_linked" },
+    });
+    const { account: linked, person } = results.find((r) => r.status === "fulfilled").value;
+    expect(linked.personId).toBe(person.id);
+    expect(person).toMatchObject({ claimed: true, enrichedFields: [] });
+    expect(person.reviewedAt).not.toBeNull();
+    expect((await store.list("people")).map((row) => row.id)).toEqual([person.id]);
+  });
+
   it("stamps a sign-in without bumping the version", async () => {
     const { store } = db;
     const account = await store.accounts.create(googleAccount());

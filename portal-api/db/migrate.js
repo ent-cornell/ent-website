@@ -1,6 +1,12 @@
 // Applies db/migrations/NNNN_description.sql in filename order and records each one in
 // schema_migrations with a checksum. Used by scripts/migrate.mjs, scripts/reset.mjs and the
 // test setup; the API never migrates at request time.
+//
+// Each migration runs in its own transaction holding a transaction-level advisory lock, and
+// checks schema_migrations again once it has the lock, so two runs at once take turns and
+// never apply a file twice. A session-level lock would not survive a connection pooler in
+// transaction mode (PgBouncer, Neon's -pooler hosts), which can move each statement to another
+// server connection, so migrate refuses a pooled host: use the direct connection string.
 import { createHash } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -12,6 +18,10 @@ const MIGRATIONS_DIR = fileURLToPath(new URL("./migrations/", import.meta.url));
 const FILE_PATTERN = /^(\d{4}_[a-z0-9_]+)\.sql$/;
 // Any constant works; it only has to be the same for every migrate run.
 const LOCK_KEY = 2026_12_13;
+// How long a run waits for another one's lock (or a table lock) before giving up.
+const LOCK_TIMEOUT = "30s";
+// Neon's pooled hosts are <endpoint>-pooler.<region>…; Supabase's are <region>.pooler.supabase.com.
+const POOLED_HOST = /(^|[.-])pooler([.-]|$)/i;
 
 class MigrationError extends Error {
   constructor(code, message, options) {
@@ -67,17 +77,54 @@ function checkApplied(migrations, applied) {
   }
 }
 
-async function applyOne(client, migration) {
+function refusePooledHost(connectionString) {
+  let host = "";
+  try {
+    host = new URL(connectionString).hostname;
+  } catch {
+    return;
+  }
+  if (POOLED_HOST.test(host)) {
+    throw new MigrationError(
+      "pooled_connection",
+      "db:migrate needs a direct connection, and this host is a connection pooler. Use the " +
+        "unpooled connection string (on Neon, DATABASE_URL_UNPOOLED).",
+    );
+  }
+}
+
+// Runs `work` in a transaction that holds the migrate lock.
+async function locked(client, work) {
   await client.query("begin");
   try {
-    await client.query(migration.sql);
-    await client.query("insert into schema_migrations (version, checksum) values ($1, $2)", [
-      migration.version,
-      migration.checksum,
-    ]);
+    await client.query(`set local lock_timeout = '${LOCK_TIMEOUT}'`);
+    await client.query("select pg_advisory_xact_lock($1)", [LOCK_KEY]);
+    const result = await work();
     await client.query("commit");
+    return result;
   } catch (error) {
     await client.query("rollback");
+    throw error;
+  }
+}
+
+// True when it applied the migration; false when another run had applied it meanwhile.
+async function applyOne(client, migration) {
+  try {
+    return await locked(client, async () => {
+      const { rowCount } = await client.query(
+        "select 1 from schema_migrations where version = $1",
+        [migration.version],
+      );
+      if (rowCount > 0) return false;
+      await client.query(migration.sql);
+      await client.query("insert into schema_migrations (version, checksum) values ($1, $2)", [
+        migration.version,
+        migration.checksum,
+      ]);
+      return true;
+    });
+  } catch (error) {
     throw new MigrationError(
       "migration_failed",
       `Migration ${migration.name} failed and was rolled back: ${error.message}`,
@@ -89,22 +136,24 @@ async function applyOne(client, migration) {
 // Returns the versions it applied; an up-to-date database returns [] and changes nothing.
 export async function migrate({ connectionString, directory = MIGRATIONS_DIR, log } = {}) {
   const migrations = await readMigrations(directory);
-  const client = new pg.Client(clientConfig(connectionString));
+  const config = clientConfig(connectionString);
+  refusePooledHost(config.connectionString);
+  const client = new pg.Client(config);
   await client.connect();
   try {
-    // Two migrate runs at once (a test run and a dev shell) take turns.
-    await client.query("select pg_advisory_lock($1)", [LOCK_KEY]);
-    await client.query(`create table if not exists schema_migrations (
-      version text primary key,
-      checksum text not null,
-      applied_at timestamptz not null default now()
-    )`);
+    await locked(client, () =>
+      client.query(`create table if not exists schema_migrations (
+        version text primary key,
+        checksum text not null,
+        applied_at timestamptz not null default now()
+      )`),
+    );
     const { rows } = await client.query("select version, checksum from schema_migrations");
     const applied = new Map(rows.map((row) => [row.version, row.checksum]));
     checkApplied(migrations, applied);
     const done = [];
     for (const migration of migrations.filter((item) => !applied.has(item.version))) {
-      await applyOne(client, migration);
+      if (!(await applyOne(client, migration))) continue;
       log?.(`applied ${migration.name}`);
       done.push(migration.version);
     }

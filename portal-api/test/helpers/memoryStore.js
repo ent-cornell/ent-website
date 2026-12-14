@@ -4,16 +4,25 @@
 // planImport), so it refuses what Postgres refuses with the same StoreError codes and details;
 // test/store/contract.test.js runs the same scenarios on both stores to keep them in step.
 // Records are copied in and out, so a handler can't change stored data by mutating what it got.
-import { COLLECTIONS } from "../../lib/schema.js";
+import { COLLECTIONS, SCHEMA } from "../../lib/schema.js";
 import { StoreError, invalid, lineageCycle, versionConflict } from "../../lib/store/errors.js";
 import { prepareWrite, recordNotFound } from "../../lib/store/records.js";
 import { isPlainObject } from "../../lib/store/sql.js";
 import { DEFS } from "../../lib/store/tables.js";
-import { IMPORT_ORDER, importError, planImport } from "../../lib/store/transfer.js";
+import { IMPORT_ORDER, INSERT_ONLY, importError, planImport } from "../../lib/store/transfer.js";
 import { supportMethods } from "./memorySupport.js";
 
 const clone = (value) => structuredClone(value);
 const UNIQUE = { people: ["email", "netid"], classes: ["name"] };
+// The fields that can hold "upload:<id>", per collection.
+const PHOTO_FIELDS = Object.fromEntries(
+  COLLECTIONS.map((collection) => [
+    collection,
+    Object.keys(SCHEMA[collection].fields).filter(
+      (name) => SCHEMA[collection].fields[name].type === "photo",
+    ),
+  ]),
+);
 
 // Postgres column → the field it holds, to turn prepareWrite's output back into fields.
 const COLUMN_FIELDS = Object.fromEntries(
@@ -60,11 +69,12 @@ function writtenValues(def, { columns = [], joins = [] }) {
   return values;
 }
 
-// The system dates and createdBy an import keeps; an existing record keeps its own creation.
+// The system dates and createdBy an import keeps; an existing record keeps its own creation
+// and review.
 function systemValues(system, { exists }) {
   return Object.fromEntries(
     system
-      .filter(({ key }) => !exists || (key !== "createdAt" && key !== "createdBy"))
+      .filter(({ key }) => !exists || !INSERT_ONLY.has(key))
       .map(({ key, value }) => [key, value instanceof Date ? value.toISOString() : value]),
   );
 }
@@ -192,6 +202,34 @@ export function createMemoryStore({ now = () => new Date() } = {}) {
     return row;
   }
 
+  // Synchronous, so accounts.createProfile can make a person with nothing awaited in between.
+  function createRecord(collection, record, { actor } = {}) {
+    const def = getDef(collection);
+    if (!isPlainObject(record)) throw invalid("Expected a record.", {});
+    const { id, ...fields } = record;
+    if (typeof id !== "string" || !def.idPattern.test(id)) {
+      throw invalid("The record id has the wrong format.", { field: "id" });
+    }
+    const write = prepareWrite(def, fields, { requireAll: true });
+    if (collection === "people" && fields.bigId === id) throw lineageCycle();
+    checkRefs(write.refs);
+    const values = writtenValues(def, write);
+    if (collection === "people") checkLineage(id, values.bigId);
+    return output(collection, insert(def, id, values, { actor }));
+  }
+
+  function reviewPerson(personId, { actor } = {}) {
+    const current = liveRow("people", personId);
+    const next = {
+      ...touch(current),
+      updatedBy: actor ?? null,
+      reviewedAt: iso(),
+      enrichedFields: [],
+    };
+    tables.people.set(personId, next);
+    return output("people", next);
+  }
+
   const records = {
     async list(collection, { includeDeleted = false } = {}) {
       getDef(collection);
@@ -206,19 +244,8 @@ export function createMemoryStore({ now = () => new Date() } = {}) {
       return row && (includeDeleted || !row.deletedAt) ? output(collection, row) : null;
     },
 
-    async create(collection, record, { actor } = {}) {
-      const def = getDef(collection);
-      if (!isPlainObject(record)) throw invalid("Expected a record.", {});
-      const { id, ...fields } = record;
-      if (typeof id !== "string" || !def.idPattern.test(id)) {
-        throw invalid("The record id has the wrong format.", { field: "id" });
-      }
-      const write = prepareWrite(def, fields, { requireAll: true });
-      if (collection === "people" && fields.bigId === id) throw lineageCycle();
-      checkRefs(write.refs);
-      const values = writtenValues(def, write);
-      if (collection === "people") checkLineage(id, values.bigId);
-      return output(collection, insert(def, id, values, { actor }));
+    async create(collection, record, options) {
+      return createRecord(collection, record, options);
     },
 
     async update(collection, id, patch, { actor, expectedVersion } = {}) {
@@ -280,7 +307,7 @@ export function createMemoryStore({ now = () => new Date() } = {}) {
   };
 
   const people = {
-    // Email first; hidden people still match, deleted people never do.
+    // Email first; hidden people still match, deleted people and enriched values never do.
     async findForSignIn({ email, netid } = {}) {
       const attempts = [
         ["email", email],
@@ -291,23 +318,18 @@ export function createMemoryStore({ now = () => new Date() } = {}) {
         const [person] = sorted(
           "people",
           (row) =>
-            !row.deletedAt && typeof row[field] === "string" && row[field].toLowerCase() === wanted,
+            !row.deletedAt &&
+            typeof row[field] === "string" &&
+            row[field].toLowerCase() === wanted &&
+            !(row.enrichedFields ?? []).includes(field),
         );
         if (person) return { person: output("people", person), matchedOn: field };
       }
       return null;
     },
 
-    async setReviewed(personId, { actor } = {}) {
-      const current = liveRow("people", personId);
-      const next = {
-        ...touch(current),
-        updatedBy: actor ?? null,
-        reviewedAt: iso(),
-        enrichedFields: [],
-      };
-      tables.people.set(personId, next);
-      return output("people", next);
+    async setReviewed(personId, options) {
+      return reviewPerson(personId, options);
     },
   };
 
@@ -359,28 +381,35 @@ export function createMemoryStore({ now = () => new Date() } = {}) {
     insert(def, row.id, values, { actor, system });
   }
 
+  // Records deleted here are skipped, as in transfer.js.
   function importRows(def, rows, actor) {
     const table = tables[def.collection];
     const existing = new Set(rows.map((row) => row.id).filter((id) => table.has(id)));
-    for (const row of rows) {
+    const written = rows.filter((row) => !table.get(row.id)?.deletedAt);
+    for (const row of written) {
       guarded(def.collection, row.id, () =>
         writeImported(def, row, { exists: existing.has(row.id), actor }),
       );
     }
     try {
       checkRefs(
-        rows.flatMap((row) => row.refs),
+        written.flatMap((row) => row.refs),
         { allowDeleted: true },
       );
     } catch (error) {
       throw importError(error, def.collection, error.details?.id);
     }
-    for (const row of rows) {
+    for (const row of written) {
       const joined = writtenValues(def, { joins: row.joins });
       table.set(row.id, { ...table.get(row.id), ...joined });
     }
-    const inserted = rows.filter((row) => !existing.has(row.id)).length;
-    return { inserted, updated: rows.length - inserted };
+    const inserted = written.filter((row) => !existing.has(row.id)).length;
+    const counts = {
+      inserted,
+      updated: written.length - inserted,
+      skipped: rows.length - written.length,
+    };
+    return { counts, written };
   }
 
   // Unhooks every big that changes, then sets the new ones, so the file's order can't make a
@@ -419,12 +448,13 @@ export function createMemoryStore({ now = () => new Date() } = {}) {
       const saved = clone(tables);
       try {
         const counts = Object.fromEntries(
-          COLLECTIONS.map((collection) => [collection, { inserted: 0, updated: 0 }]),
+          COLLECTIONS.map((collection) => [collection, { inserted: 0, updated: 0, skipped: 0 }]),
         );
         for (const collection of IMPORT_ORDER) {
           if (plan[collection].length === 0) continue;
-          counts[collection] = importRows(DEFS[collection], plan[collection], actor);
-          if (collection === "people") importBigs(plan.people);
+          const result = importRows(DEFS[collection], plan[collection], actor);
+          counts[collection] = result.counts;
+          if (collection === "people") importBigs(result.written);
         }
         return counts;
       } catch (error) {
@@ -451,11 +481,21 @@ export function createMemoryStore({ now = () => new Date() } = {}) {
     invites: new Map(),
     settings: new Map(),
     auditLog: [],
+    auditIds: 0,
     photos: new Map(),
     limits: new Map(),
     iso,
     now,
     checkLivePerson,
+    isLivePerson: (id) => Boolean(id && tables.people.get(id) && !tables.people.get(id).deletedAt),
+    createPerson: (record, options) => createRecord("people", record, options),
+    reviewPerson,
+    photoInUse: (id) =>
+      COLLECTIONS.some((collection) =>
+        [...tables[collection].values()].some((row) =>
+          PHOTO_FIELDS[collection].some((field) => row[field] === `upload:${id}`),
+        ),
+      ),
   };
 
   return {

@@ -338,6 +338,22 @@ describe("client IP", () => {
     expect(hash).toMatch(/^[0-9a-f]{32}$/);
     expect(hash).not.toBe(hashIp("other secret", "1.1.1.1"));
   });
+
+  it("hashes an IPv6 address by its /64, and an IPv4-mapped one as IPv4", () => {
+    const network = hashIp("secret", "2001:db8:1:2::1");
+    for (const same of [
+      "2001:db8:1:2::ffff",
+      "2001:0DB8:0001:0002:abcd:0:0:9",
+      "[2001:db8:1:2::7]",
+    ]) {
+      expect(hashIp("secret", same)).toBe(network);
+    }
+    expect(hashIp("secret", "2001:db8:1:3::1")).not.toBe(network);
+    expect(hashIp("secret", "fe80::1%en0")).toBe(hashIp("secret", "fe80::2"));
+    expect(hashIp("secret", "::ffff:203.0.113.7")).toBe(hashIp("secret", "203.0.113.7"));
+    expect(hashIp("secret", "203.0.113.7")).not.toBe(hashIp("secret", "203.0.113.8"));
+    expect(hashIp("secret", "local")).toMatch(/^[0-9a-f]{32}$/);
+  });
 });
 
 describe("store errors", () => {

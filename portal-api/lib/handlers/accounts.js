@@ -1,5 +1,7 @@
 // Google accounts (admins): GET /admin/accounts?status= and PATCH /admin/accounts/:id to approve,
-// disable, promote, link or unlink. Every change is audited.
+// disable, promote, link or unlink. Every change is audited. An account can't be put back to
+// pending: its next sign-in would check the roster and invites again and could undo that, so
+// holding someone back is "disabled".
 import { canChangeAccount } from "../access.js";
 import { conflict, forbidden, invalid, notFound, versionConflict } from "../http/errors.js";
 import { parseIfMatch } from "../http/request.js";
@@ -9,9 +11,10 @@ import { validateBody } from "../validate.js";
 import { requireLivePerson } from "./records.js";
 
 const STATUSES = ["pending", "active", "disabled"];
+const SETTABLE_STATUSES = ["active", "disabled"];
 
 const ACCOUNT_FIELDS = {
-  status: { type: "enum", required: true, options: STATUSES.map((value) => ({ value })) },
+  status: { type: "enum", required: true, options: SETTABLE_STATUSES.map((value) => ({ value })) },
   role: { type: "enum", required: true, options: [{ value: "member" }, { value: "admin" }] },
   personId: { type: "ref", of: "people" },
 };
@@ -49,10 +52,12 @@ async function applyChanges(ctx, target, values, expectedVersion) {
     account = await ctx.store.accounts.update(target.id, changes, { expectedVersion });
   }
   if (personId && personId !== account.personId) {
-    account = await ctx.store.accounts.linkPerson(target.id, personId);
+    account = await ctx.store.accounts.linkPerson(target.id, personId, { replace: true });
   }
   return account;
 }
+
+const isActiveAdmin = (account) => account.role === "admin" && account.status === "active";
 
 // PATCH /admin/accounts/:id { status?, role?, personId? } (optional If-Match: version)
 export async function updateAccount(ctx) {
@@ -69,6 +74,9 @@ export async function updateAccount(ctx) {
     throw versionConflict();
   }
   const account = await applyChanges(ctx, target, values, expectedVersion);
+  // An admin who is demoted or disabled takes back the invites they left open.
+  const lostAdmin = isActiveAdmin(target) && !isActiveAdmin(account);
+  const revokedInvites = lostAdmin ? await ctx.store.invites.revokeCreatedBy(account.id) : 0;
   await ctx.audit("account.update", {
     collection: "accounts",
     recordId: id,
@@ -76,6 +84,7 @@ export async function updateAccount(ctx) {
       changed: Object.keys(values),
       status: values.status ?? null,
       role: values.role ?? null,
+      revokedInvites,
     },
   });
   return { body: { account: serializeAccount(account, ctx.principal) } };

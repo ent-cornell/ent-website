@@ -38,6 +38,8 @@ export async function getRecord(ctx) {
   return { body: { item: serializeRecord(collection, record, ctx.principal) } };
 }
 
+// A member creating a person never sets its email or NetID (admin only): the roster matches
+// sign-ins against them. A member's own profile comes from POST /me/profile instead.
 export async function createRecord(ctx) {
   const { collection } = ctx.params;
   const values = validateRecord(collection, ctx.body, {
@@ -80,6 +82,7 @@ export async function patchRecord(ctx, collection, id) {
   const values = validateRecord(collection, ctx.body, {
     mode: "patch",
     isAdmin: isAdmin(ctx.principal),
+    ownProfile: collection === "people" && ctx.principal.account?.personId === existing.id,
   });
   const patch = confirmedByOwner(ctx, collection, existing, values);
   const item = await ctx.store.update(collection, id, patch, {

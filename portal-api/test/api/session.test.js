@@ -5,6 +5,7 @@ import {
   clearSessionCookie,
   createSessionPayload,
   issueSession,
+  passwordStamp,
   signSession,
   verifySession,
 } from "../../lib/auth/session.js";
@@ -18,6 +19,20 @@ import {
 } from "../helpers/app.js";
 
 const NOW = new Date("2026-12-13T15:00:00.000Z");
+
+// The known-browser cookie a login sets, ready for a Cookie header.
+const knownCookieFrom = (result) =>
+  result.headers
+    .getSetCookie()
+    .find((line) => line.startsWith("ent_portal_known="))
+    .split(";")[0];
+
+// What a flood of failed logins from many addresses leaves behind.
+async function fillGlobalLoginBudget(app) {
+  for (let attempt = 0; attempt < 300; attempt += 1) {
+    await app.store.rateLimit.hit("login:global", { windowSeconds: 900, max: 300 });
+  }
+}
 const SECRET = "another-secret-for-session-tests-0123456789";
 const later = (seconds) => new Date(NOW.getTime() + seconds * 1000);
 
@@ -66,6 +81,17 @@ describe("password hashes", () => {
     }
     expect(await verifyPassword(undefined, good)).toBe(false);
   });
+
+  it("refuse parameters scrypt can't run within its 64 MiB, instead of failing every login", async () => {
+    const [, , , , salt, key] = (await hashPassword("pw", TEST_SCRYPT)).split(":");
+    // 128·r·(N+2) + 128·r·p bytes: just over 64 MiB for both.
+    for (const params of ["65536:8:1", "32768:16:1"]) {
+      const stored = `scrypt:${params}:${salt}:${key}`;
+      expect(parsePasswordHash(stored)).toBeNull();
+      expect(await verifyPassword("pw", stored)).toBe(false);
+    }
+    expect(parsePasswordHash(`scrypt:65536:7:1:${salt}:${key}`)).not.toBeNull();
+  });
 });
 
 describe("session tokens", () => {
@@ -85,6 +111,31 @@ describe("session tokens", () => {
     });
     const check = verifySession(signSession(account, SECRET), SECRET, { now: NOW, epoch: 0 });
     expect(check).toEqual({ valid: true, payload: account });
+  });
+
+  it("stamp the shared passwords' sessions with their hash, never an account's", () => {
+    const pw = passwordStamp(SECRET, "scrypt:1024:8:1:salt:hash");
+    expect(pw).toMatch(/^[0-9a-f]{16}$/);
+    expect(passwordStamp(SECRET, "scrypt:1024:8:1:salt:other")).not.toBe(pw);
+    expect(passwordStamp("x".repeat(40), "scrypt:1024:8:1:salt:hash")).not.toBe(pw);
+
+    const stamped = payload("password", { pw });
+    expect(stamped.pw).toBe(pw);
+    expect(verifySession(signSession(stamped, SECRET), SECRET, { now: NOW, epoch: 0 })).toEqual({
+      valid: true,
+      payload: stamped,
+    });
+    const account = payload("account", { accountId: "a_0123456789", pw });
+    expect(account).not.toHaveProperty("pw");
+    for (const bad of [
+      { ...stamped, pw: "not-a-stamp" },
+      { ...stamped, pw: pw.toUpperCase() },
+      { ...account, pw },
+    ]) {
+      expect(verifySession(signSession(bad, SECRET), SECRET, { now: NOW, epoch: 0 }).valid).toBe(
+        false,
+      );
+    }
   });
 
   it("expire after 30 days, or 12 hours for the admin password", () => {
@@ -229,12 +280,40 @@ describe("password sign-in", () => {
 
   it("prefers the hash saved from the admin page over the environment", async () => {
     const app = await createTestApp();
+    const before = await app.login(BROTHER_PASSWORD);
     await app.store.settings.set({ passwordHash: await hashPassword("rotated pass", TEST_SCRYPT) });
+    // A session from the old password ends with it, epoch or not.
+    expect((await app.call("GET", "people", { cookie: before })).status).toBe(401);
     expect(
       (await app.call("POST", "auth/login", { body: { password: "rotated pass" } })).status,
     ).toBe(200);
     const old = await app.call("POST", "auth/login", { body: { password: BROTHER_PASSWORD } });
     expect(old.status).toBe(401);
+  });
+
+  it("signs out sessions of a password rotated in the environment", async () => {
+    const first = await createTestApp();
+    const brother = await first.login(BROTHER_PASSWORD);
+    const admin = await first.login(ADMIN_PASSWORD);
+    // A redeploy with a new PORTAL_PASSWORD_HASH, on the same database and session secret.
+    const rotated = await hashPassword("a rotated brother password", TEST_SCRYPT);
+    const second = await createTestApp({
+      env: { PORTAL_PASSWORD_HASH: rotated },
+      store: first.store,
+    });
+    const old = await second.call("GET", "people", { cookie: brother });
+    expect(old.status).toBe(401);
+    expect(old.headers.getSetCookie()[0]).toContain("Max-Age=0");
+    // The admin password didn't change, so its sessions stay.
+    expect((await second.call("GET", "people", { cookie: admin })).status).toBe(200);
+    const fresh = await second.login("a rotated brother password");
+    expect((await second.call("GET", "people", { cookie: fresh })).status).toBe(200);
+    // Without a password at all, no password session holds.
+    const none = await createTestApp({
+      env: { PORTAL_PASSWORD_HASH: undefined },
+      store: first.store,
+    });
+    expect((await none.call("GET", "people", { cookie: fresh })).status).toBe(401);
   });
 
   it("signs out with a cookie that expires at once", async () => {
@@ -336,16 +415,125 @@ describe("rate limits", () => {
     }
   });
 
+  it("cap every login from one address at 30 per 15 minutes, right passwords included", async () => {
+    const app = await createTestApp();
+    const headers = { "X-Real-IP": "203.0.113.10" };
+    const login = () =>
+      app.call("POST", "auth/login", { headers, body: { password: BROTHER_PASSWORD } });
+    for (let attempt = 0; attempt < 30; attempt += 1) expect((await login()).status).toBe(200);
+    const blocked = await login();
+    expect(blocked.status).toBe(429);
+    expect(Number(blocked.headers.get("retry-after"))).toBeGreaterThan(0);
+    app.advance(901);
+    expect((await login()).status).toBe(200);
+  });
+
+  it("count every address of an IPv6 /64 as one", async () => {
+    const app = await createTestApp();
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      const result = await app.call("POST", "auth/login", {
+        headers: { "X-Real-IP": `2001:db8:1:2::${attempt + 1}` },
+        body: { password: "nope" },
+      });
+      expect(result.status).toBe(401);
+    }
+    const sameNetwork = await app.call("POST", "auth/login", {
+      headers: { "X-Real-IP": "2001:0db8:0001:0002:ffff:0:0:1" },
+      body: { password: BROTHER_PASSWORD },
+    });
+    expect(sameNetwork.status).toBe(429);
+    const nextNetwork = await app.call("POST", "auth/login", {
+      headers: { "X-Real-IP": "2001:db8:1:3::1" },
+      body: { password: BROTHER_PASSWORD },
+    });
+    expect(nextNetwork.status).toBe(200);
+  });
+
   it("cap failed logins across all addresses at 300 per 15 minutes", async () => {
     const app = await createTestApp();
-    for (let attempt = 0; attempt < 300; attempt += 1) {
-      await app.store.rateLimit.hit("login:global", { windowSeconds: 900, max: 300 });
-    }
+    await fillGlobalLoginBudget(app);
     const result = await app.call("POST", "auth/login", {
       headers: { "X-Real-IP": "192.0.2.50" },
       body: { password: BROTHER_PASSWORD },
     });
     expect(result.status).toBe(429);
+  });
+
+  it("let a browser that signed in with the current password past a flood of guesses", async () => {
+    const app = await createTestApp();
+    const login = (password, { ip, cookie } = {}) =>
+      app.call("POST", "auth/login", { headers: { "X-Real-IP": ip }, cookie, body: { password } });
+    const brother = await login(BROTHER_PASSWORD, { ip: "192.0.2.91" });
+    const admin = await login(ADMIN_PASSWORD, { ip: "192.0.2.92" });
+    expect(brother.headers.getSetCookie()[1]).toMatch(
+      /^ent_portal_known=[\w-]+\.[\w-]{43}; Path=\/api\/portal\/auth\/login; Max-Age=31536000; HttpOnly; Secure; SameSite=Strict$/,
+    );
+    const knownBrother = knownCookieFrom(brother);
+    const knownAdmin = knownCookieFrom(admin);
+    await fillGlobalLoginBudget(app);
+
+    // A browser that never signed in waits out the window, whatever it sends.
+    expect((await login(BROTHER_PASSWORD, { ip: "192.0.2.93" })).status).toBe(429);
+    // One that did gets in with the password it proved, from any address...
+    expect((await login(BROTHER_PASSWORD, { ip: "192.0.2.94", cookie: knownBrother })).status).toBe(
+      200,
+    );
+    // ...while its guesses at the admin password still need the global budget.
+    expect((await login(ADMIN_PASSWORD, { ip: "192.0.2.95", cookie: knownBrother })).status).toBe(
+      429,
+    );
+    expect((await login("a guess", { ip: "192.0.2.96", cookie: knownBrother })).status).toBe(429);
+    // An admin browser counts as knowing both passwords.
+    expect((await login(ADMIN_PASSWORD, { ip: "192.0.2.97", cookie: knownAdmin })).status).toBe(
+      200,
+    );
+    expect((await login(BROTHER_PASSWORD, { ip: "192.0.2.98", cookie: knownAdmin })).status).toBe(
+      200,
+    );
+    expect((await login("a typo", { ip: "192.0.2.99", cookie: knownAdmin })).status).toBe(401);
+    // Their sign-ins gave the flood nothing back.
+    expect((await login(BROTHER_PASSWORD, { ip: "192.0.2.100" })).status).toBe(429);
+  });
+
+  it("stop counting a browser as known once its password changes", async () => {
+    const first = await createTestApp();
+    const signedIn = await first.call("POST", "auth/login", {
+      headers: { "X-Real-IP": "192.0.2.101" },
+      body: { password: BROTHER_PASSWORD },
+    });
+    const known = knownCookieFrom(signedIn);
+    // A redeploy with a new brother password, on the same database and session secret.
+    const rotated = await hashPassword("a rotated brother password", TEST_SCRYPT);
+    const second = await createTestApp({
+      env: { PORTAL_PASSWORD_HASH: rotated },
+      store: first.store,
+    });
+    await fillGlobalLoginBudget(second);
+    const result = await second.call("POST", "auth/login", {
+      headers: { "X-Real-IP": "192.0.2.102" },
+      cookie: known,
+      body: { password: "a rotated brother password" },
+    });
+    expect(result.status).toBe(429);
+  });
+
+  it("never take a known-browser cookie for a session, nor a session for one", async () => {
+    const app = await createTestApp();
+    const signedIn = await app.call("POST", "auth/login", {
+      headers: { "X-Real-IP": "192.0.2.103" },
+      body: { password: ADMIN_PASSWORD },
+    });
+    const knownToken = knownCookieFrom(signedIn).split("=")[1];
+    const sessionToken = signedIn.cookie.split("=")[1];
+    const asSession = await app.call("GET", "people", { cookie: `ent_portal=${knownToken}` });
+    expect(asSession.status).toBe(401);
+    await fillGlobalLoginBudget(app);
+    const asKnown = await app.call("POST", "auth/login", {
+      headers: { "X-Real-IP": "192.0.2.104" },
+      cookie: `ent_portal_known=${sessionToken}`,
+      body: { password: ADMIN_PASSWORD },
+    });
+    expect(asKnown.status).toBe(429);
   });
 
   it("limit invite checks to 30 per 15 minutes per address", async () => {

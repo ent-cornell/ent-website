@@ -1,9 +1,14 @@
 // npm run db:seed -- <file.json>: imports an export-shaped file ({ "collections": { ... } })
 // into DATABASE_URL (by default the local container), upserting by id in one transaction.
-// Prints counts only: the file holds member data, so no record or value is ever echoed.
+// Every record gets the checks POST /admin/import runs (types, lengths, options), so a seed
+// can't store what the portal would refuse; unlike that import, a backup's deleted records
+// and their deletedAt are kept, so it comes back whole. Records deleted in the database are
+// left alone and counted as skipped. Prints counts only: the file holds member data, so no
+// record or value is ever echoed.
 import { readFile } from "node:fs/promises";
 import { createStore } from "../lib/store/index.js";
 import { resolveConnectionString } from "../lib/store/pool.js";
+import { validateImport } from "../lib/validate.js";
 import { describeTarget, out, printCounts, reportError, resolveUserPath } from "./cli.js";
 
 const ACTOR = "db:seed";
@@ -29,15 +34,22 @@ async function readExport(path) {
   return data.collections;
 }
 
+function describeCounts({ inserted, updated, skipped }) {
+  const kept = skipped > 0 ? `, ${skipped} skipped (deleted in the database)` : "";
+  return `${inserted} inserted, ${updated} updated${kept}`;
+}
+
 async function main(file) {
-  const collections = await readExport(resolveUserPath(file));
+  const { collections } = validateImport(await readExport(resolveUserPath(file)), {
+    keepDeleted: true,
+  });
   const url = resolveConnectionString();
   out(`Importing into ${describeTarget(url)}`);
   const store = createStore({ connectionString: url });
   try {
     const counts = await store.importCollections(collections, { actor: ACTOR });
     await store.audit.append({ actor: ACTOR, action: "import", details: { counts } });
-    printCounts(counts, ({ inserted, updated }) => `${inserted} inserted, ${updated} updated`);
+    printCounts(counts, describeCounts);
   } finally {
     await store.close();
   }

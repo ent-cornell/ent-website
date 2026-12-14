@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { LIMITS } from "../../lib/schema.js";
-import { testDatabase } from "./helpers.js";
+import { minimal, testDatabase } from "./helpers.js";
 
 const db = testDatabase();
 
@@ -70,6 +70,28 @@ describe("settings", () => {
     expect(bumps.sort((a, b) => a - b)).toEqual([3, 4, 5, 6, 7]);
     expect((await store.settings.get()).sessionEpoch).toBe(7);
   });
+
+  it("rotates a password and the session epoch in one transaction", async () => {
+    const { store } = db;
+    expect(await store.settings.rotatePassword("brother", "scrypt:new", { actor: "Admin" })).toBe(
+      1,
+    );
+    expect(await store.settings.rotatePassword("admin", "scrypt:admin")).toBe(2);
+    expect(await store.settings.get()).toMatchObject({
+      passwordHash: "scrypt:new",
+      adminPasswordHash: "scrypt:admin",
+      sessionEpoch: 2,
+    });
+    // When the epoch can't be bumped, the new hash isn't kept either.
+    await db.sql.query(`update settings set value = '"broken"' where key = 'session_epoch'`);
+    await expect(store.settings.rotatePassword("brother", "scrypt:lost")).rejects.toMatchObject({
+      code: "invalid",
+    });
+    const { rows } = await db.sql.query(
+      "select value #>> '{}' as hash from settings where key = 'password_hash'",
+    );
+    expect(rows[0].hash).toBe("scrypt:new");
+  });
 });
 
 describe("audit", () => {
@@ -112,6 +134,21 @@ describe("audit", () => {
     expect(await store.audit.list({ limit: 100_000 })).toHaveLength(3);
   });
 
+  it("drops sign-in entries older than 180 days when it adds one, and keeps the rest", async () => {
+    const { store } = db;
+    await db.sql.query(
+      `insert into audit_log (at, action) values
+         (now() - interval '181 days', 'auth.login'),
+         (now() - interval '181 days', 'record.update'),
+         (now() - interval '179 days', 'auth.google')`,
+    );
+    await store.audit.append({ action: "record.create" });
+    expect(await store.audit.list()).toHaveLength(4);
+    await store.audit.append({ action: "auth.login" });
+    const actions = (await store.audit.list()).map((entry) => entry.action);
+    expect(actions.sort()).toEqual(["auth.google", "auth.login", "record.create", "record.update"]);
+  });
+
   it("needs an action and refuses unknown fields", async () => {
     const { store } = db;
     await expect(store.audit.append({ actor: "x" })).rejects.toMatchObject({
@@ -148,6 +185,30 @@ describe("photos", () => {
     const arrayBuffer = new Uint8Array([0x52, 0x49, 0x46, 0x46]).buffer;
     await store.photos.put({ id: fromArrayBuffer, contentType: "image/webp", bytes: arrayBuffer });
     expect((await store.photos.get(fromArrayBuffer)).bytes).toEqual(Buffer.from(arrayBuffer));
+  });
+
+  it("prunes uploads over a day old that no record uses, deleted records included", async () => {
+    const { store } = db;
+    const bytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
+    const [onPerson, onDeleted, unused, recent] = [photoId(), photoId(), photoId(), photoId()];
+    for (const id of [onPerson, onDeleted, unused, recent]) {
+      await store.photos.put({ id, contentType: "image/png", bytes });
+    }
+    await db.sql.query(
+      "update photos set created_at = now() - interval '25 hours' where id <> $1",
+      [recent],
+    );
+    await store.create("people", minimal("people", { photo: `upload:${onPerson}` }));
+    const venture = await store.create(
+      "ventures",
+      minimal("ventures", { logo: `upload:${onDeleted}` }),
+    );
+    await store.softDelete("ventures", venture.id);
+    expect(await store.photos.prune()).toBe(1);
+    expect(await store.photos.get(unused)).toBeNull();
+    for (const id of [onPerson, onDeleted, recent])
+      expect(await store.photos.get(id)).not.toBeNull();
+    expect(await store.photos.prune()).toBe(0);
   });
 
   it("refuses bad ids, types, sizes and duplicates", async () => {
@@ -255,12 +316,29 @@ describe("rateLimit", () => {
     expect(results.filter((result) => result.allowed)).toHaveLength(5);
   });
 
+  it("deletes rows whose window ended days ago whenever a new window starts", async () => {
+    const { store } = db;
+    await db.sql.query(
+      `insert into rate_limits (key, window_start, count) values
+         ('login:old', now() - interval '3 days', 9),
+         ('photo:recent', now() - interval '1 day', 9)`,
+    );
+    await store.rateLimit.hit("login:ip4", options);
+    await store.rateLimit.hit("login:ip4", options);
+    const { rows } = await db.sql.query("select key from rate_limits order by key");
+    expect(rows.map((row) => row.key)).toEqual(["login:ip4", "photo:recent"]);
+  });
+
   it("refuses a bad window or max", async () => {
     const { store } = db;
     await expect(store.rateLimit.hit("k", { windowSeconds: 0, max: 1 })).rejects.toMatchObject({
       code: "invalid",
       details: { field: "windowSeconds" },
     });
+    // Rows are kept two days, so a window is a day at most.
+    await expect(store.rateLimit.hit("k", { windowSeconds: 86_401, max: 1 })).rejects.toMatchObject(
+      { code: "invalid", details: { field: "windowSeconds" } },
+    );
     await expect(store.rateLimit.hit("k", { windowSeconds: 60 })).rejects.toMatchObject({
       code: "invalid",
       details: { field: "max" },

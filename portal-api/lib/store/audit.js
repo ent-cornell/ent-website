@@ -1,5 +1,7 @@
 // The audit log: append-only, read newest first. Entries name fields, never their values
-// (details.changed lists field names), and carry a hashed IP, never the address.
+// (details.changed lists field names), and carry a hashed IP, never the address. Sign-in
+// entries (auth.*) are kept 180 days: appending one deletes those older. Changes to records,
+// accounts and settings are kept.
 import { invalid } from "./errors.js";
 import { isPlainObject, iso, unknownKeys } from "./sql.js";
 
@@ -49,6 +51,11 @@ export function auditMethods(ctx) {
        values ($1, $2, $3, $4, $5, $6, $7, $8::jsonb) returning ${FIELDS}`,
       entryValues(entry),
     );
+    if (entry.action.startsWith("auth.")) {
+      await ctx.query(
+        "delete from audit_log where action like 'auth.%' and at < now() - interval '180 days'",
+      );
+    }
     return toEntry(rows[0]);
   }
 

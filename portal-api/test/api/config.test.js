@@ -60,6 +60,34 @@ describe("loadConfig", () => {
     expect(config.allowedOrigins).toEqual(["https://www.entcornell.com", "https://entcornell.com"]);
   });
 
+  it("needs TLS with a checked certificate to a database on another machine on Vercel", async () => {
+    const onVercel = async (url) =>
+      loadConfig(await testEnv({ VERCEL: "1", DATABASE_URL: url })).errors;
+    const remote = "postgres://user:pw@db.example.com:5432/ent";
+    for (const unsafe of [
+      remote,
+      `${remote}?sslmode=disable`,
+      `${remote}?sslmode=allow`,
+      `${remote}?sslmode=no-verify`,
+      "not a connection string",
+    ]) {
+      expect(await onVercel(unsafe)).toEqual(["DATABASE_URL"]);
+    }
+    // pg checks the certificate for prefer and require too.
+    for (const safe of [
+      `${remote}?sslmode=require`,
+      `${remote}?sslmode=verify-full&channel_binding=require`,
+      `${remote}?sslmode=prefer`,
+      `${remote}?ssl=true`,
+      "postgres://user:pw@127.0.0.1:5432/ent",
+      "postgres://user:pw@localhost/ent",
+    ]) {
+      expect(await onVercel(safe)).toEqual([]);
+    }
+    // Off Vercel the local container needs no TLS.
+    expect(loadConfig(await testEnv({ DATABASE_URL: remote })).errors).toEqual([]);
+  });
+
   it("refuses a short secret, malformed hashes and a bad public URL", async () => {
     const env = await testEnv({
       PORTAL_SESSION_SECRET: "too-short",

@@ -43,7 +43,10 @@ describe("verifyGoogleIdToken", () => {
       email: "brother@example.com",
       name: "A Brother",
       picture: "https://lh3.example/p",
+      hd: null,
     });
+    const workspace = await verify(await google.idToken({ ...claims, hd: "cornell.edu" }));
+    expect(workspace.hd).toBe("cornell.edu");
   });
 
   it("accepts both of Google's issuer spellings", async () => {
@@ -157,7 +160,7 @@ describe("Google sign-in decisions", () => {
   it("links a roster email to an active member account", async () => {
     const { app, signIn } = await signInApp();
     const person = await app.addPerson({ name: "Roster Brother", email: "roster@example.com" });
-    const result = await signIn({ sub: "g-1", email: "Roster@Example.com" });
+    const result = await signIn({ sub: "g-1", email: "Roster@Example.com", hd: "example.com" });
     expect(result.status).toBe(200);
     expect(result.json).toMatchObject({
       authenticated: true,
@@ -176,7 +179,7 @@ describe("Google sign-in decisions", () => {
   it("matches a Cornell address by NetID", async () => {
     const { app, signIn } = await signInApp();
     const person = await app.addPerson({ netid: "abc123", email: "personal@example.com" });
-    const result = await signIn({ sub: "g-2", email: "abc123@cornell.edu" });
+    const result = await signIn({ sub: "g-2", email: "abc123@cornell.edu", hd: "cornell.edu" });
     expect(result.json.account).toMatchObject({ personId: person.id, verifiedVia: "roster_netid" });
     expect(result.json.status).toBe("active");
   });
@@ -192,7 +195,7 @@ describe("Google sign-in decisions", () => {
     const { app, signIn } = await signInApp();
     const person = await app.addPerson({ email: "taken@example.com" });
     await app.addAccount({ personId: person.id });
-    const result = await signIn({ sub: "g-4", email: "taken@example.com" });
+    const result = await signIn({ sub: "g-4", email: "taken@example.com", hd: "example.com" });
     expect(result.json).toMatchObject({
       status: "pending",
       decision: "roster_taken",
@@ -277,10 +280,11 @@ describe("Google sign-in decisions", () => {
 
   it("activates a pending account once the roster knows its email", async () => {
     const { app, signIn } = await signInApp();
-    const first = await signIn({ sub: "g-9", email: "later@example.com" });
+    const identity = { sub: "g-9", email: "later@example.com", hd: "example.com" };
+    const first = await signIn(identity);
     expect(first.json.status).toBe("pending");
     const person = await app.addPerson({ email: "later@example.com" });
-    const second = await signIn({ sub: "g-9", email: "later@example.com" });
+    const second = await signIn(identity);
     expect(second.json).toMatchObject({
       status: "active",
       decision: "roster",
@@ -291,8 +295,9 @@ describe("Google sign-in decisions", () => {
   it("refreshes an existing account's details", async () => {
     const { app, signIn } = await signInApp();
     const person = await app.addPerson({ email: "same@example.com" });
-    await signIn({ sub: "g-10", email: "same@example.com", name: "Old Name" });
-    const again = await signIn({ sub: "g-10", email: "same@example.com", name: "New Name" });
+    const identity = { sub: "g-10", email: "same@example.com", hd: "example.com" };
+    await signIn({ ...identity, name: "Old Name" });
+    const again = await signIn({ ...identity, name: "New Name" });
     expect(again.json).toMatchObject({ decision: "existing", account: { name: "New Name" } });
     expect(again.json.account.personId).toBe(person.id);
     expect(again.json.account.lastLoginAt).toBe(app.now().toISOString());
@@ -335,7 +340,11 @@ describe("Google sign-in decisions", () => {
   it("audits every decision without the token", async () => {
     const { app } = await signInApp();
     await app.addPerson({ email: "audited@example.com" });
-    const credential = await app.google.tokenFor({ sub: "g-12", email: "audited@example.com" });
+    const credential = await app.google.tokenFor({
+      sub: "g-12",
+      email: "audited@example.com",
+      hd: "example.com",
+    });
     await app.call("POST", "auth/google", { body: { credential } });
     await app.call("POST", "auth/google", { body: { credential: "garbage" } });
     const entries = await app.store.audit.list();
@@ -345,5 +354,82 @@ describe("Google sign-in decisions", () => {
     expect(text).not.toContain(credential.split(".")[1]);
     expect(entries[1]).toMatchObject({ action: "auth.google", role: "member" });
     expect(entries[1].ipHash).toMatch(/^[0-9a-f]{32}$/);
+  });
+
+  it("matches the roster only for an address Google hosts", async () => {
+    const { app, signIn, invite } = await signInApp();
+    const elsewhere = await app.addPerson({ email: "brother@school.example" });
+    const gmail = await app.addPerson({ email: "brother@gmail.com" });
+
+    // Any address can back a Google account; without hd, Google doesn't vouch for it today.
+    const outside = { sub: "g-13", email: "brother@school.example" };
+    const first = await signIn(outside);
+    expect(first.json).toMatchObject({
+      status: "pending",
+      decision: "roster_unconfirmed",
+      account: { personId: null, requestNote: "on the roster, but Google doesn't host this email" },
+    });
+    // Signing in again doesn't change that; an invite or an admin does.
+    expect((await signIn(outside)).json).toMatchObject({ status: "pending", decision: "pending" });
+    const { token } = await invite({ personId: elsewhere.id });
+    const invited = await signIn(outside, { invite: token });
+    expect(invited.json).toMatchObject({
+      status: "active",
+      account: { personId: elsewhere.id, verifiedVia: "invite" },
+    });
+
+    const hosted = await signIn({ sub: "g-14", email: "Brother@gmail.com" });
+    expect(hosted.json).toMatchObject({
+      status: "active",
+      decision: "roster",
+      account: { personId: gmail.id },
+    });
+  });
+
+  it("limit sign-ins that end without a session to 30 per 15 minutes per address", async () => {
+    const { app } = await signInApp();
+    const headers = { "X-Real-IP": "192.0.2.70" };
+    const member = await app.google.tokenFor({ sub: "g-15", email: "member@gmail.com" });
+    await app.addPerson({ email: "member@gmail.com" });
+    for (let attempt = 0; attempt < 40; attempt += 1) {
+      const result = await app.call("POST", "auth/google", {
+        headers,
+        body: { credential: member },
+      });
+      expect(result.json.status).toBe("active");
+    }
+    for (let attempt = 0; attempt < 30; attempt += 1) {
+      const bad = await app.call("POST", "auth/google", { headers, body: { credential: "x" } });
+      expect(bad.status).toBe(401);
+    }
+    const blocked = await app.call("POST", "auth/google", {
+      headers,
+      body: { credential: member },
+    });
+    expect(blocked.status).toBe(429);
+    expect(Number(blocked.headers.get("retry-after"))).toBeGreaterThan(0);
+    const other = await app.call("POST", "auth/google", {
+      headers: { "X-Real-IP": "192.0.2.71" },
+      body: { credential: member },
+    });
+    expect(other.status).toBe(200);
+  });
+
+  it("audit only the first rejected token of each 15 minutes", async () => {
+    const { app } = await signInApp();
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      await app.call("POST", "auth/google", {
+        headers: { "X-Real-IP": `192.0.2.${80 + attempt}` },
+        body: { credential: "garbage" },
+      });
+    }
+    const rejected = () =>
+      app.store.audit
+        .list()
+        .then((entries) => entries.filter((entry) => entry.details.decision === "rejected"));
+    expect(await rejected()).toHaveLength(1);
+    app.advance(901);
+    await app.call("POST", "auth/google", { body: { credential: "garbage" } });
+    expect(await rejected()).toHaveLength(2);
   });
 });

@@ -3,8 +3,9 @@
 // a score comes with a reason naming the shared item, so the result explains itself.
 //
 // People score:  industries in common 3 each, interests 3, founders of ventures in the same
-// category 2, their openTo answering what my lookingFor asks for 2, skills 1, same college 1,
-// a major in common 1, an alum open to mentoring an active brother 1, same family 0.5.
+// category 2, their openTo answering what my lookingFor asks for 2, skills 1, what they study
+// 1 (the same college or any major in common, counted once), an alum open to mentoring an
+// active brother 1, same family 0.5.
 // Contacts score: tags matching my industries or interests 3 (venture categories 2, skills 1),
 // canHelpWith answering my lookingFor 2, a category that fits what I'm looking for 2.
 // Hidden and deleted people, the person themselves and contacts marked doNotContact never
@@ -18,8 +19,7 @@ export const WEIGHTS = {
   venture: 2,
   goal: 2,
   skill: 1,
-  college: 1,
-  major: 1,
+  studies: 1,
   mentoring: 1,
   family: 0.5,
   contactTopic: 2,
@@ -138,6 +138,18 @@ function ventureCategories(ventures) {
   return byPerson;
 }
 
+// Own keys only: an answer like "constructor" must not reach Object.prototype.
+const lookup = (table, key) => (Object.hasOwn(table, key) ? table[key] : []);
+
+// The reason two people's studies match, naming what matched, or null.
+function studiesReason(me, other) {
+  const college = norm(me.college) && norm(me.college) === norm(other.college);
+  const both = shared(majors(me.majors), majors(other.majors)).join(", ");
+  if (college && both) return `Same college (${me.college.trim()}), both study ${both}`;
+  if (college) return `Same college: ${me.college.trim()}`;
+  return both ? `Both study ${both}` : null;
+}
+
 class Score {
   constructor() {
     this.score = 0;
@@ -164,18 +176,14 @@ function scorePerson(me, other, context) {
     result.add(WEIGHTS.venture, `Both founded ${category} ventures`);
   }
   for (const value of other.openTo ?? []) {
-    const helps = (OPEN_TO_GOALS[value] ?? []).some((goal) => context.myGoals.includes(goal));
+    const helps = lookup(OPEN_TO_GOALS, value).some((goal) => context.myGoals.includes(goal));
     if (helps) result.add(WEIGHTS.goal, `Open to ${optionLabel(OPEN_TO, value).toLowerCase()}`);
   }
   for (const item of shared(me.skills, other.skills)) {
     result.add(WEIGHTS.skill, `Both skilled in ${item}`);
   }
-  if (norm(me.college) && norm(me.college) === norm(other.college)) {
-    result.add(WEIGHTS.college, `Same college: ${me.college.trim()}`);
-  }
-  for (const major of shared(majors(me.majors), majors(other.majors))) {
-    result.add(WEIGHTS.major, `Both study ${major}`);
-  }
+  const studies = studiesReason(me, other);
+  if (studies) result.add(WEIGHTS.studies, studies);
   const mentors =
     other.status === "alumni" &&
     ACTIVE_STATUSES.has(me.status) &&
@@ -204,7 +212,7 @@ function scoreContact(me, contact, context) {
       result.add(WEIGHTS.contactTopic, `Can help with ${GOALS[goal].label}`);
     }
   }
-  const fits = (CATEGORY_GOALS[contact.category] ?? []).filter((goal) =>
+  const fits = lookup(CATEGORY_GOALS, contact.category).filter((goal) =>
     context.myGoals.includes(goal),
   );
   if (fits.length > 0) {

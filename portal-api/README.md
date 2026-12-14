@@ -117,59 +117,62 @@ lints, formats and dead-code-checks this folder but leaves its tests to that job
 
 ## Configuration
 
-| Variable                     | Needed             | What it is                                                                                                                                                                            |
-| ---------------------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`               | production         | Postgres connection string. Locally it defaults to the container, `postgres://ent:ent@127.0.0.1:5433/ent_portal`. Hosted databases usually need `?sslmode=require`.                   |
-| `PORTAL_SESSION_SECRET`      | production         | At least 32 random bytes that sign session cookies (`openssl rand -base64 48`). Changing it signs everyone out.                                                                       |
-| `PORTAL_PASSWORD_HASH`       | production         | scrypt hash of the shared brother password, from `npm run hash-password`.                                                                                                             |
-| `PORTAL_ADMIN_PASSWORD_HASH` | optional           | scrypt hash of the break-glass admin password.                                                                                                                                        |
-| `GOOGLE_CLIENT_ID`           | for Google sign-in | The OAuth web client id ([setup](#set-up-google-sign-in)). Without it, `POST /auth/google` answers `503 google_not_configured`.                                                       |
-| `PORTAL_ALLOWED_ORIGINS`     | optional           | Comma-separated origins allowed to write. Default `https://www.entcornell.com` and `https://entcornell.com`, plus `http://localhost:3000` and `http://127.0.0.1:3000` outside Vercel. |
-| `PORTAL_PUBLIC_URL`          | optional           | The site's address, used in invite links. Default `https://www.entcornell.com`.                                                                                                       |
-| `PORT`, `HOST`               | local only         | Where `npm run dev` listens. Default `3001` on `127.0.0.1`.                                                                                                                           |
-| `TEST_DATABASE_URL`          | tests only         | Where the tests run. The database name must end in `_test`.                                                                                                                           |
+| Variable                     | Needed             | What it is                                                                                                                                                                                                                 |
+| ---------------------------- | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`               | production         | Postgres connection string. Locally it defaults to the container, `postgres://ent:ent@127.0.0.1:5433/ent_portal`. On Vercel it must ask for TLS (`?sslmode=require` or `verify-full`) unless the host is the same machine. |
+| `PORTAL_SESSION_SECRET`      | production         | At least 32 random bytes that sign session cookies (`openssl rand -base64 48`). Changing it signs everyone out.                                                                                                            |
+| `PORTAL_PASSWORD_HASH`       | production         | scrypt hash of the shared brother password, from `npm run hash-password`.                                                                                                                                                  |
+| `PORTAL_ADMIN_PASSWORD_HASH` | optional           | scrypt hash of the break-glass admin password.                                                                                                                                                                             |
+| `GOOGLE_CLIENT_ID`           | for Google sign-in | The OAuth web client id ([setup](#set-up-google-sign-in)). Without it, `POST /auth/google` answers `503 google_not_configured`.                                                                                            |
+| `PORTAL_ALLOWED_ORIGINS`     | optional           | Comma-separated origins allowed to write. Default `https://www.entcornell.com` and `https://entcornell.com`, plus `http://localhost:3000` and `http://127.0.0.1:3000` outside Vercel.                                      |
+| `PORTAL_PUBLIC_URL`          | optional           | The site's address, used in invite links. Default `https://www.entcornell.com`.                                                                                                                                            |
+| `PORT`, `HOST`               | local only         | Where `npm run dev` listens. Default `3001` on `127.0.0.1`.                                                                                                                                                                |
+| `TEST_DATABASE_URL`          | tests only         | Where the tests run. The database name must end in `_test`.                                                                                                                                                                |
 
 [`.env.example`](.env.example) lists them. `npm run dev` loads `.env.local` and `.env` from this
 folder when they exist (git ignores both); on Vercel, set them in the project's settings.
 
 On Vercel (where `VERCEL` is set), a missing or malformed `DATABASE_URL`, `PORTAL_SESSION_SECRET`
 or `PORTAL_PASSWORD_HASH` makes every request but `GET /health` answer `500 server_error`, and the
-function logs the variable's name, never its value. A password changed from the admin page is
+function logs the variable's name, never its value. So does a `DATABASE_URL` that would reach
+another machine without TLS: no `sslmode`, or `disable`, `allow` or `no-verify` (pg checks the
+certificate for `prefer` and `require`). A password changed from the admin page is
 stored in the database and wins over the environment variable from then on.
 
 ## Security model
 
-| Concern              | How it is handled                                                                                                                                                                                                                             |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Reading              | The shared **brother password** reads the portal and nothing more: no writes, no hidden people, and no members-only fields (people's emails and NetIDs, contacts' emails and notes), anywhere in a response.                                  |
-| Writing              | Each member signs in with **Google**. The account is let in when its email (or the NetID of a `@cornell.edu` address) is on the roster, or with an invite link; anyone else waits as pending until an admin approves them.                    |
-| Admins               | Accounts with the `admin` role. The **admin password** is a break-glass path for setting up the first admin accounts (12-hour sessions).                                                                                                      |
-| Sessions             | An HMAC-signed cookie, `ent_portal`: `HttpOnly`, `Secure` (except plain-http localhost), `SameSite=Strict`, `Path=/api/portal`, 30 days. Account sessions reload the account on every request, so disabling or demoting takes effect at once. |
-| Signing everyone out | Changing a password bumps a session epoch that every cookie carries. Rotating `PORTAL_SESSION_SECRET` does the same.                                                                                                                          |
-| Passwords            | Stored only as scrypt hashes (`scrypt:N:r:p:salt:hash`) and compared in constant time.                                                                                                                                                        |
-| Guessing             | Failed logins: 10 per 15 minutes per IP and 300 per 15 minutes overall, then `429` with `Retry-After`. Successful logins don't count. Invite checks: 30 per 15 minutes per IP. IPs are stored only as an HMAC.                                |
-| Google tokens        | Verified against Google's keys: issuer, audience (`GOOGLE_CLIENT_ID`), RS256, expiry and `email_verified`.                                                                                                                                    |
-| Invite links         | 32 random bytes, shown once; only their SHA-256 is stored. They expire (1 to 60 days), have a use limit (1 to 500), can be revoked, and are used up atomically.                                                                               |
-| Forged requests      | Every request except `GET /health` and `GET /photos/:id` must send `X-ENT-Portal: 1`, which a cross-site page cannot. Writes also check `Origin` against the allowed list. No CORS headers: same origin only.                                 |
-| Bad input            | Every write is checked against [`lib/schema.js`](lib/schema.js): unknown fields are refused, lengths capped, links `http(s)` only. Photos are identified by their bytes, never by the declared type.                                          |
-| Mistakes             | Deletes are soft and admins can restore them. `If-Match` versions stop two editors from overwriting each other. The audit log records who changed which fields, never the values.                                                             |
-| Logs                 | Only method, route, status, duration and an error code. Never headers, bodies or values.                                                                                                                                                      |
-| Caching              | `Cache-Control: no-store` on everything but photos (`private`, one day), `nosniff`, and a `default-src 'none'` CSP on JSON.                                                                                                                   |
-| Database             | Parameterized SQL only; table and column names come from fixed lists. Constraints and triggers enforce id formats, unique emails and NetIDs, and lineage without loops.                                                                       |
+| Concern              | How it is handled                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Reading              | The shared **brother password** reads the portal and nothing more: no writes, no hidden people, and no members-only fields (people's emails and NetIDs, contacts' emails and notes), anywhere in a response.                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Writing              | Each member signs in with **Google**. The account is let in when its email (or the NetID of a `@cornell.edu` address) is on the roster and Google hosts that address, or with an invite link; anyone else waits as pending until an admin approves them. Only admins set the email or NetID of a profile that isn't their own, and enrichment can't fill them in.                                                                                                                                                                                                                                                                                                       |
+| Admins               | Accounts with the `admin` role. The **admin password** is a break-glass path for setting up the first admin accounts (12-hour sessions).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Sessions             | An HMAC-signed cookie, `ent_portal`: `HttpOnly`, `Secure` (except plain-http localhost), `SameSite=Strict`, `Path=/api/portal`, 30 days. Account sessions reload the account on every request, so disabling or demoting takes effect at once. A password login also sets `ent_portal_known` (signed the same way under its own label, `Path=/api/portal/auth/login`, one year): it marks a browser that signed in with the current brother or admin password and grants nothing but skipping the overall login limit for that password.                                                                                                                                 |
+| Signing everyone out | Changing a password from the admin page stores the new hash and bumps a session epoch that every cookie carries, in one transaction. A brother or admin password session also carries a keyed digest of the hash it signed in with, so a new hash set in the environment ends the old password's sessions too. Rotating `PORTAL_SESSION_SECRET` signs everyone out.                                                                                                                                                                                                                                                                                                     |
+| Passwords            | Stored only as scrypt hashes (`scrypt:N:r:p:salt:hash`) and compared in constant time.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| Guessing             | Password logins: 10 failures per 15 minutes per address and 300 overall, and 30 attempts per address right or wrong, then `429` with `Retry-After`. A browser that signed in before with the current password skips the overall limit for that password (an admin browser for both), so a flood of guesses from many addresses can't lock out the people who know it. Google sign-ins that don't end in an active session: 30 per 15 minutes per address. Invite checks: 30 per 15 minutes per address. New approval notes: 5 a day per account. Photo uploads: 20 and 10 MB a day per member. An IPv6 address counts by its /64. Addresses are stored only as an HMAC. |
+| Google tokens        | Verified against Google's keys: issuer, audience (`GOOGLE_CLIENT_ID`), RS256, expiry and `email_verified`. The roster trusts an email only when Google hosts it: Gmail, or a Google Workspace domain (the `hd` claim) such as cornell.edu. Only the first rejected token of each 15 minutes is audited; the rest are counted.                                                                                                                                                                                                                                                                                                                                           |
+| Invite links         | 32 random bytes, shown once; only their SHA-256 is stored. They expire (1 to 60 days), have a use limit (1 to 500), can be revoked, and are used up atomically. An admin invite names its person, works once and lasts at most 2 days, and an admin account's open invites are revoked when it stops being an admin.                                                                                                                                                                                                                                                                                                                                                    |
+| Forged requests      | Every request except `GET /health` and `GET /photos/:id` must send `X-ENT-Portal: 1`, which a cross-site page cannot. Writes also check `Origin` against the allowed list. No CORS headers: same origin only.                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| Bad input            | Every write is checked against [`lib/schema.js`](lib/schema.js): unknown fields are refused, lengths capped (a value far over its limit is refused before it is cleaned), links `http(s)` only. Photos are identified by their bytes, never by the declared type.                                                                                                                                                                                                                                                                                                                                                                                                       |
+| Mistakes             | Deletes are soft and admins can restore them. `If-Match` versions stop two editors from overwriting each other. The audit log records who changed which fields, never the values; a hidden member's changes are signed "A member" where other members can see them, and a member whose name starts with "Admin" is marked "(member)".                                                                                                                                                                                                                                                                                                                                   |
+| Logs                 | Only method, route, status, duration and an error code. Never headers, bodies or values.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Caching              | `Cache-Control: no-store` on everything but photos (`private`, one day), `nosniff`, and a `default-src 'none'` CSP on JSON.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Database             | Parameterized SQL only; table and column names come from fixed lists. Constraints and triggers enforce id formats, unique emails and NetIDs, and lineage without loops.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Storage              | Uploads no record links to are deleted a day after they were made. Sign-in audit entries are kept 180 days, record changes for good. Rate-limit counters go two days after their window.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 
 ## Who can do what
 
-| Action                                                                   | Brother password                             | Pending account | Member             | Admin                 |
-| ------------------------------------------------------------------------ | -------------------------------------------- | --------------- | ------------------ | --------------------- |
-| Read the directory, ventures, network, competitions, resources, lineage  | ✓ (no hidden people, no members-only fields) |                 | ✓                  | ✓ (hidden people too) |
-| Matchmaking (`GET /match`)                                               | ✓ for a named person                         |                 | ✓ (own by default) | ✓                     |
-| Create records in any collection, upload photos                          |                                              |                 | ✓                  | ✓                     |
-| Edit ventures, contacts, interactions, competitions, resources, classes  |                                              |                 | ✓                  | ✓                     |
-| Edit a person                                                            |                                              |                 | their own profile  | ✓                     |
-| Add, edit and confirm their own profile (`/me/profile`, `/me/review`)    |                                              |                 | ✓                  | ✓ (admin accounts)    |
-| Tell the admins who they are (`PATCH /me/request`)                       |                                              | ✓               |                    |                       |
-| Set admin-only fields (`hidden`), delete and restore records             |                                              |                 |                    | ✓                     |
-| Accounts, invites, audit log, deleted records, export, import, passwords |                                              |                 |                    | ✓                     |
+| Action                                                                                         | Brother password                             | Pending account | Member             | Admin                 |
+| ---------------------------------------------------------------------------------------------- | -------------------------------------------- | --------------- | ------------------ | --------------------- |
+| Read the directory, ventures, network, competitions, resources, lineage                        | ✓ (no hidden people, no members-only fields) |                 | ✓                  | ✓ (hidden people too) |
+| Matchmaking (`GET /match`)                                                                     | ✓ for a named person                         |                 | ✓ (own by default) | ✓                     |
+| Create records in any collection, upload photos                                                |                                              |                 | ✓                  | ✓                     |
+| Edit ventures, contacts, interactions, competitions, resources, classes                        |                                              |                 | ✓                  | ✓                     |
+| Edit a person                                                                                  |                                              |                 | their own profile  | ✓                     |
+| Add, edit and confirm their own profile (`/me/profile`, `/me/review`)                          |                                              |                 | ✓                  | ✓ (admin accounts)    |
+| Tell the admins who they are (`PATCH /me/request`)                                             |                                              | ✓               |                    |                       |
+| Set admin-only fields (`hidden`), another profile's email or NetID, delete and restore records |                                              |                 |                    | ✓                     |
+| Accounts, invites, audit log, deleted records, export, import, passwords                       |                                              |                 |                    | ✓                     |
 
 Signed-out visitors reach only `GET /health` and the `/auth/*` endpoints (session, login, Google
 sign-in, logout and invite checks). A pending account also reaches `GET /me` and
@@ -185,8 +188,13 @@ account in this order:
 
 1. **Known account** (same Google id): its email, name and picture are refreshed and it signs in.
 2. **On the roster**: a person whose email matches, or whose NetID matches a `@cornell.edu`
-   address. The new account is an active member linked to that profile. If another account
-   already holds the profile, it waits as pending with the note "profile already linked".
+   address, when Google hosts the address: a Gmail address, or one in a Google Workspace domain
+   (the token's `hd` claim) such as cornell.edu. The new account is an active member linked to
+   that profile. If another account already holds the profile, it waits as pending with the
+   note "profile already linked". Any other address can back a Google account without Google
+   vouching for it today, so a match on one waits as pending with the note "on the roster, but
+   Google doesn't host this email" (decision `roster_unconfirmed`) unless an invite comes with
+   it. An email or NetID still listed in `enrichedFields` never matches.
 3. **Invite**: a valid invite is used up and the account becomes active with the invite's role,
    linked to the invite's person when it names a free one. Otherwise the member creates a
    profile with `POST /me/profile`, which starts as a new member of the invite's pledge class.
@@ -206,14 +214,14 @@ sessions are named after the member.
 
 ### Session
 
-| Method and path           | Who    | Body                      | Response                                                                                   |
-| ------------------------- | ------ | ------------------------- | ------------------------------------------------------------------------------------------ |
-| `GET /health`             | anyone |                           | `{ ok, db }`; `db` is false while Postgres is unreachable                                  |
-| `GET /auth/session`       | anyone |                           | `{ authenticated, kind, role, status, account, person, expiresAt, features }`, never a 401 |
-| `POST /auth/login`        | anyone | `{ password }`            | The session, as above, and the cookie                                                      |
-| `POST /auth/google`       | anyone | `{ credential, invite? }` | The session plus `decision`: `existing`, `roster`, `roster_taken`, `invite` or `pending`   |
-| `POST /auth/logout`       | anyone |                           | `{ authenticated: false, … }` and the cookie cleared                                       |
-| `GET /auth/invite?token=` | anyone |                           | `{ valid, reason, label, pledgeClass, expiresAt }`, without using the invite up            |
+| Method and path           | Who    | Body                      | Response                                                                                                       |
+| ------------------------- | ------ | ------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `GET /health`             | anyone |                           | `{ ok, db }`; `db` is false while Postgres is unreachable                                                      |
+| `GET /auth/session`       | anyone |                           | `{ authenticated, kind, role, status, account, person, expiresAt, features }`, never a 401                     |
+| `POST /auth/login`        | anyone | `{ password }`            | The session, as above, and the cookie                                                                          |
+| `POST /auth/google`       | anyone | `{ credential, invite? }` | The session plus `decision`: `existing`, `roster`, `roster_taken`, `roster_unconfirmed`, `invite` or `pending` |
+| `POST /auth/logout`       | anyone |                           | `{ authenticated: false, … }` and the cookie cleared                                                           |
+| `GET /auth/invite?token=` | anyone |                           | `{ valid, reason, label, pledgeClass, expiresAt }`, without using the invite up                                |
 
 `kind` is `password`, `account` or `admin`; `role` is `reader` (brother password), `member` or
 `admin`; `status` is `pending` or `active`. `features` says whether Google sign-in is configured
@@ -221,13 +229,13 @@ and gives the client id the button needs.
 
 ### Own account and profile
 
-| Method and path     | Who             | Body                 | Response                                                                          |
-| ------------------- | --------------- | -------------------- | --------------------------------------------------------------------------------- |
-| `GET /me`           | signed in       |                      | `{ account, person }`, both null for the passwords                                |
-| `POST /me/profile`  | member          | the profile's fields | `201 { account, person }`: a new person linked to the account, marked as reviewed |
-| `PATCH /me/profile` | member          | the fields to change | `{ person }`; same rules as `PATCH /people/:id`                                   |
-| `POST /me/review`   | member          |                      | `{ person }` with `reviewedAt` set and `enrichedFields` emptied                   |
-| `PATCH /me/request` | pending account | `{ note }` (max 500) | `{ account }`                                                                     |
+| Method and path     | Who             | Body                 | Response                                                                                                          |
+| ------------------- | --------------- | -------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `GET /me`           | signed in       |                      | `{ account, person }`, both null for the passwords                                                                |
+| `POST /me/profile`  | member          | the profile's fields | `201 { account, person }`: a new person linked to the account, marked as reviewed; `409` when the account has one |
+| `PATCH /me/profile` | member          | the fields to change | `{ person }`; same rules as `PATCH /people/:id`                                                                   |
+| `POST /me/review`   | member          |                      | `{ person }` with `reviewedAt` set and `enrichedFields` emptied                                                   |
+| `PATCH /me/request` | pending account | `{ note }` (max 500) | `{ account }`; at most 5 new notes a day, and resending the same note changes nothing                             |
 
 ### Reading
 
@@ -240,8 +248,9 @@ and gives the client id the button needs.
 
 Matchmaking ([`lib/match.js`](lib/match.js)) is deterministic. Between people, each shared
 industry or interest weighs 3, founding ventures in the same category 2, being open to what the
-other is looking for 2, and a shared skill, the same college, a shared major and an alum open to
-mentoring an active brother 1 each; the same family adds 0.5. Contacts are scored on their tags,
+other is looking for 2, and a shared skill, what the two study and an alum open to mentoring an
+active brother 1 each; the same family adds 0.5. What they study is one point however much of
+it matches, the same college or any shared major, with a reason naming what did. Contacts are scored on their tags,
 what they can help with and their category. Reasons are short sentences such as "Both in
 Fintech". Hidden people, deleted records and contacts marked do-not-contact never appear.
 
@@ -250,31 +259,31 @@ Fintech". Hidden people, deleted records and contacts marked do-not-contact neve
 `:collection` is one of `people`, `ventures`, `contacts`, `interactions`, `competitions`,
 `resources`, `classes`.
 
-| Method and path                 | Who    | Body                                                 | Response                                                      |
-| ------------------------------- | ------ | ---------------------------------------------------- | ------------------------------------------------------------- |
-| `GET /:collection`              | reader |                                                      | `{ items }`                                                   |
-| `GET /:collection/:id`          | reader |                                                      | `{ item }`                                                    |
-| `POST /:collection`             | member | the record's fields                                  | `201 { item }`                                                |
-| `PATCH /:collection/:id`        | member | the fields to change; optional `If-Match: <version>` | `{ item }`, or `409 version_conflict` if it changed meanwhile |
-| `DELETE /:collection/:id`       | admin  |                                                      | `{ ok: true }` (soft delete)                                  |
-| `POST /:collection/:id/restore` | admin  |                                                      | `{ item }`                                                    |
-| `POST /photos`                  | member | the image bytes: WebP, JPEG or PNG, at most 1.5 MB   | `201 { photo: "upload:<id>" }`, the value for a `photo` field |
+| Method and path                 | Who    | Body                                                                                    | Response                                                                                     |
+| ------------------------------- | ------ | --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `GET /:collection`              | reader |                                                                                         | `{ items }`                                                                                  |
+| `GET /:collection/:id`          | reader |                                                                                         | `{ item }`                                                                                   |
+| `POST /:collection`             | member | the record's fields; a person's `email` and `netid` are admin only                      | `201 { item }`                                                                               |
+| `PATCH /:collection/:id`        | member | the fields to change; optional `If-Match: <version>`                                    | `{ item }`, or `409 version_conflict` if it changed meanwhile                                |
+| `DELETE /:collection/:id`       | admin  |                                                                                         | `{ ok: true }` (soft delete)                                                                 |
+| `POST /:collection/:id/restore` | admin  |                                                                                         | `{ item }`                                                                                   |
+| `POST /photos`                  | member | the image bytes: WebP, JPEG or PNG, at most 1.5 MB; a member uploads 20 and 10 MB a day | `201 { photo: "upload:<id>" }`, the value for a `photo` field; unused uploads go after a day |
 
 ### Admin
 
-| Method and path                     | Body                                                                  | Response                                                                       |
-| ----------------------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `GET /admin/accounts?status=`       |                                                                       | `{ accounts }`                                                                 |
-| `PATCH /admin/accounts/:id`         | `{ status?, role?, personId? }`; optional `If-Match`                  | `{ account }`                                                                  |
-| `POST /admin/invites`               | `{ label, pledgeClass?, personId?, role?, maxUses?, expiresInDays? }` | `201 { invite, token, url }`; the token appears only here                      |
-| `GET /admin/invites`                |                                                                       | `{ invites }`, newest first, each with `valid` (usable right now)              |
-| `POST /admin/invites/:id/revoke`    |                                                                       | `{ invite }`                                                                   |
-| `GET /admin/audit?limit=&beforeId=` |                                                                       | `{ entries }`, newest first; `limit` 1 to 500, default 200                     |
-| `GET /admin/deleted`                |                                                                       | `{ items: [{ collection, item }] }`, most recently deleted first               |
-| `POST /admin/password`              | `{ kind: "brother" \| "admin", password }` (at least 8 characters)    | `{ ok: true }`; everyone is signed out and the caller gets a fresh cookie      |
-| `PUT /admin/settings`               | `{ announcement }`                                                    | `{ announcement }`                                                             |
-| `GET /admin/export`                 |                                                                       | `{ exportedAt, collections }`: every record, deleted ones included, no secrets |
-| `POST /admin/import`                | `{ collections: { people: [...], ... } }` (at most 4 MB)              | `{ imported: { people: { inserted, updated }, ... }, skipped }`                |
+| Method and path                     | Body                                                                                                                                | Response                                                                                                                         |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /admin/accounts?status=`       |                                                                                                                                     | `{ accounts }`                                                                                                                   |
+| `PATCH /admin/accounts/:id`         | `{ status?, role?, personId? }` (status `active` or `disabled`); optional `If-Match`                                                | `{ account }`                                                                                                                    |
+| `POST /admin/invites`               | `{ label, pledgeClass?, personId?, role?, maxUses?, expiresInDays? }`; an admin invite needs `personId`, one use and at most 2 days | `201 { invite, token, url }`; the token appears only here                                                                        |
+| `GET /admin/invites`                |                                                                                                                                     | `{ invites }`, newest first, each with `valid` (usable right now)                                                                |
+| `POST /admin/invites/:id/revoke`    |                                                                                                                                     | `{ invite }`                                                                                                                     |
+| `GET /admin/audit?limit=&beforeId=` |                                                                                                                                     | `{ entries }`, newest first; `limit` 1 to 500, default 200                                                                       |
+| `GET /admin/deleted`                |                                                                                                                                     | `{ items: [{ collection, item }] }`, most recently deleted first                                                                 |
+| `POST /admin/password`              | `{ kind: "brother" \| "admin", password }` (at least 8 characters)                                                                  | `{ ok: true }`; everyone is signed out and the caller gets a fresh cookie                                                        |
+| `PUT /admin/settings`               | `{ announcement }`                                                                                                                  | `{ announcement }`                                                                                                               |
+| `GET /admin/export`                 |                                                                                                                                     | `{ exportedAt, collections }`: every record, deleted ones included, no secrets                                                   |
+| `POST /admin/import`                | `{ collections: { people: [...], ... } }` (at most 4 MB)                                                                            | `{ imported: { people: { inserted, updated }, ... }, skipped }`; `skipped` counts records deleted in the file or in the database |
 
 ### Errors
 
@@ -327,15 +336,15 @@ trigger that refuses a big who would make a loop (yourself, or anyone below you,
 included). Enum values (statuses, categories, stages) are checked by the API from `schema.js`, so
 adding an option needs no migration.
 
-| Table               | Holds                                                                                                   |
-| ------------------- | ------------------------------------------------------------------------------------------------------- |
-| `accounts`          | Google sign-ins: Google id, email, linked person, role (`member`, `admin`), status, how it was verified |
-| `invites`           | Invite links: SHA-256 of the token, label, pledge class, person, role, uses, expiry, revocation         |
-| `settings`          | The announcement, password hashes set from the admin page, the session epoch                            |
-| `audit_log`         | Who did what and when: action, record, changed field names, hashed IP                                   |
-| `photos`            | Uploaded photos and logos (bytes, sniffed type, size)                                                   |
-| `rate_limits`       | Login and invite-check counters per hashed IP                                                           |
-| `schema_migrations` | Applied migrations and their checksums                                                                  |
+| Table               | Holds                                                                                                                           |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `accounts`          | Google sign-ins: Google id, email, linked person, role (`member`, `admin`), status, how it was verified                         |
+| `invites`           | Invite links: SHA-256 of the token, label, pledge class, person, role, uses, expiry, revocation, the admin account that made it |
+| `settings`          | The announcement, password hashes set from the admin page, the session epoch                                                    |
+| `audit_log`         | Who did what and when: action, record, changed field names, hashed IP. Sign-in entries are kept 180 days                        |
+| `photos`            | Uploaded photos and logos (bytes, sniffed type, size, the uploading account)                                                    |
+| `rate_limits`       | Counters for logins, sign-ins, invite checks, approval notes and uploads, per hashed IP or account                              |
+| `schema_migrations` | Applied migrations and their checksums                                                                                          |
 
 To add a field, add it to `lib/schema.js` and write a new migration in `db/migrations/`
 (`NNNN_description.sql`) that adds its column, named in snake_case. `test/store/schema.test.js`
@@ -351,7 +360,11 @@ an applied file changed.
    `DATABASE_URL`. Use the provider's pooled connection string when it offers one: each
    function instance keeps at most 3 connections.
 2. Apply the migrations from your machine, before deploying code that needs them (the API never
-   migrates on its own): `DATABASE_URL='<connection string>' npm run db:migrate`.
+   migrates on its own), with the direct connection string:
+   `DATABASE_URL='<unpooled connection string>' npm run db:migrate` (on Neon,
+   `DATABASE_URL_UNPOOLED`). Each migration holds a lock in its own transaction, which a
+   transaction pooler can't keep, so `db:migrate` refuses a pooler host. On Vercel the
+   connection string must ask for TLS (`sslmode=require`).
 3. Set `PORTAL_SESSION_SECRET` and `PORTAL_PASSWORD_HASH`, and optionally
    `PORTAL_ADMIN_PASSWORD_HASH` and `GOOGLE_CLIENT_ID`.
 4. Deploy the project with `portal-api` as its root directory, then check
@@ -374,17 +387,22 @@ an applied file changed.
 
 ### Let members in
 
-- **Roster**: give each person an `email` or `netid`. Their first Google sign-in with that email
-  (or `netid@cornell.edu`) links them to the profile right away.
+- **Roster**: give each person an `email` or `netid` (only admins can, except on a member's own
+  profile). Their first Google sign-in with that email (or `netid@cornell.edu`) links them to the
+  profile right away when Google hosts the address: Gmail, cornell.edu or another Google
+  Workspace domain. Anyone else on the roster waits for an invite or an approval.
 - **Invites**: `POST /admin/invites` (or the admin page) returns a link like
   `https://www.entcornell.com/portal/join?invite=<token>`. Use one invite per pledge class with
   `maxUses` set to the class size, or one per person with `personId`. Links last 14 days unless
   `expiresInDays` (1 to 60) says otherwise. The token is shown once; revoke a leaked link with
-  `POST /admin/invites/:id/revoke`.
+  `POST /admin/invites/:id/revoke`. An admin invite (`"role": "admin"`) is for one named person:
+  it needs `personId`, works once and lasts 2 days at most. An admin account's open invites are
+  revoked when it is demoted or disabled.
 - **Approvals**: `GET /admin/accounts?status=pending` lists who is waiting, with their note.
   `PATCH /admin/accounts/:id` with `{ "status": "active", "personId": "p_…" }` approves and links
   them in one step; `{ "status": "disabled" }` shuts an account out; `{ "role": "admin" }`
-  promotes one.
+  promotes one. An account never goes back to pending: its next sign-in would check the roster
+  and invites again.
 
 ### Rotate passwords
 
@@ -392,7 +410,7 @@ Change either password from the admin page (`POST /admin/password`), for example
 semester. The new hash is stored in the database and wins over the environment variable from
 then on, and everyone is signed out. To set a password through Vercel instead, run
 `npm run hash-password`, update the variable and redeploy; it applies while no password has been
-set from the admin page. Rotating `PORTAL_SESSION_SECRET` signs everyone out at once, which is
+set from the admin page, and the sessions of the old password end with the deploy. Rotating `PORTAL_SESSION_SECRET` signs everyone out at once, which is
 the emergency switch if a cookie leaks.
 
 ### Export, import and backups
@@ -403,10 +421,13 @@ the emergency switch if a cookie leaks.
   refuses any path inside a git working tree. The file holds member data: keep it private.
 - `POST /admin/import` and `npm run db:seed -- <file>` take that same shape. Everything happens in
   one transaction: records are upserted by id, references and lineage are checked, and any error
-  rolls back the whole file and names the records at fault. A record only needs the fields it
-  changes; a new one needs its required fields. The API skips records marked deleted, while
-  `db:seed` keeps them deleted, so `db:seed` is the way to restore a full backup into an empty
-  database.
+  rolls back the whole file and names the records at fault. Both run the same field checks. A
+  record only needs the fields it changes; a new one needs its required fields. A record the
+  import inserts keeps its `createdAt`, `createdBy` and (people) `reviewedAt`, so lists keep their
+  order; a record that exists keeps its own. A record deleted in the database is left alone,
+  whatever the file says, and counted in `skipped`: restore it first if it should come back. The
+  API skips records marked deleted in the file, while `db:seed` keeps them deleted, so `db:seed`
+  is the way to restore a full backup into an empty database.
 - Backups: take an export before every import and at the start of each semester, and keep the
   hosted provider's point-in-time restore turned on.
 
@@ -434,7 +455,9 @@ the member still has to confirm:
 }
 ```
 
-Fields listed in `enrichedFields` show as unconfirmed. The member confirms the whole profile with
+Fields listed in `enrichedFields` show as unconfirmed. `email` and `netid` can't be listed: they
+sign members in, so a guess must never reach them, and an email or NetID an import sets counts as
+checked by an admin. Leave them out of enrichment batches. The member confirms the whole profile with
 `POST /me/review`, or edits a field with `PATCH /me/profile`, which takes that field off the list.
 Collect only what members would expect to see, from sources whose terms allow it (LinkedIn's
 user agreement forbids scraping).

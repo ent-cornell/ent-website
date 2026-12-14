@@ -6,7 +6,13 @@
 // `actor` is the name stored as createdBy / updatedBy and in the audit log.
 import { LIMITS } from "../schema.js";
 import { parseCookies } from "../http/cookies.js";
-import { SESSION_COOKIE, sessionEpoch, verifySession } from "./session.js";
+import {
+  SESSION_COOKIE,
+  activePasswordHash,
+  passwordStamp,
+  sessionEpoch,
+  verifySession,
+} from "./session.js";
 
 export const SIGNED_OUT = Object.freeze({
   kind: "none",
@@ -62,6 +68,15 @@ export function adminPrincipal(session, actorHeader) {
   };
 }
 
+// The name a member's changes carry. Every member reads createdBy and updatedBy, so a hidden
+// member's name never goes there; the audit log keeps their account id for admins. "Admin"
+// names the admin password, so a member whose name starts with it is marked as a member.
+function memberActor(account, person) {
+  if (person?.hidden) return "A member";
+  const name = person?.name || account.name || "Member";
+  return /^admin/i.test(name) ? `${name} (member)` : name;
+}
+
 export function accountPrincipal(account, person, session) {
   return {
     kind: "account",
@@ -69,7 +84,7 @@ export function accountPrincipal(account, person, session) {
     status: account.status,
     account,
     person: person ?? null,
-    actor: person?.name || account.name || "Member",
+    actor: memberActor(account, person),
     session,
   };
 }
@@ -96,6 +111,13 @@ export async function resolvePrincipal(ctx) {
   });
   if (!check.valid) return { principal: SIGNED_OUT, clear: true };
   const { payload } = check;
+  if (payload.kind !== "account") {
+    // A password session is good only while the password it signed in with is the active one.
+    const hash = activePasswordHash(payload.kind, settings, ctx.config);
+    if (!hash || payload.pw !== passwordStamp(ctx.config.sessionSecret, hash)) {
+      return { principal: SIGNED_OUT, clear: true };
+    }
+  }
   if (payload.kind === "password") return { principal: passwordPrincipal(payload), clear: false };
   if (payload.kind === "admin") {
     const actorHeader = ctx.request.headers.get("x-portal-actor");

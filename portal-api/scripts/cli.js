@@ -17,12 +17,16 @@ export function describeTarget(connectionString) {
   return `${url.hostname}:${url.port || "5432"}${url.pathname}`;
 }
 
-// StoreError and MigrationError details name collections, ids and fields, never values.
+// StoreError and MigrationError details name collections, ids and fields, never values; a
+// validation error's fields map a record's path (people.3.email) to what is wrong with it.
 export function reportError(error) {
   const code = error?.code ? ` [${error.code}]` : "";
   console.error(`Error${code}: ${error?.message ?? String(error)}`);
   if (error?.details && Object.keys(error.details).length > 0) {
     console.error(`Details: ${JSON.stringify(error.details)}`);
+  }
+  if (error?.fields && Object.keys(error.fields).length > 0) {
+    console.error(`Fields: ${JSON.stringify(error.fields)}`);
   }
   process.exitCode = 1;
 }

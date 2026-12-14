@@ -18,6 +18,11 @@ function isPowerOfTwo(value) {
   return Number.isSafeInteger(value) && value > 1 && (value & (value - 1)) === 0;
 }
 
+// What OpenSSL's scrypt needs, which node checks against maxmem: the V array, 128·r·(N+2)
+// bytes, plus the B blocks, 128·r·p. A hash that needs more could never be checked, so every
+// login would fail with an error; it is refused when it is read instead.
+const scryptMemory = (N, r, p) => 128 * r * (N + 2) + 128 * r * p;
+
 // The parts of a stored hash, or null when it isn't one this module can check.
 export function parsePasswordHash(stored) {
   if (typeof stored !== "string") return null;
@@ -29,7 +34,9 @@ export function parsePasswordHash(stored) {
   if (!Number.isSafeInteger(r) || r < 1 || r > 32 || !Number.isSafeInteger(p) || p < 1 || p > 16) {
     return null;
   }
-  if (128 * N * r > MAX_MEMORY || !BASE64URL.test(salt) || !BASE64URL.test(hash)) return null;
+  if (scryptMemory(N, r, p) > MAX_MEMORY || !BASE64URL.test(salt) || !BASE64URL.test(hash)) {
+    return null;
+  }
   const hashBytes = Buffer.from(hash, "base64url");
   if (hashBytes.length !== KEY_LENGTH) return null;
   return { N, r, p, salt: Buffer.from(salt, "base64url"), hash: hashBytes };

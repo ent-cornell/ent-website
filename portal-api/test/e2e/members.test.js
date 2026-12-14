@@ -1,6 +1,7 @@
 // Members, end to end on Postgres: an invite brings a new member in, the roster recognises a
 // brother's email or NetID, a stranger waits for an admin, and a member confirms or corrects
-// what an enrichment import filled in. All names and addresses here are made up.
+// what an enrichment import filled in. All names and addresses here are made up. A token's hd
+// is the Google Workspace domain of the account: Google hosts example.com and cornell.edu here.
 import { describe, expect, it } from "vitest";
 import { createPortal, created, e2eDatabase } from "./helpers.js";
 
@@ -90,6 +91,30 @@ describe("an invite", () => {
     expect(audit).toContain('"decision":"invite"');
     expect(audit).not.toContain(token);
   });
+
+  it("gives a new member one profile, even when two saves arrive together", async () => {
+    const portal = await createPortal();
+    const admin = await portal.admin();
+    const invite = await portal.call("POST", "admin/invites", {
+      cookie: admin,
+      body: { label: "Xi class", pledgeClass: "Xi", maxUses: 1 },
+    });
+    const who = { sub: "google-double", email: "double.save@example.com" };
+    const { cookie } = await portal.signIn(who, invite.json.token);
+
+    const save = () => portal.call("POST", "me/profile", { cookie, body: { name: "Double Save" } });
+    const results = await Promise.all([save(), save()]);
+    expect(results.map((result) => result.status).sort()).toEqual([201, 409]);
+    const saved = results.find((result) => result.status === 201).json.person;
+    expect(results.find((result) => result.status === 409).json.error).toMatchObject({
+      code: "conflict",
+      message: "You already have a profile.",
+    });
+    expect((await db.store.list("people")).map((person) => person.id)).toEqual([saved.id]);
+    expect(await db.store.accounts.findByGoogleSub("google-double")).toMatchObject({
+      personId: saved.id,
+    });
+  });
 });
 
 describe("the roster", () => {
@@ -107,29 +132,80 @@ describe("the roster", () => {
       netid: "nm123",
     });
 
-    const first = await portal.signIn({ sub: "g-roster-1", email: "Roster.Member@Example.com" });
+    const hd = "example.com";
+    const first = await portal.signIn({
+      sub: "g-roster-1",
+      email: "Roster.Member@Example.com",
+      hd,
+    });
     expect(first.json).toMatchObject({
       decision: "roster",
       status: "active",
       account: { personId: byEmail.id, verifiedVia: "roster_email" },
       person: { id: byEmail.id, claimed: true },
     });
-    const second = await portal.signIn({ sub: "g-roster-2", email: "nm123@cornell.edu" });
+    const second = await portal.signIn({
+      sub: "g-roster-2",
+      email: "nm123@cornell.edu",
+      hd: "cornell.edu",
+    });
     expect(second.json).toMatchObject({
       decision: "roster",
       account: { personId: byNetid.id, verifiedVia: "roster_netid" },
     });
-    const copycat = await portal.signIn({ sub: "g-roster-3", email: "roster.member@example.com" });
+    const copycat = await portal.signIn({
+      sub: "g-roster-3",
+      email: "roster.member@example.com",
+      hd,
+    });
     expect(copycat.json).toMatchObject({
       decision: "roster_taken",
       status: "pending",
       account: { personId: null, requestNote: "profile already linked" },
     });
 
-    const again = await portal.signIn({ sub: "g-roster-1", email: "roster.member@example.com" });
+    const again = await portal.signIn({
+      sub: "g-roster-1",
+      email: "roster.member@example.com",
+      hd,
+    });
     expect(again.json).toMatchObject({ decision: "existing", account: { personId: byEmail.id } });
     const stored = await db.store.accounts.findByGoogleSub("g-roster-1");
     expect(stored.lastLoginAt).not.toBeNull();
+  });
+
+  it("never matches an email or NetID that came from enrichment", async () => {
+    const portal = await createPortal();
+    const admin = await portal.admin();
+    const person = await created(portal, admin, "people", {
+      name: "Quiet Brother",
+      status: "active",
+    });
+    // A batch can't mark a sign-in field as found in public sources...
+    const batch = await portal.call("POST", "admin/import", {
+      cookie: admin,
+      body: {
+        collections: {
+          people: [{ id: person.id, email: "guessed@example.com", enrichedFields: ["email"] }],
+        },
+      },
+    });
+    expect(batch.status).toBe(400);
+    expect(batch.json.error.fields).toEqual({
+      "people.0.enrichedFields": "email and netid can't be marked enriched",
+    });
+    // ...and one stored that way before this rule never signs anyone in.
+    await db.sql.query(
+      "update people set email = $2, netid = $3, enriched_fields = '{email,netid}' where id = $1",
+      [person.id, "guessed@example.com", "qb123"],
+    );
+    for (const who of [
+      { sub: "g-guess-1", email: "guessed@example.com", hd: "example.com" },
+      { sub: "g-guess-2", email: "qb123@cornell.edu", hd: "cornell.edu" },
+    ]) {
+      const result = await portal.signIn(who);
+      expect(result.json).toMatchObject({ decision: "pending", account: { personId: null } });
+    }
   });
 });
 
@@ -193,7 +269,11 @@ describe("enriched profiles", () => {
       email: "enriched@example.com",
       headline: "Written by the member",
     });
-    const signIn = await portal.signIn({ sub: "g-enriched", email: "enriched@example.com" });
+    const signIn = await portal.signIn({
+      sub: "g-enriched",
+      email: "enriched@example.com",
+      hd: "example.com",
+    });
     const cookie = signIn.cookie;
 
     const batch = await portal.call("POST", "admin/import", {

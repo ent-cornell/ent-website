@@ -60,6 +60,33 @@ describe("POST /admin/password", () => {
     expect((await app.store.settings.get()).sessionEpoch).toBe(0);
   });
 
+  it("changes the password and signs everyone out in one store call", async () => {
+    const app = await createTestApp();
+    const cookie = await app.login(ADMIN_PASSWORD);
+    // A store that changes them separately could keep a new password and the old sessions.
+    const { settings } = app.store;
+    app.store.settings = {
+      ...settings,
+      set: (values, options) => {
+        if ("passwordHash" in values || "adminPasswordHash" in values) {
+          throw new Error("password changed outside rotatePassword");
+        }
+        return settings.set(values, options);
+      },
+      bumpEpoch: () => {
+        throw new Error("epoch bumped outside rotatePassword");
+      },
+    };
+    const result = await app.call("POST", "admin/password", {
+      cookie,
+      body: { kind: "brother", password: "one call to change it" },
+    });
+    expect(result.status).toBe(200);
+    const stored = await app.store.settings.get();
+    expect(stored.sessionEpoch).toBe(1);
+    expect(await verifyPassword("one call to change it", stored.passwordHash)).toBe(true);
+  });
+
   it("is audited without the password", async () => {
     const app = await createTestApp();
     const cookie = await app.login(ADMIN_PASSWORD);
@@ -134,6 +161,74 @@ describe("invites", () => {
       body: { label: "Ghost", personId: "p_zzzzzzzzzz" },
     });
     expect(ghost.json.error.fields).toEqual({ personId: "unknown or deleted record" });
+  });
+
+  it("make an admin only for one named person, once, within 2 days", async () => {
+    const app = await createTestApp();
+    const { cookie } = await app.adminAccount();
+    const person = await app.addPerson({ name: "Next President" });
+    const loose = await app.call("POST", "admin/invites", {
+      cookie,
+      body: { label: "Exec", role: "admin", maxUses: 5, expiresInDays: 14 },
+    });
+    expect(loose.status).toBe(400);
+    expect(loose.json.error.fields).toEqual({
+      personId: "required for an admin invite",
+      maxUses: "an admin invite works once",
+      expiresInDays: "an admin invite lasts at most 2 days",
+    });
+    const result = await app.call("POST", "admin/invites", {
+      cookie,
+      body: { label: "Exec", role: "admin", personId: person.id },
+    });
+    expect(result.status).toBe(201);
+    expect(result.json.invite).toMatchObject({
+      role: "admin",
+      maxUses: 1,
+      personId: person.id,
+      expiresAt: new Date(app.now().getTime() + 2 * 86400000).toISOString(),
+    });
+  });
+
+  it("are revoked when the admin account that made them stops being an admin", async () => {
+    const app = await createTestApp();
+    const owner = await app.adminAccount();
+    const maker = await app.adminAccount();
+    const invite = (label) =>
+      app.call("POST", "admin/invites", { cookie: maker.cookie, body: { label } });
+    const open = await invite("Open");
+    const usedUp = await invite("Used");
+    await app.store.invites.consume(sha256Hex(usedUp.json.token));
+    const kept = await app.call("POST", "admin/invites", {
+      cookie: owner.cookie,
+      body: { label: "Owner's" },
+    });
+    expect(await app.store.invites.findByTokenHash(sha256Hex(open.json.token))).toMatchObject({
+      createdByAccountId: maker.account.id,
+    });
+
+    const demoted = await app.call("PATCH", `admin/accounts/${maker.account.id}`, {
+      cookie: owner.cookie,
+      body: { role: "member" },
+    });
+    expect(demoted.status).toBe(200);
+    const check = (token) => app.call("GET", `auth/invite?token=${token}`);
+    expect((await check(open.json.token)).json).toMatchObject({ valid: false, reason: "revoked" });
+    expect((await check(kept.json.token)).json.valid).toBe(true);
+    const [entry] = await app.store.audit.list({ limit: 1 });
+    expect(entry.details).toMatchObject({ role: "member", revokedInvites: 1 });
+
+    // Disabling does the same.
+    const other = await app.adminAccount();
+    const later = await app.call("POST", "admin/invites", {
+      cookie: other.cookie,
+      body: { label: "Later" },
+    });
+    await app.call("PATCH", `admin/accounts/${other.account.id}`, {
+      cookie: owner.cookie,
+      body: { status: "disabled" },
+    });
+    expect((await check(later.json.token)).json.valid).toBe(false);
   });
 
   it("are checked publicly without being used up", async () => {
@@ -275,6 +370,19 @@ describe("accounts", () => {
     ).toBe(400);
   });
 
+  it("can't be put back to pending", async () => {
+    const app = await createTestApp();
+    const { cookie } = await app.adminAccount();
+    const member = await app.member();
+    const result = await app.call("PATCH", `admin/accounts/${member.account.id}`, {
+      cookie,
+      body: { status: "pending" },
+    });
+    expect(result.status).toBe(400);
+    expect(result.json.error.fields).toEqual({ status: "not one of the options" });
+    expect((await app.store.accounts.get(member.account.id)).status).toBe("active");
+  });
+
   it("disable a member, who is signed out at once", async () => {
     const app = await createTestApp();
     const admin = await app.adminAccount();
@@ -302,6 +410,20 @@ describe("admin data tools", () => {
     for (const query of ["limit=0", "limit=501", "limit=abc", "beforeId=-1"]) {
       expect((await app.call("GET", `admin/audit?${query}`, { cookie })).status).toBe(400);
     }
+  });
+
+  it("keep sign-in entries 180 days and record changes for good", async () => {
+    const app = await createTestApp();
+    await app.call("POST", "auth/login", { body: { password: "wrong password" } });
+    const admin = await app.adminAccount();
+    await app.call("POST", "ventures", { cookie: admin.cookie, body: { name: "Kept" } });
+    app.advance(179 * 24 * 60 * 60);
+    await app.call("POST", "auth/login", { body: { password: "still wrong" } });
+    expect(await app.store.audit.list()).toHaveLength(3);
+    app.advance(2 * 24 * 60 * 60);
+    await app.call("POST", "auth/login", { body: { password: "wrong again" } });
+    const actions = (await app.store.audit.list()).map((entry) => entry.action);
+    expect(actions).toEqual(["auth.login", "auth.login", "record.create"]);
   });
 
   it("save the announcement", async () => {
@@ -345,6 +467,25 @@ describe("admin data tools", () => {
     expect(imported.json.imported.ventures).toEqual({ inserted: 0, updated: 1 });
     expect((await app.store.get("ventures", venture.id)).tagline).toBe("Imported");
     expect(await app.store.get("ventures", gone.id)).toBeNull();
+  });
+
+  it("leave records deleted since the export alone, counting them as skipped", async () => {
+    const app = await createTestApp();
+    const { cookie } = await app.adminAccount();
+    const venture = await app.addRecord("ventures", { name: "Acme" });
+    const exported = await app.call("GET", "admin/export", { cookie });
+    await app.store.softDelete("ventures", venture.id, { actor: "Admin" });
+    const imported = await app.call("POST", "admin/import", {
+      cookie,
+      body: { collections: exported.json.collections },
+    });
+    expect(imported.status).toBe(200);
+    expect(imported.json.imported.ventures).toEqual({ inserted: 0, updated: 0 });
+    expect(imported.json.skipped).toEqual({ ventures: 1 });
+    expect(await app.store.get("ventures", venture.id)).toBeNull();
+    expect(await app.store.get("ventures", venture.id, { includeDeleted: true })).toMatchObject({
+      updatedBy: "Admin",
+    });
   });
 
   it("refuse imports with unknown keys or bad records", async () => {

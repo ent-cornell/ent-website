@@ -2,6 +2,7 @@
 // POST /me/review and PATCH /me/request.
 import { isAdmin } from "../access.js";
 import { accountPrincipal } from "../auth/principal.js";
+import { RATE_LIMITS, takeAttempt } from "../auth/rateLimit.js";
 import { conflict, forbidden, notFound, signInRequired } from "../http/errors.js";
 import { newRecordId } from "../ids.js";
 import { serializeAccount, serializeRecord } from "../serialize.js";
@@ -41,9 +42,18 @@ export async function getMe(ctx) {
   };
 }
 
+// The store's refusal when the account got a profile meanwhile (another tab saved first).
+function profileTaken(error) {
+  if (error?.code === "conflict" && error.details?.reason === "already_linked") {
+    return conflict("You already have a profile.");
+  }
+  return error;
+}
+
 // POST /me/profile: a member without a profile adds one and is linked to it. It starts as a new
 // member of the invite's pledge class unless the body says otherwise, and counts as reviewed:
-// the member wrote it.
+// the member wrote it. Creating, linking and the review are one store call, so two saves at
+// once give one profile and a 409.
 export async function createProfile(ctx) {
   const account = requireAccount(ctx.principal);
   if (account.personId) throw conflict("You already have a profile.");
@@ -52,13 +62,15 @@ export async function createProfile(ctx) {
   const values = validateRecord(
     "people",
     { ...defaults, ...ctx.body },
-    { mode: "create", isAdmin: isAdmin(ctx.principal) },
+    { mode: "create", isAdmin: isAdmin(ctx.principal), ownProfile: true },
   );
   const id = newRecordId("people");
   const actor = ctx.principal.actor;
-  await ctx.store.create("people", { ...values, id }, { actor });
-  const linked = await ctx.store.accounts.linkPerson(account.id, id);
-  const person = await ctx.store.people.setReviewed(id, { actor });
+  const { account: linked, person } = await ctx.store.accounts
+    .createProfile(account.id, { ...values, id }, { actor })
+    .catch((error) => {
+      throw profileTaken(error);
+    });
   await ctx.audit("profile.create", {
     collection: "people",
     recordId: id,
@@ -89,11 +101,17 @@ export async function reviewProfile(ctx) {
   return { body: { person: serializeRecord("people", person, ctx.principal) } };
 }
 
-// PATCH /me/request { note }: a pending account tells the admins who they are.
+// PATCH /me/request { note }: a pending account tells the admins who they are. Resending the
+// same note changes and logs nothing; a new note counts against a daily limit, since anyone
+// with a Google account can be pending.
 export async function updateRequest(ctx) {
   const account = requireAccount(ctx.principal);
   if (account.status !== "pending") throw conflict("Your account is already approved.");
   const { note } = validateBody(REQUEST_FIELDS, ctx.body);
+  if (note === (account.requestNote ?? null)) {
+    return { body: { account: serializeAccount(account, ctx.principal) } };
+  }
+  await takeAttempt(ctx.store, `request:${account.id}`, RATE_LIMITS.requestNotesPerAccount);
   const updated = await ctx.store.accounts.update(account.id, { requestNote: note });
   await ctx.audit("account.request", { collection: "accounts", recordId: account.id });
   return { body: { account: serializeAccount(updated, ctx.principal) } };

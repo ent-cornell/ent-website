@@ -26,7 +26,8 @@ function pictureUrl(value) {
     : null;
 }
 
-// Returns { sub, email, name, picture } for a valid token whose email Google has verified.
+// Returns { sub, email, name, picture, hd } for a valid token whose email Google has verified.
+// hd is the Google Workspace domain of the account, null for a consumer account.
 export async function verifyGoogleIdToken(
   credential,
   { audience, jwks = GOOGLE_JWKS, issuer = GOOGLE_ISSUERS, currentDate } = {},
@@ -57,5 +58,6 @@ export async function verifyGoogleIdToken(
     email: payload.email.trim().toLowerCase(),
     name: optionalText(payload.name, 120),
     picture: pictureUrl(payload.picture),
+    hd: optionalText(payload.hd, 255),
   };
 }

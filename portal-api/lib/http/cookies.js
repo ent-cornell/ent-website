@@ -1,5 +1,5 @@
-// Cookie header parsing and Set-Cookie serialization. Only the session cookie uses them, and its
-// value is base64url, so no value encoding is needed.
+// Cookie header parsing and Set-Cookie serialization, for the session and known-browser cookies,
+// whose values are base64url, so no value encoding is needed.
 
 // Returns a Map of name → value. The first occurrence wins: browsers send the cookie with the
 // most specific path first.

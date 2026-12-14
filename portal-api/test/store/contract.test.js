@@ -207,6 +207,52 @@ describe("both stores", () => {
       await step(() => store.people.findForSignIn());
       await step(() => store.people.setReviewed(ada, { actor: "Ada" }));
       await step(() => store.people.setReviewed(bo));
+      // An email or NetID still listed as enriched is a guess: it never matches.
+      const guessed = id("p", 3);
+      await step(() =>
+        store.create("people", {
+          id: guessed,
+          name: "Guessed",
+          status: "active",
+          email: "guess@example.com",
+          netid: "gu12",
+          enrichedFields: ["email", "netid"],
+        }),
+      );
+      await step(() => store.people.findForSignIn({ email: "guess@example.com" }));
+      await step(() => store.people.findForSignIn({ email: "x@cornell.edu", netid: "gu12" }));
+      await step(() => store.people.setReviewed(guessed));
+      await step(() => store.people.findForSignIn({ email: "guess@example.com" }));
+    });
+    expect(memory).toEqual(postgres);
+  });
+
+  it("create and link profiles the same way", async () => {
+    const { memory, postgres } = await onBothStores(async (store, step) => {
+      const [own, other, later] = [id("p", 1), id("p", 2), id("p", 3)];
+      const account = (sub) =>
+        store.accounts.create({ googleSub: sub, email: `${sub}@example.com`, emailVerified: true });
+      const first = await step(() => account("g1"));
+      const second = await step(() => account("g2"));
+      await step(() => store.create("people", { id: other, name: "Other", status: "active" }));
+      await step(() => store.create("people", { id: later, name: "Later", status: "alumni" }));
+      const profile = { id: own, name: "Own", status: "new_member", enrichedFields: ["headline"] };
+      await step(() => store.accounts.createProfile(first.id, profile, { actor: "Own" }));
+      await step(() =>
+        store.accounts.createProfile(first.id, { id: id("p", 4), name: "Twice", status: "active" }),
+      );
+      await step(() => store.accounts.createProfile(second.id, { id: id("p", 5), status: "x" }));
+      await step(() => store.accounts.createProfile(second.id, { ...profile, name: "Copy" }));
+      await step(() => store.accounts.createProfile("a_zzzzzzzzzz", { id: id("p", 6) }));
+      await step(() => store.accounts.get(second.id));
+      await step(() => store.list("people"));
+      await step(() => store.accounts.linkPerson(first.id, other));
+      await step(() => store.accounts.linkPerson(first.id, own));
+      await step(() => store.accounts.linkPerson(first.id, other, { replace: true }));
+      await step(() => store.softDelete("people", other));
+      await step(() => store.accounts.linkPerson(first.id, later));
+      await step(() => store.accounts.linkPerson(first.id, null));
+      await step(() => store.accounts.linkPerson(second.id, own));
     });
     expect(memory).toEqual(postgres);
   });
@@ -270,6 +316,15 @@ describe("both stores", () => {
       const past = new Date(Date.now() - 60_000).toISOString();
       const fields = { tokenHash: other, label: "Other", expiresAt: future };
       await step(() => store.create("people", { id: person, name: "Invited", status: "active" }));
+      const admin = await step(() =>
+        store.accounts.create({
+          googleSub: "g-admin",
+          email: "admin@example.com",
+          emailVerified: true,
+          role: "admin",
+          status: "active",
+        }),
+      );
       const invite = await step(() =>
         store.invites.create({
           tokenHash: hash,
@@ -303,6 +358,23 @@ describe("both stores", () => {
       await step(() => store.invites.revoke(invite.id));
       await step(() => store.invites.revoke(invite.id));
       await step(() => store.invites.revoke("inv_zzzzzzzzzz"));
+      // An admin's open invites go with them; used up and revoked ones stay as they are.
+      const made = (token, extra = {}) =>
+        store.invites.create({
+          ...fields,
+          tokenHash: sha256Hex(token),
+          createdByAccountId: admin.id,
+          ...extra,
+        });
+      await step(() => made("open one"));
+      await step(() => made("open two", { role: "admin", personId: person }));
+      const usedUp = await step(() => made("used up"));
+      await step(() => store.invites.consume(sha256Hex("used up")));
+      await step(() => made("orphan", { createdByAccountId: "a_zzzzzzzzzz" }));
+      await step(() => store.invites.revokeCreatedBy(admin.id));
+      await step(() => store.invites.revokeCreatedBy(admin.id));
+      await step(() => store.invites.findByTokenHash(sha256Hex("open two")));
+      await step(() => store.invites.list().then((list) => list.find((i) => i.id === usedUp.id)));
     });
     expect(memory).toEqual(postgres);
   });
@@ -317,6 +389,11 @@ describe("both stores", () => {
       await step(() => store.settings.set({ theme: "dark" }));
       await step(() => store.settings.bumpEpoch({ actor: "Admin" }));
       await step(() => store.settings.bumpEpoch());
+      await step(() => store.settings.get());
+      await step(() => store.settings.rotatePassword("brother", "scrypt:new", { actor: "Admin" }));
+      await step(() => store.settings.rotatePassword("admin", "scrypt:admin"));
+      await step(() => store.settings.rotatePassword("constructor", "scrypt:x"));
+      await step(() => store.settings.rotatePassword("brother", ""));
       await step(() => store.settings.get());
 
       await step(() =>
@@ -353,6 +430,26 @@ describe("both stores", () => {
       );
       await step(() => store.photos.get(photo));
       await step(() => store.photos.get("D".repeat(22)));
+      await step(() => store.photos.prune());
+      const uploader = await step(() =>
+        store.accounts.create({ googleSub: "g-up", email: "up@example.com", emailVerified: true }),
+      );
+      await step(() => store.photos.recentUploads(uploader.id));
+      for (const [letter, account] of [
+        ["E", uploader.id],
+        ["F", uploader.id],
+        ["G", "a_zzzzzzzzzz"],
+      ]) {
+        await step(() =>
+          store.photos.put({
+            id: letter.repeat(22),
+            contentType: "image/png",
+            bytes,
+            createdByAccountId: account,
+          }),
+        );
+      }
+      await step(() => store.photos.recentUploads(uploader.id));
 
       const options = { windowSeconds: 900, max: 2 };
       const hit = async (key) => {
@@ -368,6 +465,7 @@ describe("both stores", () => {
       await step(() => hit("login:k"));
       await step(() => store.rateLimit.refund("login:none"));
       await step(() => store.rateLimit.hit("login:k", { windowSeconds: 0, max: 1 }));
+      await step(() => store.rateLimit.hit("login:k", { windowSeconds: 86_401, max: 1 }));
       await step(() => store.rateLimit.hit("login:k", { windowSeconds: 60 }));
     });
     expect(memory).toEqual(postgres);
@@ -432,6 +530,31 @@ describe("both stores", () => {
               claimed: false,
             },
           ],
+        }),
+      );
+      // A record deleted here stays deleted and unchanged; one that exists keeps its creation
+      // and review, whatever the file says.
+      await step(() =>
+        store.importCollections({ people: [{ id: old, name: "Back Again", status: "active" }] }),
+      );
+      await step(() => store.get("people", old, { includeDeleted: true }));
+      await step(() =>
+        store.importCollections({
+          people: [
+            {
+              id: ada,
+              headline: "Updated",
+              createdAt: "2020-01-01T00:00:00.000Z",
+              createdBy: "Someone Else",
+              reviewedAt: "2020-01-01T00:00:00.000Z",
+            },
+          ],
+        }),
+      );
+      await step(() => store.get("people", ada));
+      await step(() =>
+        store.importCollections({
+          people: [{ id: id("p", 5), name: "Proto", status: "active", constructor: "x" }],
         }),
       );
       await step(() => store.exportAll());

@@ -28,7 +28,9 @@ function nonEmpty(value) {
 
 export function peopleMethods(ctx) {
   // Email first: it is the more specific match. Hidden people still match (hidden is about
-  // the directory, not about signing in); deleted people never do.
+  // the directory, not about signing in); deleted people never do, and neither does an email or
+  // NetID still listed in enrichedFields: one filled in from public sources is a guess, and a
+  // guess must not sign anyone in. The column names are the field names.
   async function findForSignIn({ email, netid } = {}) {
     const attempts = [
       ["email", email],
@@ -38,8 +40,9 @@ export function peopleMethods(ctx) {
       const [person] = await readMany(
         ctx,
         people,
-        `t.deleted_at is null and t.${column} is not null and lower(t.${column}) = lower($1)`,
-        [value.trim()],
+        `t.deleted_at is null and t.${column} is not null and lower(t.${column}) = lower($1) ` +
+          "and not ($2 = any (t.enriched_fields))",
+        [value.trim(), column],
       );
       if (person) return { person, matchedOn: column };
     }

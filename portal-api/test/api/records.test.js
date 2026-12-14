@@ -136,12 +136,40 @@ describe("records", () => {
     expect(loop.status).toBe(400);
     expect(loop.json.error.fields).toEqual({ bigId: "would make a loop" });
 
-    const taken = await app.call("POST", "people", {
+    await app.addPerson({ email: "other@example.com" });
+    const taken = await app.call("PATCH", `people/${person.id}`, {
       cookie,
-      body: { name: "Copy", status: "active", email: "TAKEN@example.com" },
+      body: { email: "OTHER@example.com" },
     });
     expect(taken.status).toBe(409);
     expect(taken.json.error).toMatchObject({ code: "conflict", fields: { email: "already used" } });
+  });
+
+  it("let only admins set the email or NetID of a profile that isn't theirs", async () => {
+    const app = await createTestApp();
+    const { person, cookie } = await app.member({ person: { email: "mine@example.com" } });
+    // Whoever signs in with a roster email or NetID gets that profile and an active account.
+    const planted = await app.call("POST", "people", {
+      cookie,
+      body: { name: "Second Me", status: "active", email: "alt@gmail.com", netid: "zz999" },
+    });
+    expect(planted.status).toBe(400);
+    expect(planted.json.error.fields).toEqual({ email: "admin only", netid: "admin only" });
+    expect(await app.store.list("people")).toHaveLength(1);
+
+    const own = await app.call("PATCH", `people/${person.id}`, {
+      cookie,
+      body: { email: "new@example.com", netid: "pb123" },
+    });
+    expect(own.status).toBe(200);
+    expect(own.json.item).toMatchObject({ email: "new@example.com", netid: "pb123" });
+
+    const admin = await app.adminAccount();
+    const added = await app.call("POST", "people", {
+      cookie: admin.cookie,
+      body: { name: "Roster Add", status: "active", email: "roster@example.com" },
+    });
+    expect(added.status).toBe(201);
   });
 
   it("audit field names, never values", async () => {

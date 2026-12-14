@@ -1,17 +1,23 @@
 // Picks the account for a verified Google identity. The order follows the SPEC:
 //   1. an account already exists for the Google sub: refresh its details;
-//   2. the roster knows the email, or the NetID of a @cornell.edu address: an active member
-//      linked to that person (pending, when another account already holds the profile);
+//   2. the roster knows the email, or the NetID of a @cornell.edu address, and Google hosts
+//      that address: an active member linked to that person (pending, when another account
+//      already holds the profile);
 //   3. a valid invite: an active account with the invite's role, consumed atomically;
 //   4. otherwise a pending account that an admin approves.
 // A pending account goes through steps 2 and 3 again at every sign-in, so adding someone to the
-// roster or sending them an invite is enough to let them in.
+// roster or sending them an invite is enough to let them in. Roster emails and NetIDs are set
+// by admins (or by the member on their own profile) and never come from enrichment.
 // Returns { account, decision, inviteId? }; decision is existing, roster, roster_taken,
-// invite, pending or disabled.
+// roster_unconfirmed, invite, pending or disabled.
 import { INVITE_TOKEN, sha256Hex } from "../ids.js";
 
 const CORNELL_SUFFIX = "@cornell.edu";
 const PROFILE_TAKEN = { status: "pending", requestNote: "profile already linked" };
+const NOT_HOSTED = {
+  status: "pending",
+  requestNote: "on the roster, but Google doesn't host this email",
+};
 
 function profileFields(identity) {
   return {
@@ -29,6 +35,16 @@ function findRosterMatch(store, identity) {
 }
 
 const rosterVia = (match) => (match.matchedOn === "netid" ? "roster_netid" : "roster_email");
+
+// Google speaks for an address only when it hosts it: Gmail, or a Workspace domain (the hd
+// claim). For any other address email_verified only means the address worked when the Google
+// account was made, and its owner may have lost the mailbox since. So only an address Google
+// hosts is matched against the roster; anyone else goes through an invite or an admin.
+const GMAIL = ["@gmail.com", "@googlemail.com"];
+
+function googleHostsEmail(identity) {
+  return GMAIL.some((suffix) => identity.email.endsWith(suffix)) || Boolean(identity.hd);
+}
 
 function consumeInvite(store, token) {
   if (typeof token !== "string" || !INVITE_TOKEN.test(token)) return null;
@@ -80,6 +96,7 @@ async function createAccount(store, identity, fields, fallback = null) {
 }
 
 async function activateFromRoster(store, account, identity) {
+  if (!googleHostsEmail(identity)) return null;
   const match = await findRosterMatch(store, identity);
   if (!match) return null;
   const holder = await store.accounts.getByPersonId(match.person.id);
@@ -121,7 +138,7 @@ async function signInExisting(store, existing, identity, inviteToken) {
 
 async function signInNew(store, identity, inviteToken) {
   const match = await findRosterMatch(store, identity);
-  if (match) {
+  if (match && googleHostsEmail(identity)) {
     const holder = await store.accounts.getByPersonId(match.person.id);
     if (holder) {
       return {
@@ -139,6 +156,12 @@ async function signInNew(store, identity, inviteToken) {
     const fields = { personId, role: invite.role, status: "active", verifiedVia: "invite" };
     const account = await createAccount(store, identity, fields, { ...fields, personId: null });
     return { account, decision: "invite", inviteId: invite.id };
+  }
+  if (match) {
+    return {
+      account: await createAccount(store, identity, NOT_HOSTED),
+      decision: "roster_unconfirmed",
+    };
   }
   return { account: await createAccount(store, identity, {}), decision: "pending" };
 }

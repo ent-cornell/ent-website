@@ -3,7 +3,13 @@
 // cookie). No database and no network.
 import { createHandler } from "../../lib/app.js";
 import { hashPassword } from "../../lib/auth/password.js";
-import { SESSION_COOKIE, createSessionPayload, signSession } from "../../lib/auth/session.js";
+import {
+  SESSION_COOKIE,
+  activePasswordHash,
+  createSessionPayload,
+  passwordStamp,
+  signSession,
+} from "../../lib/auth/session.js";
 import { loadConfig } from "../../lib/config.js";
 import { newRecordId, randomChars } from "../../lib/ids.js";
 import { createGoogle } from "./google.js";
@@ -43,10 +49,16 @@ export async function testEnv(overrides = {}) {
   return Object.fromEntries(Object.entries(env).filter(([, value]) => value !== undefined));
 }
 
-export async function createTestApp({ env = {}, getStore, now: start = START } = {}) {
+// `store` shares another test app's store, as two deployments share one database.
+export async function createTestApp({
+  env = {},
+  getStore,
+  store: shared,
+  now: start = START,
+} = {}) {
   const clock = { now: new Date(start) };
   const now = () => new Date(clock.now);
-  const store = createMemoryStore({ now });
+  const store = shared ?? createMemoryStore({ now });
   const config = loadConfig(await testEnv(env));
   const google = await createGoogle({ audience: GOOGLE_CLIENT_ID, now });
   const handle = createHandler({
@@ -58,13 +70,16 @@ export async function createTestApp({ env = {}, getStore, now: start = START } =
 
   const { call, login } = createCaller(handle);
 
+  // A password or admin session is stamped with the password hash in force, as at login.
   async function sessionCookie({ kind = "account", accountId, inviteId } = {}) {
-    const { sessionEpoch } = await store.settings.get();
+    const settings = await store.settings.get();
+    const hash = kind === "account" ? null : activePasswordHash(kind, settings, config);
     const payload = createSessionPayload({
       kind,
       accountId,
       inviteId,
-      epoch: sessionEpoch,
+      pw: hash ? passwordStamp(SESSION_SECRET, hash) : undefined,
+      epoch: settings.sessionEpoch,
       now: now(),
     });
     return `${SESSION_COOKIE}=${signSession(payload, SESSION_SECRET)}`;

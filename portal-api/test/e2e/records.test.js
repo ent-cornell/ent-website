@@ -193,7 +193,11 @@ describe("matches", () => {
       tags: ["Fintech"],
       doNotContact: true,
     });
-    const { cookie } = await portal.signIn({ sub: "g-seeker", email: "seeker@example.com" });
+    const { cookie } = await portal.signIn({
+      sub: "g-seeker",
+      email: "seeker@example.com",
+      hd: "example.com",
+    });
 
     const result = await portal.call("GET", "match?limit=5", { cookie });
     expect(result.status).toBe(200);
@@ -246,17 +250,34 @@ describe("export and import", () => {
     await created(portal, admin, "classes", { name: "Xi" });
     const gone = await created(portal, admin, "ventures", { name: "Gone Ventures" });
     await portal.call("DELETE", `ventures/${gone.id}`, { cookie: admin });
+    // A member's own profile (reviewed: the member wrote it) and a venture the member added.
+    const invite = await portal.call("POST", "admin/invites", {
+      cookie: admin,
+      body: { label: "Xi class", pledgeClass: "Xi" },
+    });
+    const member = await portal.signIn(
+      { sub: "g-round-trip", email: "round.trip@example.com", name: "Round Trip" },
+      invite.json.token,
+    );
+    const profile = await portal.call("POST", "me/profile", {
+      cookie: member.cookie,
+      body: { name: "Round Trip" },
+    });
+    expect(profile.json.person.reviewedAt).not.toBeNull();
+    const own = await created(portal, member.cookie, "ventures", { name: "Member Ventures" });
+    expect(own.createdBy).toBe("Round Trip");
 
     const exported = await portal.call("GET", "admin/export", { cookie: admin });
     expect(exported.status).toBe(200);
     const { collections } = exported.json;
     expect(collections.ventures.map((item) => item.id).sort()).toEqual(
-      [venture.id, gone.id].sort(),
+      [venture.id, gone.id, own.id].sort(),
     );
     expect(JSON.stringify(exported.json)).not.toMatch(/scrypt|googleSub|tokenHash/);
 
-    // The live records, without what an import rewrites by design (times, editor, version).
-    const rewritten = new Set(["createdAt", "updatedAt", "updatedBy", "version"]);
+    // The live records, without what an import rewrites by design (the last edit and version)
+    // or what follows the accounts, which an import never touches (claimed).
+    const rewritten = new Set(["updatedAt", "updatedBy", "version", "claimed"]);
     const comparable = (all) =>
       Object.fromEntries(
         Object.entries(all).map(([collection, items]) => [
@@ -275,7 +296,7 @@ describe("export and import", () => {
       body: { collections },
     });
     expect(same.status).toBe(200);
-    expect(same.json.imported.people).toEqual({ inserted: 0, updated: 2 });
+    expect(same.json.imported.people).toEqual({ inserted: 0, updated: 3 });
     expect(same.json.skipped).toEqual({ ventures: 1 });
     const afterSame = (await db.store.exportAll()).collections;
     expect(comparable(afterSame)).toEqual(comparable(collections));
@@ -292,12 +313,34 @@ describe("export and import", () => {
     });
     expect(fresh.status).toBe(200);
     expect(fresh.json.imported).toMatchObject({
-      people: { inserted: 2, updated: 0 },
-      ventures: { inserted: 1, updated: 0 },
+      people: { inserted: 3, updated: 0 },
+      ventures: { inserted: 2, updated: 0 },
       classes: { inserted: 1, updated: 0 },
     });
     const restored = (await db.store.exportAll()).collections;
     expect(comparable(restored)).toEqual(comparable(collections));
+    // Who created what, when, and the member's review come back, so lists keep their order.
+    expect(await db.store.get("ventures", own.id)).toMatchObject({
+      createdBy: "Round Trip",
+      createdAt: own.createdAt,
+    });
+    expect(await db.store.get("people", profile.json.person.id)).toMatchObject({
+      reviewedAt: profile.json.person.reviewedAt,
+    });
+    const order = (all) =>
+      Object.fromEntries(
+        Object.entries(all).map(([collection, items]) => [
+          collection,
+          items.filter((item) => !item.deletedAt).map((item) => item.id),
+        ]),
+      );
+    expect(order(restored)).toEqual(order(collections));
+    const listed = await portal.call("GET", "people", { cookie: admin });
+    expect(listed.json.items.map((item) => item.id)).toEqual([
+      big.id,
+      little.id,
+      profile.json.person.id,
+    ]);
     expect(await db.store.get("ventures", gone.id, { includeDeleted: true })).toBeNull();
     const lineage = await portal.call("GET", "lineage", { cookie: admin });
     expect(lineage.json.nodes.find((node) => node.id === little.id)).toMatchObject({

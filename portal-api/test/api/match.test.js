@@ -73,15 +73,13 @@ describe("match", () => {
     expect(result.people).toEqual([
       {
         personId: "p_twin000000",
-        score:
-          2 * WEIGHTS.industry + WEIGHTS.interest + WEIGHTS.skill + WEIGHTS.college + WEIGHTS.major,
+        score: 2 * WEIGHTS.industry + WEIGHTS.interest + WEIGHTS.skill + WEIGHTS.studies,
         reasons: [
           "Both in Fintech",
           "Both in Climate",
           "Both interested in Chess",
           "Both skilled in Python",
-          "Same college: Engineering",
-          "Both study Economics",
+          "Same college (Engineering), both study Economics",
         ],
       },
       {
@@ -146,6 +144,37 @@ describe("match", () => {
 
   it("respects the limit", () => {
     expect(match({ person: me, people, contacts, ventures, limit: 1 }).people).toHaveLength(1);
+  });
+
+  it("counts what two people study as one point, naming what matched", () => {
+    expect(WEIGHTS.studies).toBe(1);
+    const studies = (fields) =>
+      match({ person: me, people: [person("p_peer000000", fields)], limit: 12 }).people;
+    // Classmates in the same college and two majors still share only one point.
+    expect(studies({ college: "Engineering", majors: "Economics; Computer Science" })).toEqual([
+      {
+        personId: "p_peer000000",
+        score: 1,
+        reasons: ["Same college (Engineering), both study Computer Science, Economics"],
+      },
+    ]);
+    expect(studies({ college: "Engineering" })[0]).toMatchObject({
+      score: 1,
+      reasons: ["Same college: Engineering"],
+    });
+    expect(studies({ college: "Arts", majors: "economics" })[0]).toMatchObject({
+      score: 1,
+      reasons: ["Both study Economics"],
+    });
+    expect(studies({ college: "Arts", majors: "History" })).toEqual([]);
+  });
+
+  it("ignores answers named like Object.prototype keys", () => {
+    const seeker = { ...me, lookingFor: "a mentor" };
+    const odd = [person("p_odd0000000", { openTo: ["constructor", "toString"] })];
+    expect(match({ person: seeker, people: odd, limit: 12 }).people).toEqual([]);
+    const contact = { id: "c_odd0000000", name: "Odd", category: "constructor", tags: [] };
+    expect(match({ person: seeker, contacts: [contact], limit: 12 }).contacts).toEqual([]);
   });
 
   it("offers mentoring only from alumni to active brothers", () => {

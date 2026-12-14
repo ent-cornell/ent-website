@@ -1,8 +1,26 @@
-// Uploaded photos and logos: POST /photos (members and admins) and GET /photos/:id.
-import { invalid, notFound, unsupportedMediaType } from "../http/errors.js";
+// Uploaded photos and logos: POST /photos (members and admins) and GET /photos/:id. A member
+// uploads at most 20 photos and 10 MB a day, and an upload no record links to is deleted after
+// a day, so storage only grows with photos the portal shows.
+import { isAdmin } from "../access.js";
+import { RATE_LIMITS, takeAttempt } from "../auth/rateLimit.js";
+import { invalid, notFound, rateLimited, unsupportedMediaType } from "../http/errors.js";
 import { PHOTO_ID, newPhotoId } from "../ids.js";
 
 const IMAGE_TYPES = new Set(["image/webp", "image/jpeg", "image/png"]);
+const MAX_MEMBER_BYTES_PER_DAY = 10 * 1024 * 1024;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+// A member's uploads count against both daily limits; admins upload headshots in batches.
+async function checkMemberQuota(ctx, size) {
+  const accountId = ctx.principal.account?.id;
+  const uploader = accountId ?? ctx.principal.kind;
+  await takeAttempt(ctx.store, `photo:${uploader}`, RATE_LIMITS.photoUploadsPerUploader);
+  if (!accountId) return;
+  const { bytes, oldestAt } = await ctx.store.photos.recentUploads(accountId);
+  if (bytes + size <= MAX_MEMBER_BYTES_PER_DAY) return;
+  const frees = oldestAt ? new Date(oldestAt).getTime() + DAY_MS - ctx.now().getTime() : DAY_MS;
+  throw rateLimited(Math.max(1, Math.ceil(frees / 1000)));
+}
 
 function startsWith(bytes, signature, offset = 0) {
   return (
@@ -28,8 +46,16 @@ export async function uploadPhoto(ctx) {
   if (bytes.length === 0) throw invalid("Send the image as the request body.");
   const contentType = sniffImageType(bytes);
   if (!contentType) throw unsupportedMediaType("Upload a WebP, JPEG or PNG image.");
+  if (!isAdmin(ctx.principal)) await checkMemberQuota(ctx, bytes.length);
+  await ctx.store.photos.prune();
   const id = newPhotoId();
-  await ctx.store.photos.put({ id, contentType, bytes, createdBy: ctx.principal.actor });
+  await ctx.store.photos.put({
+    id,
+    contentType,
+    bytes,
+    createdBy: ctx.principal.actor,
+    createdByAccountId: ctx.principal.account?.id ?? null,
+  });
   await ctx.audit("photo.upload", { details: { photoId: id, contentType, size: bytes.length } });
   return { status: 201, body: { photo: `upload:${id}` } };
 }

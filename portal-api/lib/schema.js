@@ -151,6 +151,8 @@ export const RESOURCE_CATEGORIES = [
 //   photo   a site image path ("/headshots-fall2026/x.webp") or an upload ("upload:<id>")
 //   sources where a fact came from: [{ kind, ref, asOf }], at most 10
 // Fields marked `adminOnly` can only be set by an admin session.
+// Fields marked `signIn` match a Google sign-in to the person, so only an admin sets them on
+// someone else's profile; a member may set them on their own.
 // Fields marked `membersOnly` are left out for sessions that only know the shared password.
 const SOURCES = { type: "sources", label: "Sources" };
 
@@ -165,8 +167,8 @@ export const SCHEMA = {
       pledgeClass: { type: "string", label: "Pledge class", max: 40 },
       gradYear: { type: "year", label: "Graduation year" },
       // A member's Google sign-in is matched against email and netid@cornell.edu.
-      email: { type: "email", label: "Email", membersOnly: true },
-      netid: { type: "string", label: "Cornell NetID", max: 12, membersOnly: true },
+      email: { type: "email", label: "Email", membersOnly: true, signIn: true },
+      netid: { type: "string", label: "Cornell NetID", max: 12, membersOnly: true, signIn: true },
       majors: { type: "string", label: "Major(s)", max: 200 },
       minors: { type: "string", label: "Minor(s)", max: 200 },
       college: { type: "string", label: "College", max: 120 },

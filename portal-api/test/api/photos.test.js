@@ -81,6 +81,68 @@ describe("POST /photos", () => {
     expect(result.json.error.code).toBe("too_large");
   });
 
+  it("take at most 20 uploads a day from a member, and any number from admins", async () => {
+    const app = await createTestApp();
+    const { cookie } = await app.member();
+    const upload = (session) => app.call("POST", "photos", { cookie: session, raw: PNG });
+    for (let photo = 0; photo < 20; photo += 1) expect((await upload(cookie)).status).toBe(201);
+    const blocked = await upload(cookie);
+    expect(blocked.status).toBe(429);
+    expect(blocked.headers.get("retry-after")).not.toBeNull();
+    const other = await app.member();
+    expect((await upload(other.cookie)).status).toBe(201);
+    const admin = await app.adminAccount();
+    for (let photo = 0; photo < 25; photo += 1) {
+      expect((await upload(admin.cookie)).status).toBe(201);
+    }
+    app.advance(24 * 60 * 60 + 1);
+    expect((await upload(cookie)).status).toBe(201);
+  });
+
+  it("take at most 10 MB a day from a member", async () => {
+    const app = await createTestApp();
+    const { cookie } = await app.member();
+    const big = Buffer.concat([PNG, Buffer.alloc(LIMITS.maxPhotoBytes - PNG.length)]);
+    const upload = () => app.call("POST", "photos", { cookie, raw: big });
+    // 1.5 MB each: six fit in 10 MB, the seventh doesn't.
+    for (let photo = 0; photo < 6; photo += 1) expect((await upload()).status).toBe(201);
+    app.advance(60 * 60);
+    const blocked = await upload();
+    expect(blocked.status).toBe(429);
+    // Room frees up when the first of the day's uploads is a day old.
+    expect(Number(blocked.headers.get("retry-after"))).toBe(23 * 60 * 60);
+    expect((await app.call("POST", "photos", { cookie, raw: PNG })).status).toBe(201);
+    app.advance(23 * 60 * 60);
+    expect((await upload()).status).toBe(201);
+  });
+
+  it("delete uploads no record uses once they are a day old", async () => {
+    const app = await createTestApp();
+    const { person, cookie } = await app.member();
+    const upload = async () =>
+      (await app.call("POST", "photos", { cookie, raw: PNG })).json.photo.slice("upload:".length);
+    const [used, logo, onDeleted, unused] = [
+      await upload(),
+      await upload(),
+      await upload(),
+      await upload(),
+    ];
+    await app.call("PATCH", `people/${person.id}`, { cookie, body: { photo: `upload:${used}` } });
+    await app.addRecord("ventures", { name: "Logo Co", logo: `upload:${logo}` });
+    const gone = await app.addRecord("ventures", { name: "Gone Co", logo: `upload:${onDeleted}` });
+    await app.store.softDelete("ventures", gone.id, { actor: "Admin" });
+
+    const status = async (id) => (await app.call("GET", `photos/${id}`, { cookie })).status;
+    app.advance(23 * 60 * 60);
+    await upload();
+    expect(await status(unused)).toBe(200);
+    app.advance(2 * 60 * 60);
+    const fresh = await upload();
+    expect(await status(unused)).toBe(404);
+    // Photos in use stay, on deleted records too, so restoring one brings its photo back.
+    for (const id of [used, logo, onDeleted, fresh]) expect(await status(id)).toBe(200);
+  });
+
   it("are audited with the photo id, never the bytes", async () => {
     const app = await createTestApp();
     const { cookie } = await app.member();

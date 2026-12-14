@@ -8,7 +8,8 @@
 //   GOOGLE_CLIENT_ID            the OAuth client of "Sign in with Google" (optional)
 //   PORTAL_ALLOWED_ORIGINS      comma-separated origins allowed to write
 //   PORTAL_PUBLIC_URL           the site's address, for invite links
-//   DATABASE_URL                Postgres (required on Vercel; local default otherwise)
+//   DATABASE_URL                Postgres (required on Vercel, over TLS unless it is on the
+//                               same machine; the local container otherwise)
 import { randomBytes } from "node:crypto";
 import { parsePasswordHash } from "./auth/password.js";
 import { DEFAULT_DATABASE_URL } from "./store/pool.js";
@@ -48,6 +49,28 @@ function sessionSecret(read, onVercel, problems) {
   return randomBytes(32).toString("base64url");
 }
 
+const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", ""]);
+// sslmode values pg turns into TLS with the server's certificate checked.
+const VERIFIED_TLS = new Set(["prefer", "require", "verify-ca", "verify-full"]);
+
+// True when a connection string would send the password and member data in the clear, or over
+// TLS without checking the certificate, to another machine: no sslmode, disable, allow or
+// no-verify. A host on this machine, or a Unix socket, needs no TLS.
+function unencryptedDatabase(connectionString) {
+  let url;
+  try {
+    url = new URL(connectionString);
+  } catch {
+    return true;
+  }
+  if (LOOPBACK_HOSTS.has(url.hostname) || url.searchParams.get("host")?.startsWith("/")) {
+    return false;
+  }
+  const ssl = url.searchParams.get("ssl");
+  if (!url.searchParams.has("sslmode") && (ssl === "true" || ssl === "1")) return false;
+  return !VERIFIED_TLS.has(url.searchParams.get("sslmode") ?? "");
+}
+
 function passwordHash(read, name, { required }, problems) {
   const hash = read(name);
   if (!hash) {
@@ -64,7 +87,10 @@ export function loadConfig(env = process.env) {
   const read = (name) => (typeof env[name] === "string" ? env[name].trim() : "");
 
   let databaseUrl = read("DATABASE_URL");
-  if (!databaseUrl && onVercel) problems.errors.push("DATABASE_URL");
+  // On Vercel the database is always across a network: it must be reached over checked TLS.
+  if (onVercel && (!databaseUrl || unencryptedDatabase(databaseUrl))) {
+    problems.errors.push("DATABASE_URL");
+  }
   if (!databaseUrl && !onVercel) databaseUrl = DEFAULT_DATABASE_URL;
 
   const brotherHash = passwordHash(read, "PORTAL_PASSWORD_HASH", { required: onVercel }, problems);

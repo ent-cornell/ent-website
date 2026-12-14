@@ -1,7 +1,8 @@
 // Session cookies: base64url(JSON payload) + "." + base64url(HMAC-SHA256(secret, the encoded
-// payload)). The payload is { v: 1, kind, accountId?, inv?, epoch, iat, exp } with times in
-// seconds. `inv` is the invite an account session was created with, so a new member's profile
-// can take the invite's pledge class. Bumping settings.sessionEpoch signs everyone out.
+// payload)). The payload is { v: 1, kind, accountId?, inv?, pw?, epoch, iat, exp } with times
+// in seconds. `inv` is the invite an account session was created with, so a new member's
+// profile can take the invite's pledge class. `pw` stamps a password session with the hash it
+// signed in against (see passwordStamp). Bumping settings.sessionEpoch signs everyone out.
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { serializeCookie } from "../http/cookies.js";
 import { ACCOUNT_ID, INVITE_ID } from "../ids.js";
@@ -17,6 +18,7 @@ export const SESSION_TTL = {
 };
 
 const TOKEN = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
+const STAMP = /^[0-9a-f]{16}$/;
 const MAX_TOKEN_LENGTH = 1024;
 const CLOCK_SKEW_SECONDS = 60;
 
@@ -30,11 +32,27 @@ function mac(secret, body) {
   return createHmac("sha256", secret).update(body).digest("base64url");
 }
 
-export function createSessionPayload({ kind, accountId, inviteId, epoch, now }) {
+// The hash a password of `kind` ("password" for brothers, "admin") is checked against: the one
+// saved from the admin page wins over the environment's. Null when there is none.
+export function activePasswordHash(kind, settings, config) {
+  const saved = kind === "admin" ? settings?.adminPasswordHash : settings?.passwordHash;
+  const fromEnv = kind === "admin" ? config.adminPasswordHash : config.passwordHash;
+  return saved || fromEnv || null;
+}
+
+// What a password session carries of the hash it signed in against, so a new hash, saved from
+// the admin page or rotated in the environment, signs those sessions out. A keyed digest: the
+// cookie holds nothing a password guess could be checked against.
+export function passwordStamp(secret, hash) {
+  return createHmac("sha256", secret).update(`pw:${hash}`).digest("hex").slice(0, 16);
+}
+
+export function createSessionPayload({ kind, accountId, inviteId, pw, epoch, now }) {
   const iat = seconds(now);
   const payload = { v: 1, kind };
   if (kind === "account") payload.accountId = accountId;
   if (inviteId) payload.inv = inviteId;
+  if (pw && kind !== "account") payload.pw = pw;
   return { ...payload, epoch, iat, exp: iat + SESSION_TTL[kind] };
 }
 
@@ -60,6 +78,7 @@ function parsePayload(body) {
   const isAccount = payload.kind === "account";
   if (isAccount !== ACCOUNT_ID.test(payload.accountId ?? "")) return null;
   if (payload.inv !== undefined && !INVITE_ID.test(payload.inv)) return null;
+  if (payload.pw !== undefined && (isAccount || !STAMP.test(payload.pw))) return null;
   return payload;
 }
 
@@ -98,7 +117,7 @@ export function clearSessionCookie({ secure }) {
 }
 
 // A signed session and its Set-Cookie header.
-export function issueSession({ kind, accountId, inviteId, epoch, now, secret, secure }) {
-  const payload = createSessionPayload({ kind, accountId, inviteId, epoch, now });
+export function issueSession({ kind, accountId, inviteId, pw, epoch, now, secret, secure }) {
+  const payload = createSessionPayload({ kind, accountId, inviteId, pw, epoch, now });
   return { payload, cookie: sessionCookie(signSession(payload, secret), { kind, secure }) };
 }

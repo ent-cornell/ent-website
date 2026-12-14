@@ -76,6 +76,20 @@ describe("records on create", () => {
     expect(problems(() => createPerson({ hidden: true }))).toEqual({ hidden: "admin only" });
     expect(createPerson({ hidden: true }, { isAdmin: true }).hidden).toBe(true);
   });
+
+  it("take the sign-in fields from admins, or from members on their own profile only", () => {
+    const signIn = { email: "pat@example.com", netid: "pb123" };
+    expect(problems(() => createPerson(signIn))).toEqual({
+      email: "admin only",
+      netid: "admin only",
+    });
+    expect(problems(() => patchPerson({ email: "pat@example.com" }))).toEqual({
+      email: "admin only",
+    });
+    expect(createPerson(signIn, { ownProfile: true })).toMatchObject(signIn);
+    expect(patchPerson(signIn, { ownProfile: true })).toEqual(signIn);
+    expect(patchPerson(signIn, { isAdmin: true })).toEqual(signIn);
+  });
 });
 
 describe("records on patch", () => {
@@ -121,11 +135,38 @@ describe("field types", () => {
     });
   });
 
+  it("string: refuses a value far over the limit before cleaning it", () => {
+    // Mostly whitespace, so it would clean down to one character.
+    expect(problems(() => createPerson({ headline: `${" ".repeat(1000)}x` }))).toEqual({
+      headline: "too long (max 160 characters)",
+    });
+    // A whole request body of spaces answers at once.
+    const started = performance.now();
+    expect(problems(() => createPerson({ headline: `${" ".repeat(400_000)}x` }))).toEqual({
+      headline: "too long (max 160 characters)",
+    });
+    expect(performance.now() - started).toBeLessThan(100);
+  });
+
+  it("string: folds whitespace in linear time", () => {
+    const fields = { note: { type: "string" } };
+    const started = performance.now();
+    expect(validateBody(fields, { note: `${" ".repeat(20_000)}x` })).toEqual({ note: "x" });
+    expect(validateBody(fields, { note: ` a \t\n b${"\t ".repeat(5000)}c ` })).toEqual({
+      note: "a b c",
+    });
+    expect(performance.now() - started).toBeLessThan(50);
+    expect(problems(() => validateBody(fields, { note: " ".repeat(30_000) }))).toEqual({
+      note: "too long",
+    });
+  });
+
   it("email: lowercased and checked", () => {
-    expect(createPerson({ email: " Pat.Brother@Cornell.EDU " }).email).toBe(
+    const admin = { isAdmin: true };
+    expect(createPerson({ email: " Pat.Brother@Cornell.EDU " }, admin).email).toBe(
       "pat.brother@cornell.edu",
     );
-    expect(problems(() => createPerson({ email: "not an email" }))).toEqual({
+    expect(problems(() => createPerson({ email: "not an email" }, admin))).toEqual({
       email: "not a valid email",
     });
   });
@@ -316,9 +357,12 @@ describe("field types", () => {
   });
 
   it("netid: lowercased and shaped like a Cornell NetID", () => {
-    expect(createPerson({ netid: "ABC123" }).netid).toBe("abc123");
+    const admin = { isAdmin: true };
+    expect(createPerson({ netid: "ABC123" }, admin).netid).toBe("abc123");
     for (const bad of ["a1", "abcde1", "abc", "abc1234567", "ab-12"]) {
-      expect(problems(() => createPerson({ netid: bad }))).toEqual({ netid: "not a valid NetID" });
+      expect(problems(() => createPerson({ netid: bad }, admin))).toEqual({
+        netid: "not a valid NetID",
+      });
     }
   });
 
@@ -366,17 +410,42 @@ describe("validateImport", () => {
     ...fields,
   });
 
-  it("accepts an export: drops bookkeeping, keeps ids and enrichedFields", () => {
-    const record = person();
+  it("accepts an export: drops bookkeeping, keeps ids, history and enrichedFields", () => {
+    const record = person({ reviewedAt: "2026-03-01T12:00:00+01:00" });
     const { collections, skipped } = validateImport({ people: [record] });
     expect(skipped).toEqual({});
     expect(collections.people[0]).toMatchObject({
       id: record.id,
       name: "Imported",
+      createdAt: "2026-01-01T00:00:00.000Z",
+      createdBy: "Admin",
+      reviewedAt: "2026-03-01T11:00:00.000Z",
       enrichedFields: ["headline"],
     });
-    expect(collections.people[0]).not.toHaveProperty("version");
-    expect(collections.people[0]).not.toHaveProperty("deletedAt");
+    for (const dropped of ["version", "deletedAt", "updatedAt", "updatedBy", "claimed"]) {
+      expect(collections.people[0]).not.toHaveProperty(dropped);
+    }
+    // Only people are reviewed; a missing creation time or author means "now, by the importer".
+    const venture = { id: newRecordId("ventures"), name: "Acme", reviewedAt: null };
+    const plain = validateImport({
+      people: [person({ createdAt: null, createdBy: null })],
+      ventures: [venture],
+    }).collections;
+    expect(plain.people[0]).not.toHaveProperty("createdAt");
+    expect(plain.people[0]).not.toHaveProperty("createdBy");
+    expect(plain.ventures).toEqual([{ id: venture.id, name: "Acme" }]);
+  });
+
+  it("checks the history it keeps", () => {
+    const fields = problems(() =>
+      validateImport({
+        people: [person({ createdAt: "yesterday" }), person({ createdBy: "x".repeat(121) })],
+      }),
+    );
+    expect(fields).toEqual({
+      "people.0.createdAt": "use a time like 2026-12-31T12:00:00Z",
+      "people.1.createdBy": "too long (max 120 characters)",
+    });
   });
 
   it("keeps a partial record partial, so an enrichment batch merges", () => {
@@ -416,6 +485,15 @@ describe("validateImport", () => {
     expect(result.skipped).toEqual({ people: 1 });
   });
 
+  it("keeps deleted records and their deletedAt for db:seed", () => {
+    const deleted = person({ deletedAt: "2026-02-01T00:00:00Z" });
+    const result = validateImport({ people: [deleted] }, { keepDeleted: true });
+    expect(result.skipped).toEqual({});
+    expect(result.collections.people).toMatchObject([
+      { id: deleted.id, deletedAt: "2026-02-01T00:00:00.000Z" },
+    ]);
+  });
+
   it("refuses unknown collections, bad ids, repeated ids and unknown enriched fields", () => {
     const repeated = person();
     const fields = problems(() =>
@@ -428,6 +506,8 @@ describe("validateImport", () => {
           person({ id: "v_abcdefghij" }),
           person({ enrichedFields: ["salary"] }),
           person({ status: "king" }),
+          person({ enrichedFields: ["headline", "email"] }),
+          person({ enrichedFields: ["netid"] }),
         ],
       }),
     );
@@ -438,6 +518,8 @@ describe("validateImport", () => {
       "people.2.id": "not a valid id",
       "people.3.enrichedFields": "lists a field people don't have",
       "people.4.status": "not one of the options",
+      "people.5.enrichedFields": "email and netid can't be marked enriched",
+      "people.6.enrichedFields": "email and netid can't be marked enriched",
     });
   });
 

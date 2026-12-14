@@ -194,6 +194,29 @@ describe("pending accounts", () => {
     expect(long.json.error.fields).toEqual({ note: "too long (max 500 characters)" });
   });
 
+  it("send at most 5 new notes a day; an unchanged one changes and logs nothing", async () => {
+    const app = await createTestApp();
+    const created = await app.addAccount({ status: "pending" });
+    const cookie = await app.sessionCookie({ accountId: created.id });
+    const send = (note) => app.call("PATCH", "me/request", { cookie, body: { note } });
+    const requests = async () =>
+      (await app.store.audit.list()).filter((entry) => entry.action === "account.request");
+
+    const first = await send("Xi class");
+    const again = await send("  Xi class ");
+    expect(again.status).toBe(200);
+    expect(again.json.account.version).toBe(first.json.account.version);
+    expect(await requests()).toHaveLength(1);
+    for (let note = 2; note <= 5; note += 1) expect((await send(`Note ${note}`)).status).toBe(200);
+    const blocked = await send("Note 6");
+    expect(blocked.status).toBe(429);
+    expect(blocked.headers.get("retry-after")).not.toBeNull();
+    expect((await send("Note 5")).status).toBe(200);
+    expect(await requests()).toHaveLength(5);
+    app.advance(24 * 60 * 60 + 1);
+    expect((await send("Note 6")).status).toBe(200);
+  });
+
   it("can't change a request once approved", async () => {
     const app = await createTestApp();
     const { cookie } = await app.member();
@@ -203,6 +226,37 @@ describe("pending accounts", () => {
 });
 
 describe("active members", () => {
+  it("never sign a hidden member's name on records, nor pass as the admin password", async () => {
+    const app = await createTestApp();
+    const hidden = await app.member({ person: { name: "Private Brother", hidden: true } });
+    const created = await app.call("POST", "ventures", {
+      cookie: hidden.cookie,
+      body: { name: "Quiet Co" },
+    });
+    expect(created.json.item).toMatchObject({ createdBy: "A member", updatedBy: "A member" });
+    const reader = await app.member();
+    const seen = await app.call("GET", `ventures/${created.json.item.id}`, {
+      cookie: reader.cookie,
+    });
+    expect(JSON.stringify(seen.json)).not.toContain("Private Brother");
+    // Admins still see who it was in the audit log.
+    const [entry] = await app.store.audit.list({ limit: 1 });
+    expect(entry).toMatchObject({ actor: "A member", accountId: hidden.account.id });
+
+    const lookalike = await app.member({ person: { name: "Admin Team" } });
+    const edited = await app.call("PATCH", `ventures/${created.json.item.id}`, {
+      cookie: lookalike.cookie,
+      body: { tagline: "Edited" },
+    });
+    expect(edited.json.item.updatedBy).toBe("Admin Team (member)");
+    const admin = await app.login(ADMIN_PASSWORD);
+    const byPassword = await app.call("PATCH", `ventures/${created.json.item.id}`, {
+      cookie: admin,
+      body: { tagline: "By the admin password" },
+    });
+    expect(byPassword.json.item.updatedBy).toBe("Admin");
+  });
+
   it("edit their own profile, not someone else's", async () => {
     const app = await createTestApp();
     const { person, cookie } = await app.member();

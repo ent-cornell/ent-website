@@ -147,4 +147,20 @@ describe("migrate", () => {
     await write("1_First.sql", "select 1;");
     await expect(run()).rejects.toMatchObject({ code: "migration_name" });
   });
+
+  it("applies each file once when runs overlap", async () => {
+    await write("0001_first.sql", "create table first (id integer);");
+    await write("0002_second.sql", "select pg_sleep(0.2); create table second (id integer);");
+    await write("0003_third.sql", "create table third (id integer);");
+    const runs = await Promise.all([run(), run(), run()]);
+    expect(runs.flat().sort()).toEqual(["0001_first", "0002_second", "0003_third"]);
+    expect(await tablesInSchema()).toEqual(["first", "schema_migrations", "second", "third"]);
+  });
+
+  it("refuses a connection pooler, which can't hold its lock", async () => {
+    const pooled = "postgres://user:secret@ep-quiet-sun-pooler.us-east-2.aws.neon.tech/ent";
+    await expect(migrate({ connectionString: pooled, directory })).rejects.toMatchObject({
+      code: "pooled_connection",
+    });
+  });
 });

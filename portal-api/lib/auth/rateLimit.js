@@ -1,16 +1,30 @@
-// Rate limits over store.rateLimit, which counts hits in a fixed window per key.
+// Rate limits over store.rateLimit, which counts hits in a fixed window per key. Addresses are
+// the keyed hashes from clientIp.js, which groups an IPv6 /64 as one address.
 import { rateLimited } from "../http/errors.js";
 
 const FIFTEEN_MINUTES = 15 * 60;
+const ONE_DAY = 24 * 60 * 60;
 
 export const RATE_LIMITS = {
+  // Failed password logins, per address and across all of them (browsers that have proven the
+  // password they try skip the global one).
   loginPerIp: { windowSeconds: FIFTEEN_MINUTES, max: 10 },
   loginGlobal: { windowSeconds: FIFTEEN_MINUTES, max: 300 },
+  // Every password login, right or wrong: each one costs a scrypt and an audit entry.
+  loginAttemptsPerIp: { windowSeconds: FIFTEEN_MINUTES, max: 30 },
+  // Google sign-ins that don't end in an active session (bad tokens, pending accounts).
+  googlePerIp: { windowSeconds: FIFTEEN_MINUTES, max: 30 },
+  // Rejected Google tokens: only the first of each window is written to the audit log.
+  googleRejectionsLogged: { windowSeconds: FIFTEEN_MINUTES, max: 1 },
   inviteCheckPerIp: { windowSeconds: FIFTEEN_MINUTES, max: 30 },
+  requestNotesPerAccount: { windowSeconds: ONE_DAY, max: 5 },
+  photoUploadsPerUploader: { windowSeconds: ONE_DAY, max: 20 },
 };
 
 const loginKey = (ipHash) => `login:ip:${ipHash}`;
+const loginAttemptsKey = (ipHash) => `login:any:${ipHash}`;
 const LOGIN_GLOBAL_KEY = "login:global";
+const googleKey = (ipHash) => `google:ip:${ipHash}`;
 export const inviteCheckKey = (ipHash) => `invite:ip:${ipHash}`;
 
 // Counts one attempt and throws 429 (with Retry-After) once the window's limit is passed.
@@ -20,12 +34,19 @@ export async function takeAttempt(store, key, limit) {
   return result;
 }
 
-// A password login counts before the password is checked, so a blocked address is refused
-// whether or not its guess is right, and many guesses sent at once can't all slip past the
-// counter. The per-address limit comes first, so a blocked address stops using up the global
-// budget; when the global one refuses, the address gets its attempt back.
+// A password login counts against its address before any password is checked, so a blocked
+// address is refused whether or not its guess is right, and many guesses sent at once can't all
+// slip past the counter. The attempts limit is never refunded: it caps what one address can
+// make the server do, right passwords included.
 export async function beginLogin(store, ipHash) {
+  await takeAttempt(store, loginAttemptsKey(ipHash), RATE_LIMITS.loginAttemptsPerIp);
   await takeAttempt(store, loginKey(ipHash), RATE_LIMITS.loginPerIp);
+}
+
+// The global budget, taken before checking a password the browser hasn't proven it knows (see
+// knownBrowser.js). The per-address limits come first, so a blocked address stops using it up;
+// when it refuses, the address gets its failure attempt back.
+export async function takeGlobalLogin(store, ipHash) {
   try {
     await takeAttempt(store, LOGIN_GLOBAL_KEY, RATE_LIMITS.loginGlobal);
   } catch (error) {
@@ -34,10 +55,34 @@ export async function beginLogin(store, ipHash) {
   }
 }
 
-// A successful login gives back exactly the attempt it took, so only failures count: brothers
-// signing in one after another from a shared network never pile up, and a correct brother
-// password never wipes earlier guesses at the admin one.
-export async function refundLogin(store, ipHash) {
+// A successful login gives back exactly the failure attempts it took (the global one only when
+// it took it), so only failures count: brothers signing in one after another from a shared
+// network never pile up, and a correct brother password never wipes earlier guesses at the
+// admin one.
+export async function refundLogin(store, ipHash, { global }) {
   await store.rateLimit.refund(loginKey(ipHash));
-  await store.rateLimit.refund(LOGIN_GLOBAL_KEY);
+  if (global) await store.rateLimit.refund(LOGIN_GLOBAL_KEY);
+}
+
+// A Google sign-in counts before the token is checked. There is no global cap: a flood from
+// many addresses must not lock every member out, and Google sign-in is how members get in
+// while the password logins are capped.
+export function beginGoogleSignIn(store, ipHash) {
+  return takeAttempt(store, googleKey(ipHash), RATE_LIMITS.googlePerIp);
+}
+
+// A sign-in that ends in an active session gives its attempt back, so a chapter signing in on
+// one network isn't blocked; bad tokens and new pending accounts stay counted.
+export async function refundGoogleSignIn(store, ipHash) {
+  await store.rateLimit.refund(googleKey(ipHash));
+}
+
+// True for the first rejected Google token of the window: later ones are only counted, so a
+// flood of bad tokens can't fill the audit log.
+export async function logGoogleRejection(store) {
+  const { allowed } = await store.rateLimit.hit(
+    "google:rejected",
+    RATE_LIMITS.googleRejectionsLogged,
+  );
+  return allowed;
 }

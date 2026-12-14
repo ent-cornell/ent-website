@@ -2,7 +2,7 @@
 // and import.
 import { COLLECTIONS, LIMITS } from "../schema.js";
 import { hashPassword, verifyPassword } from "../auth/password.js";
-import { issueSession } from "../auth/session.js";
+import { activePasswordHash, issueSession, passwordStamp } from "../auth/session.js";
 import { invalid } from "../http/errors.js";
 import { intParam } from "../http/request.js";
 import { validateBody, validateImport } from "../validate.js";
@@ -51,15 +51,16 @@ export async function listDeleted(ctx) {
 }
 
 // POST /admin/password { kind: "brother" | "admin", password }: stores the new hash in
-// settings (which wins over the environment) and bumps the session epoch, which signs everyone
-// out; the admin who made the change gets a fresh session.
+// settings (which wins over the environment) and bumps the session epoch in the same
+// transaction, which signs everyone out; the admin who made the change gets a fresh session.
 export async function changePassword(ctx) {
   const { kind, password } = validateBody(PASSWORD_FIELDS, ctx.body);
   const settings = await ctx.settings();
-  const otherHash =
-    kind === "brother"
-      ? settings.adminPasswordHash || ctx.config.adminPasswordHash
-      : settings.passwordHash || ctx.config.passwordHash;
+  const otherHash = activePasswordHash(
+    kind === "brother" ? "admin" : "password",
+    settings,
+    ctx.config,
+  );
   // The same password for both would make the admin one unreachable: login tries brother first.
   if (otherHash && (await verifyPassword(password, otherHash))) {
     throw invalid("Use different passwords for brothers and admins.", {
@@ -68,14 +69,14 @@ export async function changePassword(ctx) {
   }
   const hash = await hashPassword(password);
   const actor = ctx.principal.actor;
-  await ctx.store.settings.set(
-    kind === "brother" ? { passwordHash: hash } : { adminPasswordHash: hash },
-    { actor },
-  );
-  const epoch = Number(await ctx.store.settings.bumpEpoch({ actor }));
+  const epoch = Number(await ctx.store.settings.rotatePassword(kind, hash, { actor }));
+  // The admin password session that made the change is stamped with the admin hash in force.
+  const adminHash = kind === "admin" ? hash : activePasswordHash("admin", settings, ctx.config);
+  const isAdminPassword = ctx.principal.kind === "admin";
   const { cookie } = issueSession({
     kind: ctx.principal.kind,
     accountId: ctx.principal.account?.id,
+    pw: isAdminPassword ? passwordStamp(ctx.config.sessionSecret, adminHash) : undefined,
     epoch,
     now: ctx.now(),
     secret: ctx.config.sessionSecret,
@@ -102,7 +103,8 @@ export async function exportAll(ctx) {
 }
 
 // POST /admin/import { collections }: upserts by id in one transaction. Accepts what
-// GET /admin/export returns; deleted records in it are skipped.
+// GET /admin/export returns; deleted records in it are skipped, as are records deleted in the
+// database. A record it inserts keeps its createdAt, createdBy and reviewedAt.
 export async function importAll(ctx) {
   const extra = Object.keys(ctx.body).filter((key) => key !== "collections");
   if (extra.length > 0) {
@@ -111,8 +113,18 @@ export async function importAll(ctx) {
       Object.fromEntries(extra.map((key) => [key, "unknown field"])),
     );
   }
-  const { collections, skipped } = validateImport(ctx.body.collections);
-  const imported = await ctx.store.importCollections(collections, { actor: ctx.principal.actor });
+  const validated = validateImport(ctx.body.collections);
+  const counts = await ctx.store.importCollections(validated.collections, {
+    actor: ctx.principal.actor,
+  });
+  // skipped: records deleted in the file, and records deleted in the database since the export
+  // (an import never rewrites or brings back a deleted record).
+  const imported = {};
+  const skipped = { ...validated.skipped };
+  for (const [collection, { inserted, updated, skipped: deleted }] of Object.entries(counts)) {
+    imported[collection] = { inserted, updated };
+    if (deleted > 0) skipped[collection] = (skipped[collection] ?? 0) + deleted;
+  }
   await ctx.audit("admin.import", { details: { imported, skipped } });
   return { body: { imported, skipped } };
 }

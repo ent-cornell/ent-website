@@ -90,6 +90,33 @@ describe("POST /me/profile", () => {
     expect(result.json.error.code).toBe("conflict");
   });
 
+  it("makes one profile when two saves arrive together", async () => {
+    const app = await createTestApp();
+    const created = await app.addAccount();
+    const cookie = await app.sessionCookie({ accountId: created.id });
+    const save = () => app.call("POST", "me/profile", { cookie, body: { name: "Double" } });
+    const results = await Promise.all([save(), save()]);
+    expect(results.map((result) => result.status).sort()).toEqual([201, 409]);
+    expect(results.find((result) => result.status === 409).json.error.message).toBe(
+      "You already have a profile.",
+    );
+    const people = await app.store.list("people");
+    expect(people).toHaveLength(1);
+    expect((await app.store.accounts.get(created.id)).personId).toBe(people[0].id);
+  });
+
+  it("takes the member's own email and NetID", async () => {
+    const app = await createTestApp();
+    const created = await app.addAccount();
+    const cookie = await app.sessionCookie({ accountId: created.id });
+    const result = await app.call("POST", "me/profile", {
+      cookie,
+      body: { name: "Pat", email: "pat@example.com", netid: "pb123" },
+    });
+    expect(result.status).toBe(201);
+    expect(result.json.person).toMatchObject({ email: "pat@example.com", netid: "pb123" });
+  });
+
   it("isn't for the admin password, which has no account", async () => {
     const app = await createTestApp();
     const cookie = await app.login(ADMIN_PASSWORD);

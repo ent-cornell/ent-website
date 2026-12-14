@@ -53,6 +53,21 @@ describe("db:migrate", () => {
     // host:port/database only: no user:password@ from the URL.
     expect(run.stdout).not.toContain("@");
   });
+
+  it("refuses a pooled connection string before connecting", async () => {
+    for (const host of [
+      "ep-cool-name-pooler.us-east-2.aws.neon.tech",
+      "aws-0-us-east-1.pooler.supabase.com",
+    ]) {
+      const run = await script("migrate.mjs", [], {
+        DATABASE_URL: `postgres://user:secret@${host}:5432/ent?sslmode=require`,
+      });
+      expect(run.code).toBe(1);
+      expect(run.stderr).toContain("[pooled_connection]");
+      expect(run.stderr).toContain("unpooled connection string");
+      expect(run.stderr).not.toContain("secret");
+    }
+  });
 });
 
 describe("db:seed and db:export", () => {
@@ -102,6 +117,38 @@ describe("db:seed and db:export", () => {
     expect(ref.stderr).toContain('"reason":"invalid_ref"');
     expect(ref.stderr).not.toContain("Zelda");
     expect(await db.store.list("people")).toEqual([]);
+
+    // The checks POST /admin/import runs: a value the portal would refuse never gets in.
+    const unchecked = join(folder, "unchecked.json");
+    const bad = minimal("people", { name: "Zelda Sample", linkedin: "javascript:alert('Zelda')" });
+    await writeFile(unchecked, JSON.stringify({ collections: { people: [bad] } }));
+    const checked = await script("import.mjs", [unchecked]);
+    expect(checked.code).toBe(1);
+    expect(checked.stderr).toContain('"people.0.linkedin":"must be an http(s) link"');
+    expect(checked.stderr).not.toContain("Zelda");
+    expect(await db.store.list("people")).toEqual([]);
+  });
+
+  it("restore a backup's deletions, and leave records deleted here alone", async () => {
+    const kept = minimal("people", { name: "Kept Example" });
+    const gone = { ...minimal("people"), deletedAt: "2026-02-01T00:00:00.000Z" };
+    const here = await db.store.create("people", minimal("people", { name: "Deleted Here" }));
+    await db.store.softDelete("people", here.id, { actor: "Admin" });
+    const seed = join(folder, "backup.json");
+    const back = { id: here.id, name: "Back Again", status: "active" };
+    await writeFile(seed, JSON.stringify({ collections: { people: [kept, gone, back] } }));
+
+    const run = await script("import.mjs", [seed]);
+    expect(run).toMatchObject({ code: 0, stderr: "" });
+    expect(run.stdout).toMatch(
+      /people: 2 inserted, 0 updated, 1 skipped \(deleted in the database\)$/m,
+    );
+    expect(await db.store.get("people", gone.id, { includeDeleted: true })).toMatchObject({
+      deletedAt: "2026-02-01T00:00:00.000Z",
+    });
+    expect(await db.store.get("people", here.id, { includeDeleted: true })).toMatchObject({
+      name: "Deleted Here",
+    });
   });
 
   it("refuses to write an export inside a git working tree", async () => {

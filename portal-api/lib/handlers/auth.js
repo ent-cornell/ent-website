@@ -1,5 +1,6 @@
 // Signing in and out: the brother and admin passwords, Google, and invite links.
 import { verifyGoogleIdToken } from "../auth/google.js";
+import { knownBrowserCookie, knownPasswordKind } from "../auth/knownBrowser.js";
 import { verifyPassword } from "../auth/password.js";
 import {
   SIGNED_OUT,
@@ -10,12 +11,22 @@ import {
 } from "../auth/principal.js";
 import {
   RATE_LIMITS,
+  beginGoogleSignIn,
   beginLogin,
   inviteCheckKey,
+  logGoogleRejection,
+  refundGoogleSignIn,
   refundLogin,
   takeAttempt,
+  takeGlobalLogin,
 } from "../auth/rateLimit.js";
-import { clearSessionCookie, issueSession, sessionEpoch } from "../auth/session.js";
+import {
+  activePasswordHash,
+  clearSessionCookie,
+  issueSession,
+  passwordStamp,
+  sessionEpoch,
+} from "../auth/session.js";
 import { decideSignIn } from "../auth/signIn.js";
 import {
   accountDisabled,
@@ -34,12 +45,13 @@ const GOOGLE_FIELDS = {
   invite: { type: "secret", max: 200 },
 };
 
-async function sessionFor(ctx, { kind, accountId, inviteId }) {
+async function sessionFor(ctx, { kind, accountId, inviteId, pw }) {
   const settings = await ctx.settings();
   return issueSession({
     kind,
     accountId,
     inviteId,
+    pw,
     epoch: sessionEpoch(settings),
     now: ctx.now(),
     secret: ctx.config.sessionSecret,
@@ -52,34 +64,56 @@ export async function getSession(ctx) {
   return { body: sessionView(ctx.principal, ctx.config) };
 }
 
-// The password's kind: the brother password first, then the admin one. A password changed from
-// the admin page (stored in settings) wins over the environment.
-async function passwordKind(ctx, password) {
-  const settings = await ctx.settings();
-  const brother = settings.passwordHash || ctx.config.passwordHash;
-  const admin = settings.adminPasswordHash || ctx.config.adminPasswordHash;
-  if (brother && (await verifyPassword(password, brother))) return "password";
-  if (admin && (await verifyPassword(password, admin))) return "admin";
-  return null;
+// { kind, hash, charged }: the password's kind and hash, kind null when it matches neither.
+// The brother password is checked first, then the admin one; one changed from the admin page
+// (stored in settings) wins over the environment. Each check of a password the browser hasn't
+// proven it knows takes the global budget first, and `charged` says whether it was taken. An
+// admin browser counts as knowing both: it can set the brother password.
+async function passwordKind(ctx, password, settings) {
+  const known = knownPasswordKind(ctx.request, {
+    secret: ctx.config.sessionSecret,
+    settings,
+    config: ctx.config,
+    now: ctx.now(),
+  });
+  let charged = false;
+  for (const kind of ["password", "admin"]) {
+    if (!charged && known !== kind && known !== "admin") {
+      await takeGlobalLogin(ctx.store, ctx.ipHash);
+      charged = true;
+    }
+    const hash = activePasswordHash(kind, settings, ctx.config);
+    if (hash && (await verifyPassword(password, hash))) return { kind, hash, charged };
+  }
+  return { kind: null, charged };
 }
 
 // POST /auth/login { password }
 export async function login(ctx) {
   const { password } = validateBody(LOGIN_FIELDS, ctx.body);
   await beginLogin(ctx.store, ctx.ipHash);
-  const kind = await passwordKind(ctx, password);
+  const settings = await ctx.settings();
+  const { kind, hash, charged } = await passwordKind(ctx, password, settings);
   if (!kind) {
     await ctx.audit("auth.login", { details: { result: "bad_password" } });
     throw badPassword();
   }
-  await refundLogin(ctx.store, ctx.ipHash);
-  const { payload, cookie } = await sessionFor(ctx, { kind });
+  await refundLogin(ctx.store, ctx.ipHash, { global: charged });
+  const pw = passwordStamp(ctx.config.sessionSecret, hash);
+  const { payload, cookie } = await sessionFor(ctx, { kind, pw });
+  const known = knownBrowserCookie({
+    kind,
+    pw,
+    now: ctx.now(),
+    secret: ctx.config.sessionSecret,
+    secure: ctx.secureCookies,
+  });
   const principal =
     kind === "admin"
       ? adminPrincipal(payload, ctx.request.headers.get("x-portal-actor"))
       : passwordPrincipal(payload);
   await ctx.audit("auth.login", { principal, details: { result: kind } });
-  return { body: sessionView(principal, ctx.config), cookies: [cookie] };
+  return { body: sessionView(principal, ctx.config), cookies: [cookie, known] };
 }
 
 // POST /auth/logout
@@ -100,7 +134,9 @@ async function verifiedIdentity(ctx, credential) {
     });
   } catch (error) {
     const reason = error?.reason ?? "invalid";
-    await ctx.audit("auth.google", { details: { decision: "rejected", reason } });
+    if (await logGoogleRejection(ctx.store)) {
+      await ctx.audit("auth.google", { details: { decision: "rejected", reason } });
+    }
     const message =
       reason === "email_unverified"
         ? "Google hasn't verified that email address."
@@ -110,11 +146,13 @@ async function verifiedIdentity(ctx, credential) {
 }
 
 // POST /auth/google { credential, invite? }: see lib/auth/signIn.js for who gets in. Every
-// decision is audited (never the token). Pending accounts get a session too, which only reaches
+// decision is audited (never the token), except that only the first rejected token of each
+// window is: the rest are counted. Pending accounts get a session too, which only reaches
 // /auth/session, /me and the approval request.
 export async function googleSignIn(ctx) {
   if (!ctx.config.googleClientId) throw googleNotConfigured();
   const { credential, invite } = validateBody(GOOGLE_FIELDS, ctx.body);
+  await beginGoogleSignIn(ctx.store, ctx.ipHash);
   const identity = await verifiedIdentity(ctx, credential);
   const {
     account,
@@ -134,6 +172,7 @@ export async function googleSignIn(ctx) {
     await ctx.audit("auth.google", { principal, details });
     throw accountDisabled();
   }
+  if (account.status === "active") await refundGoogleSignIn(ctx.store, ctx.ipHash);
   const touched = await ctx.store.accounts.touchLogin(account.id);
   const { account: current, person } = await withLinkedPerson(ctx.store, touched);
   const { payload, cookie } = await sessionFor(ctx, {

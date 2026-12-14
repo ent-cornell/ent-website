@@ -1,4 +1,5 @@
-// Invite links. Only the sha256 of a token is stored, and no method ever returns it.
+// Invite links. Only the sha256 of a token is stored, and no method ever returns it. An invite
+// made by an admin account remembers it (createdByAccountId), so it can be revoked with them.
 import { prefixedId } from "../ids.js";
 import { invalid, notFound } from "./errors.js";
 import { checkRefs } from "./records.js";
@@ -7,7 +8,8 @@ import { insertRow, isPlainObject, iso, optionalString, toDate, unknownKeys } fr
 // valid uses the database clock, the same one consume() checks against.
 const FIELDS = `id, label, pledge_class as "pledgeClass", person_id as "personId", role,
   max_uses as "maxUses", uses, expires_at as "expiresAt", created_by as "createdBy",
-  created_at as "createdAt", revoked_at as "revokedAt",
+  created_by_account_id as "createdByAccountId", created_at as "createdAt",
+  revoked_at as "revokedAt",
   (revoked_at is null and expires_at > now() and uses < max_uses) as valid`;
 
 const CREATABLE = new Set([
@@ -19,6 +21,7 @@ const CREATABLE = new Set([
   "maxUses",
   "expiresAt",
   "createdBy",
+  "createdByAccountId",
 ]);
 
 const TOKEN_HASH = /^[0-9a-f]{64}$/;
@@ -44,7 +47,12 @@ function inviteColumns(fields) {
   if (!Number.isInteger(maxUses)) throw invalid("maxUses is a whole number.", { field: "maxUses" });
   const expiresAt = toDate(fields.expiresAt);
   if (!expiresAt) throw invalid("expiresAt is a date.", { field: "expiresAt" });
-  const optional = { pledgeClass: "pledge_class", personId: "person_id", createdBy: "created_by" };
+  const optional = {
+    pledgeClass: "pledge_class",
+    personId: "person_id",
+    createdBy: "created_by",
+    createdByAccountId: "created_by_account_id",
+  };
   const extra = Object.entries(optional).map(([key, column]) => {
     const value = optionalString(fields[key]);
     if (value === undefined) throw invalid(`${key} has the wrong type.`, { field: key });
@@ -117,5 +125,16 @@ export function inviteMethods(ctx) {
     return toInvite(rows[0]);
   }
 
-  return { create, findByTokenHash, consume, list, revoke };
+  // Revokes the invites an account made that could still be used; returns how many.
+  async function revokeCreatedBy(accountId) {
+    const { rowCount } = await ctx.query(
+      `update invites set revoked_at = now()
+       where created_by_account_id = $1 and revoked_at is null
+         and expires_at > now() and uses < max_uses`,
+      [accountId],
+    );
+    return rowCount;
+  }
+
+  return { create, findByTokenHash, consume, list, revoke, revokeCreatedBy };
 }

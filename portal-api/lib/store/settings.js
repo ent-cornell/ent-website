@@ -10,6 +10,8 @@ const KEYS = {
   sessionEpoch: "session_epoch",
 };
 
+const PASSWORD_KEYS = { brother: KEYS.passwordHash, admin: KEYS.adminPasswordHash };
+
 function checkValue(name, value) {
   if (value === null) return;
   const ok =
@@ -57,8 +59,8 @@ export function settingsMethods(ctx) {
   }
 
   // Atomic, so two admins changing passwords at once still sign everyone out.
-  async function bumpEpoch({ actor } = {}) {
-    const { rows } = await ctx.query(
+  async function bumpEpoch({ actor } = {}, db = ctx) {
+    const { rows } = await db.query(
       `insert into settings as s (key, value, updated_by) values ('session_epoch', '1', $1)
        on conflict (key) do update
        set value = to_jsonb(coalesce((s.value #>> '{}')::integer, 0) + 1),
@@ -69,5 +71,24 @@ export function settingsMethods(ctx) {
     return rows[0].epoch;
   }
 
-  return { get: () => get(), set, bumpEpoch };
+  // A new brother ("brother") or admin ("admin") password hash and a new session epoch in one
+  // transaction: the password never changes without signing everyone out. Returns the epoch.
+  async function rotatePassword(kind, hash, { actor } = {}) {
+    const key = Object.hasOwn(PASSWORD_KEYS, kind) ? PASSWORD_KEYS[kind] : null;
+    if (!key) throw invalid("kind is brother or admin.", { field: "kind" });
+    if (typeof hash !== "string" || hash === "") {
+      throw invalid("hash has the wrong type.", { field: "hash", reason: "type" });
+    }
+    return ctx.transaction(async (db) => {
+      await db.query(
+        `insert into settings (key, value, updated_by) values ($1, $2::jsonb, $3)
+         on conflict (key) do update
+         set value = excluded.value, updated_at = now(), updated_by = excluded.updated_by`,
+        [key, JSON.stringify(hash), actor ?? null],
+      );
+      return bumpEpoch({ actor }, db);
+    });
+  }
+
+  return { get: () => get(), set, bumpEpoch: (options) => bumpEpoch(options), rotatePassword };
 }

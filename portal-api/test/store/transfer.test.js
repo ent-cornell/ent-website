@@ -25,11 +25,15 @@ function sampleFile() {
   };
 }
 
-function counts(inserted, updated) {
+function counts(inserted, updated, skipped = {}) {
   return Object.fromEntries(
     COLLECTIONS.map((collection) => [
       collection,
-      { inserted: inserted[collection] ?? 0, updated: updated[collection] ?? 0 },
+      {
+        inserted: inserted[collection] ?? 0,
+        updated: updated[collection] ?? 0,
+        skipped: skipped[collection] ?? 0,
+      },
     ]),
   );
 }
@@ -185,6 +189,51 @@ describe("importCollections", () => {
     });
   });
 
+  it("leaves records deleted in the database alone, counting them as skipped", async () => {
+    const { store } = db;
+    const big = await store.create("people", minimal("people", { name: "Big Example" }));
+    const person = await store.create("people", minimal("people", { name: "Gone Example" }));
+    await store.softDelete("people", person.id, { actor: "Admin" });
+    const file = {
+      people: [
+        { id: person.id, name: "Back Again", status: "active", bigId: big.id },
+        { id: big.id, headline: "Still here" },
+      ],
+    };
+    const result = await store.importCollections(file, { actor: "Importer" });
+    expect(result).toEqual(counts({}, { people: 1 }, { people: 1 }));
+    expect(await store.get("people", person.id, { includeDeleted: true })).toMatchObject({
+      name: "Gone Example",
+      bigId: null,
+      updatedBy: "Admin",
+    });
+    expect(await store.get("people", big.id)).toMatchObject({ headline: "Still here" });
+  });
+
+  it("keeps an existing record's creation and review, whatever the file says", async () => {
+    const { store } = db;
+    const person = await store.create("people", minimal("people"), { actor: "Author" });
+    const reviewed = await store.people.setReviewed(person.id, { actor: "Author" });
+    const file = {
+      people: [
+        {
+          id: person.id,
+          headline: "From the file",
+          createdAt: "2020-01-01T00:00:00.000Z",
+          createdBy: "Someone Else",
+          reviewedAt: null,
+        },
+      ],
+    };
+    await store.importCollections(file, { actor: "Importer" });
+    expect(await store.get("people", person.id)).toMatchObject({
+      headline: "From the file",
+      createdAt: person.createdAt,
+      createdBy: "Author",
+      reviewedAt: reviewed.reviewedAt,
+    });
+  });
+
   it("merges a partial record into the one already stored", async () => {
     const { store } = db;
     const person = await store.create(
@@ -231,6 +280,12 @@ describe("importCollections", () => {
       [{ people: [person, person] }, { id: person.id, reason: "duplicate_id" }],
       [{ people: [{ ...person, gradYear: "2027" }] }, { field: "gradYear", reason: "type" }],
       [{ people: [{ ...person, createdAt: "yesterday" }] }, { field: "createdAt", reason: "type" }],
+      // Keys of Object.prototype are unknown fields like any other.
+      [{ people: [{ ...person, toString: "x" }] }, { id: person.id, fields: ["toString"] }],
+      [
+        { people: [{ ...person, constructor: "2026-01-01T00:00:00.000Z" }] },
+        { id: person.id, fields: ["constructor"] },
+      ],
       [{ people: ["not a record"] }, { collection: "people", reason: "shape" }],
       [null, { reason: "shape" }],
     ];

@@ -14,6 +14,17 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
   password reads the portal without members-only fields; admins approve accounts, send invites,
   import and export data and rotate passwords. Includes matchmaking, the lineage tree, photo
   uploads, an audit log and rate-limited logins.
+- Hardening of the portal backend before launch. The roster lets in only emails Google hosts
+  (Gmail or a Workspace domain such as cornell.edu), only admins set the email or NetID of a
+  profile that isn't theirs, and an email or NetID filled in by enrichment never signs anyone
+  in. Password sessions end when their password changes, in the environment too. A browser that
+  signed in with the current password skips the overall login limit for it, so a flood of
+  guesses can't lock brothers out. Google sign-ins, every password login, approval notes and
+  photo uploads (20 and 10 MB a day per member) are rate limited, an IPv6 /64 counting as one
+  address. Admin invites are for one named person, once, within 2 days, and are revoked when
+  their maker stops being an admin. Imports keep who created a record and when, and leave
+  records deleted since the export alone. Old sign-in audit entries, rate-limit rows and unused
+  uploads are cleaned up, and migrations refuse a pooled connection.
 - The site's dev server proxies `/api/portal` to the portal API on port 3001.
 - A `portal-api` CI job that runs its tests against a Postgres service container.
 - A decision record for the portal backend in `docs/decisions/`.

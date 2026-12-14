@@ -1,6 +1,8 @@
 // Bulk import (an export file, a seed, an enrichment batch) and export. An import is one
 // transaction: any problem rolls everything back and comes out as StoreError "invalid",
-// whose details name the collection, record id and field, never a value.
+// whose details name the collection, record id and field, never a value. A record deleted in
+// the database is left alone, whatever the file says: it is counted as skipped, and an admin
+// restores it on purpose if it should come back.
 import { COLLECTIONS, LIMITS } from "../schema.js";
 import { StoreError, invalid, toStoreError } from "./errors.js";
 import { checkRefs, prepareWrite, readMany, writeJoins } from "./records.js";
@@ -19,11 +21,13 @@ export const IMPORT_ORDER = [
   "resources",
 ];
 
-// System fields an export carries. Kept: when a record was created and by whom (new records
-// only), deletedAt (restoring a backup restores its deletions too) and people's reviewedAt.
-// Skipped: what the database owns (updatedAt, updatedBy, version) or derives (claimed).
+// System fields an export carries. Kept: deletedAt (restoring a backup restores its deletions
+// too) and, for new records only, when a record was created and by whom and people's
+// reviewedAt, so an old file never undoes a newer review. Skipped: what the database owns
+// (updatedAt, updatedBy, version) or derives (claimed).
 const KEPT_DATES = { deletedAt: "deleted_at", reviewedAt: "reviewed_at", createdAt: "created_at" };
 const SKIPPED = new Set(["updatedAt", "updatedBy", "version", "claimed"]);
+export const INSERT_ONLY = new Set(["createdAt", "createdBy", "reviewedAt"]);
 
 // The test suite's in-memory store reuses importError and planImport, so both stores refuse
 // the same files with the same details.
@@ -55,7 +59,7 @@ async function guarded(collection, id, work) {
 function systemKey(def, key) {
   if (SKIPPED.has(key) && (key !== "claimed" || def.collection === "people")) return "skip";
   if (key === "reviewedAt" && def.collection !== "people") return null;
-  if (key in KEPT_DATES || key === "createdBy") return "keep";
+  if (Object.hasOwn(KEPT_DATES, key) || key === "createdBy") return "keep";
   return null;
 }
 
@@ -133,11 +137,14 @@ export function planImport(collections) {
   return plan;
 }
 
+// id → true when that record is deleted, false when it is live; absent ids are new.
 async function existingIds(db, def, ids) {
-  const { rows } = await db.query(`select id from ${ident(def.table)} where id = any($1::text[])`, [
-    ids,
-  ]);
-  return new Set(rows.map((row) => row.id));
+  const { rows } = await db.query(
+    `select id, deleted_at is not null as deleted from ${ident(def.table)}
+     where id = any($1::text[])`,
+    [ids],
+  );
+  return new Map(rows.map((row) => [row.id, row.deleted]));
 }
 
 // Present keys are written; on an existing record the absent ones stay as they are, so an
@@ -145,9 +152,7 @@ async function existingIds(db, def, ids) {
 async function writeRow(db, def, row, { exists, actor }) {
   const updatedBy = { column: "updated_by", type: "text", value: actor ?? null };
   if (exists) {
-    const system = row.system.filter(
-      (column) => column.key !== "createdAt" && column.key !== "createdBy",
-    );
+    const system = row.system.filter((column) => !INSERT_ONLY.has(column.key));
     await updateRow(db, def.table, row.id, [updatedBy, ...system, ...row.columns]);
     return;
   }
@@ -164,25 +169,32 @@ async function writeRow(db, def, row, { exists, actor }) {
   ]);
 }
 
+// Returns the counts and the rows it wrote (the ones not deleted in the database).
 async function importCollection(db, def, rows, actor) {
   const existing = await existingIds(
     db,
     def,
     rows.map((row) => row.id),
   );
-  for (const row of rows) {
+  const written = rows.filter((row) => existing.get(row.id) !== true);
+  for (const row of written) {
     await guarded(def.collection, row.id, () =>
       writeRow(db, def, row, { exists: existing.has(row.id), actor }),
     );
   }
   // A backup may link to records it also marks deleted, so deleted targets are fine here.
-  const refs = rows.flatMap((row) => row.refs);
+  const refs = written.flatMap((row) => row.refs);
   await checkRefs(db, refs, { allowDeleted: true }).catch((error) => {
     throw importError(error, def.collection, error.details?.id);
   });
-  for (const row of rows) await writeJoins(db, row.id, row.joins, { replace: true });
-  const inserted = rows.filter((row) => !existing.has(row.id)).length;
-  return { inserted, updated: rows.length - inserted };
+  for (const row of written) await writeJoins(db, row.id, row.joins, { replace: true });
+  const inserted = written.filter((row) => !existing.has(row.id)).length;
+  const counts = {
+    inserted,
+    updated: written.length - inserted,
+    skipped: rows.length - written.length,
+  };
+  return { counts, written };
 }
 
 async function importBigs(db, rows) {
@@ -214,17 +226,20 @@ async function importBigs(db, rows) {
 
 export function transferMethods(ctx) {
   // Upserts by id in dependency order. Accepts what exportAll produces, so an export can be
-  // imported back; refuses unknown collections and fields.
+  // imported back; refuses unknown collections and fields. Returns
+  // { [collection]: { inserted, updated, skipped } }, skipped being records deleted here.
   async function importCollections(collections, { actor } = {}) {
     const plan = planImport(collections);
     return ctx.transaction(async (db) => {
       const counts = Object.fromEntries(
-        COLLECTIONS.map((collection) => [collection, { inserted: 0, updated: 0 }]),
+        COLLECTIONS.map((collection) => [collection, { inserted: 0, updated: 0, skipped: 0 }]),
       );
       for (const collection of IMPORT_ORDER) {
         if (plan[collection].length === 0) continue;
-        counts[collection] = await importCollection(db, DEFS[collection], plan[collection], actor);
-        if (collection === "people") await importBigs(db, plan.people);
+        const def = DEFS[collection];
+        const result = await importCollection(db, def, plan[collection], actor);
+        counts[collection] = result.counts;
+        if (collection === "people") await importBigs(db, result.written);
       }
       return counts;
     });
