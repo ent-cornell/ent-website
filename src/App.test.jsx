@@ -57,6 +57,42 @@ describe("App routes", () => {
     },
   );
 
+  it("takes the navbar's logo to the home page and closes the phone menu", async () => {
+    window.history.pushState({}, "", "/about");
+    render(<App />);
+    await screen.findByRole("heading", { level: 1, name: /about us/i });
+    const nav = document.querySelector("nav.navbar");
+    const logo = within(nav).getByRole("link", { name: "ENT home" });
+    expect(logo).toHaveAttribute("href", "/");
+    // The first stop for the keyboard, before the menu button and the links.
+    await userEvent.tab();
+    expect(logo).toHaveFocus();
+
+    const menu = within(nav).getByRole("button", { name: "Toggle menu" });
+    await userEvent.click(menu);
+    expect(menu).toHaveAttribute("aria-expanded", "true");
+    await userEvent.click(logo);
+    expect(
+      await screen.findByRole("heading", { level: 1, name: /live in the future/i }),
+    ).toBeInTheDocument();
+    expect(window.location.pathname).toBe("/");
+    expect(menu).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("brings the home page back to its top from the logo on the see-through header", async () => {
+    const scrollTo = vi.spyOn(window, "scrollTo");
+    window.history.pushState({}, "", "/");
+    render(<App />);
+    await screen.findByRole("heading", { level: 1, name: /live in the future/i });
+    const nav = document.querySelector("nav.navbar");
+    expect(nav).toHaveClass("navbar-home");
+    scrollTo.mockClear();
+    await userEvent.click(within(nav).getByRole("link", { name: "ENT home" }));
+    expect(scrollTo).toHaveBeenCalledWith(0, 0);
+    expect(window.location.pathname).toBe("/");
+    scrollTo.mockRestore();
+  });
+
   it("opens a page from the footer at its top", async () => {
     const scrollTo = vi.spyOn(window, "scrollTo");
     window.history.pushState({}, "", "/SBC");

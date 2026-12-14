@@ -8,8 +8,12 @@ import VentureForm from "./VentureForm";
 import { siteStatus } from "./siteApproval";
 import {
   SORTS,
+  canClearFilters,
+  clearedFilters,
+  filterCount,
   filterParams,
   findVentures,
+  programName,
   programOptions,
   readFilters,
   sectorsOf,
@@ -17,6 +21,7 @@ import {
   statusOf,
 } from "./ventureFilters";
 import { STAGE_OPTIONS, VENTURE_SECTORS, VENTURE_STATUSES } from "./ventureOptions";
+import { ActiveFilters, FilterPopover, VentureFilterFields } from "../VentureFilters";
 import "./Ventures.css";
 
 const LINKS = [
@@ -117,24 +122,19 @@ export default function Ventures() {
   const { data, peopleById, canWrite } = usePortal();
   const [params, setParams] = useSearchParams();
   const filters = readFilters(params);
-  const active =
-    filters.sectors.length + Boolean(filters.program) + Boolean(filters.status) + filters.hiring;
-  const [filtersOpen, setFiltersOpen] = useState(active > 0);
   // "new", a venture's id, or null. The venture itself comes from the latest data.
   const [editing, setEditing] = useState(null);
   const addRef = useRef(null);
 
   const change = (next) => setParams(filterParams({ ...filters, ...next }), { replace: true });
-  const toggleSector = (sector) =>
-    change({
-      sectors: filters.sectors.includes(sector)
-        ? filters.sectors.filter((s) => s !== sector)
-        : [...filters.sectors, sector],
-    });
 
   const ventures = data.ventures;
   const results = findVentures(ventures, filters, peopleById);
-  const programs = programOptions(ventures);
+  // A program in the address that no venture lists still shows, so it can be turned off.
+  const programs = programOptions(
+    filters.program ? [...ventures, { programs: [programName(filters.program)] }] : ventures,
+  );
+  const resultsLabel = `${results.length} ${results.length === 1 ? "venture" : "ventures"}`;
   const editingVenture =
     editing && editing !== "new" ? ventures.find((v) => v.id === editing) : null;
 
@@ -170,96 +170,29 @@ export default function Ventures() {
           value={filters.q}
           onChange={(e) => change({ q: e.target.value })}
         />
-        <button
-          type="button"
-          className="portal-button is-outline"
-          aria-expanded={filtersOpen}
-          aria-controls="portal-venture-filters"
-          onClick={() => setFiltersOpen((open) => !open)}
+        <FilterPopover
+          className="portal-venture-filters"
+          count={filterCount(filters)}
+          showLabel={`Show ${resultsLabel}`}
+          canClear={canClearFilters(filters, SORTS)}
+          onClear={() => change(clearedFilters(SORTS))}
         >
-          Filter{active > 0 && ` (${active})`}
-        </button>
+          <VentureFilterFields
+            filters={filters}
+            change={change}
+            sectors={VENTURE_SECTORS}
+            statuses={VENTURE_STATUSES}
+            programs={programs}
+            showHiring
+            sorts={SORTS}
+          />
+        </FilterPopover>
       </div>
       <p className="portal-hint">Names, one-liners, descriptions, founders.</p>
 
-      <div id="portal-venture-filters" className="portal-venture-filters" hidden={!filtersOpen}>
-        <fieldset>
-          <legend>Sectors</legend>
-          <ul className="portal-chips">
-            {VENTURE_SECTORS.map((sector) => (
-              <li key={sector}>
-                <button
-                  type="button"
-                  className="portal-chip"
-                  aria-pressed={filters.sectors.includes(sector)}
-                  onClick={() => toggleSector(sector)}
-                >
-                  {sector}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </fieldset>
-        <div className="portal-filters">
-          <label>
-            Program
-            <select value={filters.program} onChange={(e) => change({ program: e.target.value })}>
-              <option value="">All</option>
-              {programs.map((program) => (
-                <option key={program}>{program}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Status
-            <select value={filters.status} onChange={(e) => change({ status: e.target.value })}>
-              <option value="">Any</option>
-              {VENTURE_STATUSES.map(({ value, label }) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="portal-check">
-            <input
-              type="checkbox"
-              checked={filters.hiring}
-              onChange={(e) => change({ hiring: e.target.checked })}
-            />
-            Hiring
-          </label>
-        </div>
-      </div>
-
-      <div className="portal-bar">
-        <output>
-          {results.length} {results.length === 1 ? "venture" : "ventures"}
-        </output>
-        {(filters.q || active > 0) && (
-          <button
-            type="button"
-            className="portal-link"
-            onClick={() =>
-              setParams(filters.sort === "recent" ? {} : { sort: filters.sort }, { replace: true })
-            }
-          >
-            Clear
-          </button>
-        )}
-        <fieldset className="portal-choices">
-          <legend>Sort</legend>
-          {SORTS.map((option) => (
-            <button
-              key={option.id}
-              type="button"
-              aria-pressed={filters.sort === option.id}
-              onClick={() => change({ sort: option.id })}
-            >
-              {option.label}
-            </button>
-          ))}
-        </fieldset>
+      <div className="portal-bar portal-venture-bar">
+        <ActiveFilters filters={filters} change={change} sorts={SORTS} />
+        <output>{resultsLabel}</output>
       </div>
 
       {results.length > 0 ? (

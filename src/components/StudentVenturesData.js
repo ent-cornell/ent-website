@@ -7,7 +7,7 @@
 // studentVenturesFeed.js). Join founders with " & ", written as in BrothersData.js. `link` and
 // `sectors` are optional. `sectors` takes up to three, most important first, from
 // VENTURE_SECTORS in portal-api/lib/schema.js (portal/ventureOptions.js explains each one);
-// the page's filter bar shows a venture under each of its sectors.
+// the page's filters show a venture under each of its sectors.
 export const studentventures = [
   {
     title: "Sadie Bea Cakes",

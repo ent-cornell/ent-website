@@ -3,18 +3,21 @@
 // founders or an admin can change a portal venture or show it, and names are unique, so the feed
 // is the public list. StudentVenturesData.js is the fallback, shown while the feed loads and
 // whenever it can't be read or is empty. The page loads this file only when it opens.
-import { ventureNameKey } from "../../portal-api/lib/schema.js";
+import { VENTURE_STATUSES, ventureNameKey } from "../../portal-api/lib/schema.js";
 import { safeImage, safeLink } from "./ventureLinks";
 
 const FEED = "/api/portal/public/ventures";
 
 const text = (value) => (typeof value === "string" && value.trim() ? value.trim() : undefined);
 const texts = (value) => (Array.isArray(value) ? value.map(text).filter(Boolean) : []);
+const year = (value) => (Number.isInteger(value) ? value : undefined);
+const status = (value) => VENTURE_STATUSES.find((option) => option.value === value)?.value;
 
 // A feed venture in the shape of a StudentVenturesData.js entry, with only safe links and images.
 function fromFeed(venture) {
   const founders = [...texts(venture.founders), text(venture.otherFounders)].filter(Boolean);
   const sectors = texts(venture.sectors);
+  const programs = texts(venture.programs);
   return {
     title: text(venture.name),
     tagline: text(venture.tagline),
@@ -23,6 +26,11 @@ function fromFeed(venture) {
     link: [venture.website, venture.instagram, venture.linkedin].map(safeLink).find(Boolean),
     founder: founders.length ? founders.join(" & ") : undefined,
     sectors: sectors.length ? sectors : undefined,
+    // What the page's filters and sort read.
+    status: status(venture.status),
+    foundedYear: year(venture.foundedYear),
+    programs: programs.length ? programs : undefined,
+    hiring: venture.hiring === true || undefined,
   };
 }
 

@@ -52,31 +52,17 @@
   border-style: dashed;
 }
 
-.portal-venture-filters {
-  display: grid;
-  gap: 18px;
-  margin-top: 20px;
+/* Filters open in a popup under the button (VentureFilters.css), in the portal's fonts. */
+.portal-venture-filters .filter-popover-head h2 {
+  font-family: "Kaisei Opti", serif;
 }
-.portal-venture-filters[hidden] {
-  display: none;
+/* The chips of the filters that are on, then how many ventures show. */
+.portal-venture-bar {
+  padding: 8px 0;
 }
-.portal-venture-filters fieldset {
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.portal-venture-filters legend {
-  margin-bottom: 8px;
-  padding: 0;
-  font-size: 0.9rem;
-  font-weight: 600;
-}
-.portal-venture-filters .portal-filters {
-  align-items: end;
-  margin-top: 0;
-}
-.portal-venture-filters .portal-check {
-  margin-left: 0;
+.portal-venture-bar output {
+  margin-left: auto;
+  color: #6e5856;
 }
 
 /* The grid of cards */

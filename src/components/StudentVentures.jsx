@@ -1,9 +1,21 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import ReactDOM from "react-dom";
+import { useSearchParams } from "react-router-dom";
 import "./StudentVentures.css";
 import { studentventures } from "./StudentVenturesData";
-import { VENTURE_SECTORS } from "./portal/ventureOptions";
+import { ActiveFilters, FilterPopover, VentureFilterFields } from "./VentureFilters";
+import {
+  canClearFilters,
+  clearedFilters,
+  filterCount,
+  filterParams,
+  programName,
+  programOptions,
+  readFilters,
+} from "./portal/ventureFilters";
+import { VENTURE_SECTORS, VENTURE_STATUSES } from "./portal/ventureOptions";
 import { loadVentures } from "./studentVenturesFeed";
+import { PUBLIC_SORTS, findStudentVentures } from "./studentVenturesFilters";
 import { safeLink } from "./ventureLinks";
 
 function VentureCard({ venture, onOpen, cardRef }) {
@@ -355,7 +367,8 @@ function VentureModal({ venture, originRect, onClose }) {
 export default function StudentVentures() {
   // The static list at once, then the portal's public feed in its place if it lists any.
   const [ventures, setVentures] = useState(studentventures);
-  const [chosenSector, setActiveSector] = useState("All");
+  const [params, setParams] = useSearchParams();
+  const filters = readFilters(params, PUBLIC_SORTS);
   const [expanded, setExpanded] = useState(null); // { venture, originRect }
   const cardRefs = useRef({});
 
@@ -367,15 +380,23 @@ export default function StudentVentures() {
     };
   }, []);
 
-  // The sectors at least one venture has, in the order of VENTURE_SECTORS.
-  const sectors = [
-    "All",
-    ...VENTURE_SECTORS.filter((sector) => ventures.some((v) => v.sectors?.includes(sector))),
-  ];
-  const activeSector = sectors.includes(chosenSector) ? chosenSector : "All";
-  // A venture shows under each of its sectors.
-  const filtered =
-    activeSector === "All" ? ventures : ventures.filter((v) => v.sectors?.includes(activeSector));
+  const change = (next) =>
+    setParams(filterParams({ ...filters, ...next }, PUBLIC_SORTS), { replace: true });
+
+  // The popup offers what the ventures carry, and any choice already in the address.
+  const sectors = VENTURE_SECTORS.filter(
+    (sector) =>
+      filters.sectors.includes(sector) || ventures.some((v) => v.sectors?.includes(sector)),
+  );
+  const statuses = VENTURE_STATUSES.filter(
+    ({ value }) => filters.status === value || ventures.some((v) => v.status === value),
+  );
+  const programs = programOptions(
+    filters.program ? [...ventures, { programs: [programName(filters.program)] }] : ventures,
+  );
+  const showHiring = filters.hiring || ventures.some((v) => v.hiring);
+  const filtered = findStudentVentures(ventures, filters);
+  const showLabel = `Show ${filtered.length} ${filtered.length === 1 ? "venture" : "ventures"}`;
 
   const openVenture = (venture) => {
     const el = cardRefs.current[venture.title];
@@ -401,19 +422,39 @@ export default function StudentVentures() {
 
       {/* ===== CONTENT ===== */}
       <main className="student-ventures">
-        {/* ===== FILTER BAR ===== */}
-        <div className="ventures-filter-bar">
-          {sectors.map((sector) => (
-            <button
-              key={sector}
-              type="button"
-              className={"ventures-filter-btn" + (activeSector === sector ? " active" : "")}
-              aria-pressed={activeSector === sector}
-              onClick={() => setActiveSector(sector)}
-            >
-              {sector}
-            </button>
-          ))}
+        {/* ===== SEARCH AND FILTERS ===== */}
+        <div className="ventures-toolbar">
+          <input
+            type="search"
+            className="ventures-search"
+            aria-label="Search ventures"
+            placeholder="Search by name, idea or founder"
+            value={filters.q}
+            onChange={(e) => change({ q: e.target.value })}
+          />
+          <FilterPopover
+            className="ventures-filters"
+            count={filterCount(filters)}
+            showLabel={showLabel}
+            canClear={canClearFilters(filters, PUBLIC_SORTS)}
+            onClear={() => change(clearedFilters(PUBLIC_SORTS))}
+          >
+            <VentureFilterFields
+              filters={filters}
+              change={change}
+              sectors={sectors}
+              statuses={statuses}
+              programs={programs}
+              showHiring={showHiring}
+              sorts={PUBLIC_SORTS}
+            />
+          </FilterPopover>
+        </div>
+        <div className="ventures-status">
+          <ActiveFilters filters={filters} change={change} sorts={PUBLIC_SORTS} />
+          <output className="ventures-count">
+            {filtered.length} {filtered.length === 1 ? "venture" : "ventures"}
+          </output>
         </div>
 
         {/* ===== CARD GRID ===== */}
@@ -428,7 +469,9 @@ export default function StudentVentures() {
           ))}
         </div>
 
-        {filtered.length === 0 && <p className="ventures-empty">No ventures in this sector yet.</p>}
+        {filtered.length === 0 && (
+          <p className="ventures-empty">No venture matches these filters.</p>
+        )}
       </main>
 
       {expanded && (

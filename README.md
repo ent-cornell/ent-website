@@ -106,7 +106,7 @@ flowchart LR
 | `/`                     | `src/components/founders/FoundersHome.jsx` | Home: scroll-driven hero, ventures, a year at ENT, the chapter, recruitment          |
 | `/about`                | `src/components/About.jsx`                 | Our story, mission and new-member education                                          |
 | `/Values`               | `src/components/Values.jsx`                | Brotherhood, authenticity, passion, mentoring                                        |
-| `/studentVentures`      | `src/components/StudentVentures.jsx`       | Member ventures; filterable by sector, with a responsive 4/3/2-column grid           |
+| `/studentVentures`      | `src/components/StudentVentures.jsx`       | Member ventures; search, filters in a popup, a responsive 4/3/2-column grid          |
 | `/SBC`                  | `src/components/SBC.jsx`                   | Small Business Collective, links to [sbc.entcornell.com](https://sbc.entcornell.com) |
 | `/recruitment`          | `src/components/Recruitment.jsx`           | Recruitment timeline, application rounds and FAQ                                     |
 | `/brothers`             | `src/components/Brothers.jsx`              | Executive board, members by pledge class                                             |
@@ -130,7 +130,8 @@ flowchart LR
 
 `/members` redirects to `/brothers`. Every page shares the navbar, the footer and the
 upcoming-event popup, wired in `src/App.jsx`, and opens at its top (`ScrollToTop` there) unless
-its link names a spot with `#`. Four quick taps or clicks on the portrait in the home page's recruitment
+its link names a spot with `#`. The ENT logo in the navbar links to the home page (to its top when
+already there) and closes the phone menu. Four quick taps or clicks on the portrait in the home page's recruitment
 section (`src/components/founders/Portrait.jsx`) open `/portal`; `/recruitment` has no portrait.
 
 The portal signs in through the portal API (`portal-api/`), on the site's own origin under
@@ -212,6 +213,22 @@ by the same rule. `StudentVenturesData.js`
 is the fallback: the page shows it at once while the feed loads, and keeps it, with no error,
 when the portal can't be reached, answers something unexpected or lists no venture. A venture opens as a modal dialog: focus moves into
 it, the page behind it is inert, and closing it gives focus back to the card. The home page's wall of ventures reads only the static list.
+
+Both ventures pages, `/studentVentures` and the portal's `/portal/ventures`, filter the same way
+(`src/components/VentureFilters.jsx`). A search box and a Filters button, which shows how many
+filters are on, sit above the list; the filters that are on show under them as small chips, each
+with an × that removes it. The button opens a popup: a panel under it on wide screens, a sheet
+from the bottom on phones (600 px and narrower). Focus moves into it and back to the button when
+it closes, with Escape, a click outside, × or "Show N ventures"; the filters apply as they change
+and "Show N ventures" counts what is left. It offers sectors (several at once), status (active,
+acquired, closed), program (eLab, Pre-eLab and the other tags the ventures carry), hiring and a
+sort, with Clear all. On `/studentVentures` the search reads names, one-liners and founders, the
+popup offers only the sectors, statuses, programs and hiring the shown ventures carry (so the
+static fallback gets sectors and sort), and the sorts are the page's usual order, most recent by
+founded year, and A to Z. The portal offers every sector and status and sorts by most recent,
+recently added or A to Z. Both keep the choices in the address (`?q=`, `?sector=`, `?program=`,
+`?status=`, `?hiring=1`, `?sort=`, read and written by `src/components/portal/ventureFilters.js`),
+so a filtered list can be shared as a link.
 
 <table>
   <tr>
@@ -357,7 +374,7 @@ reached. To add a venture to it:
 
    `sectors` come from `VENTURE_SECTORS` in `portal-api/lib/schema.js`, and
    `src/components/portal/ventureOptions.js` says what each one covers. A sector no venture has
-   gets no filter button. While the feed answers, the Ventures page shows the portal's version
+   is left out of the page's filters. While the feed answers, the Ventures page shows the portal's version
    of the venture, or leaves it off when its founders unticked it; an entry here then only sets
    its place in the order.
 

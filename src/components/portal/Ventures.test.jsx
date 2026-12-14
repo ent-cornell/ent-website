@@ -130,52 +130,6 @@ describe("Ventures page", () => {
     expect(within(dialog).getByRole("heading", { name: "Sam Sample" })).toBeInTheDocument();
   });
 
-  it("reads its filters from the address and keeps them there", async () => {
-    const { user } = open("/portal/ventures?sector=AI", READER);
-    await screen.findByRole("heading", { name: "Brightpath" });
-    expect(shownVentures()).toEqual(["Brightpath"]);
-    expect(screen.getByRole("button", { name: "Filter (1)" })).toHaveAttribute(
-      "aria-expanded",
-      "true",
-    );
-
-    await user.click(screen.getByRole("button", { name: "Fintech" }));
-    expect(shownVentures()).toEqual(["Ledgerly", "Brightpath"]);
-    expect(window.location.search).toBe("?sector=AI&sector=Fintech");
-
-    await user.click(screen.getByRole("button", { name: "A to Z" }));
-    expect(shownVentures()).toEqual(["Brightpath", "Ledgerly"]);
-    expect(window.location.search).toContain("sort=name");
-
-    await user.selectOptions(screen.getByLabelText("Status"), "Acquired");
-    expect(shownVentures()).toEqual(["Brightpath"]);
-
-    await user.click(screen.getByRole("button", { name: "Clear" }));
-    expect(window.location.search).toBe("?sort=name");
-    expect(shownVentures()).toEqual(["Brightpath", "Ledgerly"]);
-  });
-
-  it("searches founders and filters by program and hiring", async () => {
-    const { user } = open("/portal/ventures", READER);
-    await user.type(await screen.findByLabelText("Search ventures"), "pat");
-    expect(shownVentures()).toEqual(["Brightpath"]);
-    await user.clear(screen.getByLabelText("Search ventures"));
-
-    await user.click(screen.getByRole("button", { name: "Filter" }));
-    const program = screen.getByLabelText("Program");
-    expect(
-      within(program)
-        .getAllByRole("option")
-        .map((o) => o.textContent),
-    ).toEqual(["All", "eLab", "Kessler Fellows"]);
-    await user.selectOptions(program, "Kessler Fellows");
-    expect(shownVentures()).toEqual(["Brightpath"]);
-    await user.selectOptions(program, "All");
-    await user.click(screen.getByLabelText("Hiring"));
-    expect(shownVentures()).toEqual(["Ledgerly"]);
-    expect(window.location.search).toBe("?hiring=1");
-  });
-
   it("tells brother password readers how to add theirs", async () => {
     open("/portal/ventures", READER);
     expect(await screen.findByText(/Sign in with Google to add your venture/)).toBeInTheDocument();

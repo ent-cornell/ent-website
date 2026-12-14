@@ -67,6 +67,27 @@
   align-items: center;
 }
 
+/* The logo links home. It keeps the image's size, and its focus ring takes the header's text
+   color, so it shows on the maroon bar and on the home page's see-through one alike. */
+.nav-logo {
+  display: block;
+  border-radius: var(--ent-radius-card);
+  color: white;
+}
+
+.navbar-home .nav-logo {
+  color: #2b0707;
+}
+
+.navbar-home-solid .nav-logo {
+  color: white;
+}
+
+.nav-logo:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 4px;
+}
+
 .logo-img {
   height: 46px;
   width: 122px;
