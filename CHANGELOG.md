@@ -227,6 +227,16 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 
 ### Fixed
 
+- The privacy page says what the portal does. It no longer says nothing in the portal is
+  public: ventures marked "Show on entcornell.com" are, with their founders' names. It lists the
+  Google account ID, the last sign-in time and the approval note, says sign-in records keep a
+  hashed IP for 180 days and the change history (who changed which fields, with a hashed IP) is
+  kept as long as the portal runs, says filled-in details are marked only for their owner, says
+  how the Google name is used (sign-in, starting the profile, and as the author's name until
+  there is a profile), and replaces the promise to delete an account with what leaving does
+  today: the account is turned off and the profile deleted, the deleted copy stays for admins,
+  backups keep copies for up to 35 days and the change history keeps the name. The portal API's
+  README has the steps for an admin.
 - The Student Ventures modal is a modal dialog for keyboards and screen readers: it opens with
   `showModal()`, so the page behind it is inert, focus moves to its Back button, Escape and a
   click outside still close it with its animation, and focus goes back to the card.

@@ -19,15 +19,26 @@ export default function Privacy() {
         <section aria-labelledby="privacy-what">
           <h2 id="privacy-what">What the portal stores</h2>
           <ul>
-            <li>Your name, email address and profile picture, when you sign in with Google.</li>
+            <li>
+              What Google sends when you sign in: your name, email address, profile picture and
+              Google account ID. We also keep when you last signed in and, while an admin hasn't let
+              you in yet, the note you send them.
+            </li>
             <li>The profile you add: things like your class, major, work, interests and links.</li>
             <li>
               Public professional information, like your title, company or LinkedIn page, that we
-              fill in from public sources. It stays marked until you confirm or change it.
+              fill in from public sources. On your Account page it stays marked until you confirm or
+              change it; other brothers see it without the mark.
             </li>
             <li>
-              Sign-in records: when an account signed in and what it changed. We keep sign-in
-              records for 180 days.
+              Sign-in records: when an account signed in, with a scrambled (hashed) form of its IP
+              address. We keep them for 180 days.
+            </li>
+            <li>
+              A change history: who added or changed which fields of a profile, venture or other
+              record and when, with a hashed IP address, but never what they typed. Each record also
+              shows who created it and who last changed it. We keep this for as long as the portal
+              runs.
             </li>
           </ul>
         </section>
@@ -36,22 +47,33 @@ export default function Privacy() {
           <h2 id="privacy-why">Why</h2>
           <p>
             So brothers and alumni can find each other, see what everyone is building and keep in
-            touch. The sign-in records keep accounts safe and show who changed what.
+            touch. The sign-in records and the change history keep accounts safe and show who
+            changed what.
           </p>
         </section>
 
         <section aria-labelledby="privacy-who">
           <h2 id="privacy-who">Who sees it</h2>
           <p>
-            Only signed-in brothers, and the admins who run the portal. Emails are shown only to
-            members signed in with their own account. Nothing in the portal is public.
+            Signed-in brothers, and the admins who run the portal. Emails, NetIDs, what members and
+            ventures are looking for, pitch decks and funding are shown only to members signed in
+            with their own account.
+          </p>
+          <p>
+            One part is public. A venture that a member marks "Show on entcornell.com" appears on
+            our <Link to="/studentVentures">Student Ventures</Link> page for anyone to see: its
+            name, description, links and logo, details such as its sectors, city, programs and
+            awards, and the names of its founders. A new venture starts unmarked. Nothing else in
+            the portal is public.
           </p>
         </section>
 
         <section aria-labelledby="privacy-google">
           <h2 id="privacy-google">Your Google data</h2>
           <p>
-            We use what Google sends only to sign you in. We never sell it or share it with anyone.
+            We use your Google name, email and picture to sign you in and to start your profile.
+            Until you have a profile, your Google name shows as the author of what you add. We never
+            sell what Google sends or share it outside the portal.
           </p>
         </section>
 
@@ -59,11 +81,17 @@ export default function Privacy() {
           <h2 id="privacy-changes">Changes and deletion</h2>
           <p>
             You can edit your profile yourself on the portal's Account page. To change anything
-            else, or to have your account and profile deleted, email{" "}
+            else, or to leave the portal, email{" "}
             <a href={`mailto:${EMAIL}?subject=${encodeURIComponent("Portal privacy request")}`}>
               {EMAIL}
             </a>
             .
+          </p>
+          <p>
+            When you leave, an admin turns off your account and deletes your profile, so no brother
+            sees it again. The portal can't yet erase it completely: the deleted profile stays in
+            the database, where only admins can see or restore it, our daily backups keep copies for
+            up to 35 days, and the change history keeps your name.
           </p>
         </section>
       </article>

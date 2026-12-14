@@ -483,6 +483,27 @@ an applied file changed.
   promotes one. An account never goes back to pending: its next sign-in would check the roster
   and invites again.
 
+### When a member asks to leave
+
+The privacy page (`/privacy` on the site) promises this, so follow it for every request to the
+club's email:
+
+1. On the admin page, Accounts: **Disable** their account (`PATCH /admin/accounts/:id` with
+   `{ "status": "disabled" }`). They can't sign in again, and their next Google sign-in gets
+   `403 account_disabled`.
+2. Delete their profile with `DELETE /people/:id`. The portal has no Delete button for people
+   yet, so, signed in as an admin on www.entcornell.com/portal, run this in the browser's
+   console with the profile's id (the account's `personId`, or the admin export):
+   `await fetch("/api/portal/people/p_…", { method: "DELETE", headers: { "X-ENT-Portal": "1" } })`.
+   Nobody but admins sees the profile from then on, and their name as an author shows as
+   "A member".
+3. Reply that it is done, and say what remains (as the privacy page does): the deleted profile
+   stays in the database, where admins can see and restore it (Admin, Deleted), daily backups
+   keep copies for up to 35 days, and the audit log keeps their name on the changes they made.
+
+There is no erase yet: no endpoint removes an account, a person row, their uploads or their
+name from the audit log. Until one exists, the privacy page must keep saying so.
+
 ### Rotate passwords
 
 Change either password from the admin page (`POST /admin/password`), for example every
