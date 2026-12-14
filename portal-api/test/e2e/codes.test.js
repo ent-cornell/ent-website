@@ -72,6 +72,32 @@ describe("invite codes", () => {
     expect(JSON.stringify(audit)).not.toContain(code);
   });
 
+  it("take one use when one account sends its code several times at once", async () => {
+    const portal = await createPortal();
+    const admin = await portal.admin();
+    const made = await portal.call("POST", "admin/invites", {
+      cookie: admin,
+      body: { label: "Xi class", pledgeClass: "Xi", maxUses: 3 },
+    });
+    const pending = await portal.signIn({ sub: "g-code-race", email: "race@example.com" });
+    const results = await Promise.all(
+      Array.from({ length: 5 }, () =>
+        portal.call("POST", "auth/code", {
+          cookie: pending.cookie,
+          body: { code: made.json.code },
+        }),
+      ),
+    );
+    expect(results.map((result) => result.status).sort()).toEqual([200, 409, 409, 409, 409]);
+    const { rows } = await db.sql.query("select uses from invites");
+    expect(rows).toEqual([{ uses: 1 }]);
+    const audit = await db.store.audit.list();
+    const redeemed = audit.filter(
+      (entry) => entry.action === "auth.code" && entry.details.result === "redeemed",
+    );
+    expect(redeemed).toHaveLength(1);
+  });
+
   it("stops an account after 5 tries in 15 minutes", async () => {
     const portal = await createPortal();
     const pending = await portal.signIn({ sub: "g-code-3", email: "guess@example.com" });

@@ -58,6 +58,15 @@ describe("invite codes", () => {
     expect(normalizeInviteCode("7-k-q-2-m-9-x-d")).toBe("7KQ2M9XD");
     expect(normalizeInviteCode("7kq2–m9xd")).toBe("7KQ2M9XD");
     expect(normalizeInviteCode("O1IL-oil0")).toBe("01110110");
+    // Full-width characters from an Asian-language keyboard, a long mark typed as a hyphen, and
+    // the invisible characters copy-paste can bring along.
+    expect(normalizeInviteCode("７ＫＱ２－Ｍ９ＸＤ")).toBe("7KQ2M9XD");
+    expect(normalizeInviteCode("7kq2ーm9xd")).toBe("7KQ2M9XD");
+    expect(normalizeInviteCode("7kq2ｰm9xd")).toBe("7KQ2M9XD");
+    expect(normalizeInviteCode("7KQ2\u200B-M9XD\uFEFF")).toBe("7KQ2M9XD");
+    expect(normalizeInviteCode("7KQ2\u00ADM9\u200C\u200DXD\u2060")).toBe("7KQ2M9XD");
+    // Letters that only turn into a code's characters when upper-cased are not one.
+    expect(normalizeInviteCode("7kq2-m9xı")).toBeNull();
     for (const bad of ["7KQ2-M9X", "7KQ2-M9XDA", "7KQ2-M9XU", "7KQ2_M9XD", "", null, 12345678]) {
       expect(normalizeInviteCode(bad)).toBeNull();
     }
@@ -302,6 +311,66 @@ describe("POST /auth/code", () => {
     expect(elsewhere.status).toBe(200);
     app.advance(60 * 60);
     expect((await redeem((await pending()).cookie, made.code, here)).status).toBe(200);
+  });
+
+  it("takes one use when one account sends its code several times at once", async () => {
+    const { app, makeInvite, pending, redeem } = await codeApp();
+    const made = await makeInvite({ maxUses: 3 });
+    const { account, cookie } = await pending();
+    const results = await Promise.all(Array.from({ length: 5 }, () => redeem(cookie, made.code)));
+    const statuses = results.map((result) => result.status).sort();
+    expect(statuses).toEqual([200, 409, 409, 409, 409]);
+    expect((await app.store.invites.list()).find((i) => i.id === made.invite.id).uses).toBe(1);
+    expect((await app.store.accounts.get(account.id)).status).toBe("active");
+    const redeemed = (await app.store.audit.list()).filter(
+      (entry) => entry.action === "auth.code" && entry.details.result === "redeemed",
+    );
+    expect(redeemed).toHaveLength(1);
+  });
+
+  it("doesn't spend a second person's code on an account that is already getting in", async () => {
+    const { app, makeInvite, pending, redeem } = await codeApp();
+    const first = await app.addPerson({ name: "First Brother" });
+    const second = await app.addPerson({ name: "Second Brother" });
+    const one = await makeInvite({ personId: first.id, maxUses: 1 });
+    const two = await makeInvite({ personId: second.id, maxUses: 1 });
+    const { cookie } = await pending();
+    const results = await Promise.all([redeem(cookie, one.code), redeem(cookie, two.code)]);
+    expect(results.map((result) => result.status).sort()).toEqual([200, 409]);
+    const uses = (await app.store.invites.list()).map((invite) => invite.uses);
+    expect(uses.reduce((sum, n) => sum + n, 0)).toBe(1);
+  });
+
+  it("doesn't let in an account an admin disables while its code is checked", async () => {
+    const { app, makeInvite, pending, redeem } = await codeApp();
+    const made = await makeInvite({ maxUses: 1 });
+    const { account, cookie } = await pending();
+    // The admin's change lands after the session was read and before the use is taken.
+    const consume = app.store.invites.redeemCode;
+    app.store.invites.redeemCode = async (...args) => {
+      await app.store.accounts.update(account.id, { status: "disabled" });
+      return consume(...args);
+    };
+    const result = await redeem(cookie, made.code);
+    app.store.invites.redeemCode = consume;
+    expect(result.status).toBe(403);
+    expect(result.json.error.code).toBe("account_disabled");
+    expect(result.cookie).toBeNull();
+    expect((await app.store.accounts.get(account.id)).status).toBe("disabled");
+    expect((await app.store.invites.list()).find((i) => i.id === made.invite.id).uses).toBe(0);
+  });
+
+  it("doesn't count an account's refused tries against its address", async () => {
+    const { makeInvite, pending, redeem } = await codeApp();
+    const made = await makeInvite();
+    const here = { "X-Real-IP": "203.0.113.20" };
+    const guesser = await pending();
+    const tries = [];
+    for (let n = 0; n < 25; n += 1) tries.push(await redeem(guesser.cookie, newInviteCode(), here));
+    expect(tries.filter((result) => result.status === 400)).toHaveLength(5);
+    expect(tries.filter((result) => result.status === 429)).toHaveLength(20);
+    const neighbor = await pending();
+    expect((await redeem(neighbor.cookie, made.code, here)).status).toBe(200);
   });
 
   it("audits each redemption without the code", async () => {

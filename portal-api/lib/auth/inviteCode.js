@@ -9,7 +9,11 @@ import { createHmac, randomInt } from "node:crypto";
 
 const ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 const LENGTH = 8;
-const SEPARATORS = /[\s\-‐-―−]/g;
+// Spaces and dashes of any kind (the katakana long mark too, which some keyboards give for a
+// hyphen), and the invisible characters copy-paste can bring along: zero-width spaces and
+// joiners, the word joiner, the byte order mark and the soft hyphen.
+const SEPARATORS = /[\s\-‐-―−ー\u00AD\u200B-\u200D\u2060\uFEFF]/g;
+const NOT_ASCII = /[^\x20-\x7E]/;
 const LOOK_ALIKES = { O: "0", I: "1", L: "1" };
 const NORMALIZED = new RegExp(`^[${ALPHABET}]{${LENGTH}}$`);
 
@@ -20,13 +24,15 @@ export function newInviteCode() {
   return `${out.slice(0, 4)}-${out.slice(4)}`;
 }
 
-// The 8 characters a typed code stands for, or null when it can't be a code.
+// The 8 characters a typed code stands for, or null when it can't be a code. NFKC first turns
+// full-width characters (from an Asian-language keyboard) into plain ones. Anything left that
+// isn't plain ASCII is no code, so letters that only become one when upper-cased (a dotless i)
+// don't pass.
 export function normalizeInviteCode(text) {
   if (typeof text !== "string" || text.length > 40) return null;
-  const code = text
-    .replace(SEPARATORS, "")
-    .toUpperCase()
-    .replace(/[OIL]/g, (letter) => LOOK_ALIKES[letter]);
+  const stripped = text.normalize("NFKC").replace(SEPARATORS, "");
+  if (NOT_ASCII.test(stripped)) return null;
+  const code = stripped.toUpperCase().replace(/[OIL]/g, (letter) => LOOK_ALIKES[letter]);
   return NORMALIZED.test(code) ? code : null;
 }
 
