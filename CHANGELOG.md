@@ -469,6 +469,8 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 
 ### Fixed
 
+- A card on `/brothers` with no photo shows the club's emblem whole and centered, instead of
+  cropped to fill the box like a photo. The Account page's card preview does the same.
 - A card that `npm run db:brothers-page` approved no longer keeps that approval after a member
   changes its name, text or photo through the API that served before migration 0011, which
   knows nothing of approvals. A later run of the script takes its own approval off any card it

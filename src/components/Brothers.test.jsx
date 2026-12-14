@@ -238,4 +238,11 @@ describe("BrotherCard", () => {
     expect(screen.queryByText("Involvements:")).not.toBeInTheDocument();
     expect(screen.queryByText("Hobbies:")).not.toBeInTheDocument();
   });
+
+  it("shows the club's emblem whole on a card with no photo, and crops only a photo", () => {
+    render(<BrotherCard name="Nia New" image="/emblem.svg" />);
+    render(<BrotherCard name="Pat Photo" image="/headshots-fall2026/pat.webp" />);
+    expect(screen.getByRole("img", { name: "Nia New" })).toHaveClass("m-card-emblem");
+    expect(screen.getByRole("img", { name: "Pat Photo" })).not.toHaveClass("m-card-emblem");
+  });
 });

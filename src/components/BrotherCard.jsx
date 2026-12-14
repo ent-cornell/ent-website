@@ -1,6 +1,9 @@
 import React from "react";
 
 const filled = (value) => String(value ?? "").trim() !== "";
+// What a card with no photo shows (brothersFeed.js, the Account page's preview): the club's
+// emblem, shown whole instead of cropped to fill the box like a photo.
+const EMBLEM = "/emblem.svg";
 
 /** A card's labeled line, left out when its value is empty. */
 function Line({ label, children }) {
@@ -34,7 +37,13 @@ export default function BrotherCard({
   return (
     <article className="m-card">
       <div className="m-card-media">
-        <img src={image} style={style} alt={name} loading="lazy" />
+        <img
+          src={image}
+          style={style}
+          alt={name}
+          loading="lazy"
+          className={image === EMBLEM ? "m-card-emblem" : undefined}
+        />
       </div>
       <div className="m-card-body">
         {showRole && (
