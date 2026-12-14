@@ -110,6 +110,7 @@ flowchart LR
 | `/recruitment`          | `src/components/Recruitment.jsx`           | Recruitment timeline, application rounds and FAQ                                     |
 | `/brothers`             | `src/components/Brothers.jsx`              | Executive board, members by pledge class                                             |
 | `/newsletter`           | `src/components/Newsletter.jsx`            | Newsletter archive (hidden from the navbar, linked from the footer)                  |
+| `/privacy`              | `src/components/Privacy.jsx`               | What the member portal stores and who sees it (linked from the footer)               |
 | `/new`                  | `src/App.jsx`                              | Old preview link of the redesign; redirects to `/`                                   |
 | `/portal`               | `src/components/portal/Directory.jsx`      | Member portal (sign-in below): directory of brothers and alumni, search and filters  |
 | `/portal/ventures`      | `src/components/portal/Ventures.jsx`       | Ventures founded by members                                                          |
@@ -118,8 +119,8 @@ flowchart LR
 | `/portal/match`         | `src/components/portal/Match.jsx`          | Brothers and professionals who share your interests                                  |
 | `/portal/resources`     | `src/components/portal/Resources.jsx`      | Useful links and documents                                                           |
 | `/portal/connections`   | `src/components/portal/Connections.jsx`    | Graph of who shares interests, ventures, majors, classes and e-boards                |
-| `/portal/history`       | `src/components/portal/History.jsx`        | Past e-boards and pitch comps by semester                                            |
-| `/portal/account`       | `src/components/portal/Account.jsx`        | Your profile, a way to ask for changes, and sign out                                 |
+| `/portal/history`       | `src/components/portal/History.jsx`        | Past e-boards, pitch comps and pledge classes                                        |
+| `/portal/account`       | `src/components/portal/Account.jsx`        | Your profile: edit it, confirm what was filled in for you, sign out                  |
 | `/portal/admin`         | `src/components/portal/Admin.jsx`          | Accounts, invites and settings; admins only                                          |
 | `/portal/join`          | `src/App.jsx`                              | Invite links land here; redirects to `/portal` after sign-in                         |
 | `/newsletter/:id`       | `src/components/NewsletterPage.jsx`        | One issue, with a full-screen reader                                                 |
@@ -193,16 +194,15 @@ flowchart LR
     news["NewsletterData.js"] --> p5(["/newsletter"])
 ```
 
-| To change…                    | Edit                                      | Notes                                                                                                |
-| ----------------------------- | ----------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| Members and e-board           | `src/components/BrothersData.js`          | Arrays `eboard` and `brotherhood` (one entry per pledge class)                                       |
-| Alumni                        | `src/components/AlumniData.js`            | Shown in the portal's directory; `pledgeClass` and `location` are optional                           |
-| Past e-boards and pitch comps | `src/components/portal/historyData.js`    | The portal's History page, newest semester first                                                     |
-| Recruitment events and rounds | `src/components/recruitmentEvents.js`     | `recruitmentEvents`, `applicationRounds` and `RECRUITMENT_YEAR`; also feeds the event popup          |
-| Application form link         | `src/components/applicationConfig.js`     | Used by every "Apply Here" button, including Round One                                               |
-| Student ventures              | `src/components/StudentVenturesData.js`   | One list for the Ventures page, the home page's wall and the portal; `category` feeds the filter bar |
-| Home page                     | `src/components/founders/foundersData.js` | Hero spotlights, the wall of ventures, a year at ENT and the chapter photos                          |
-| Newsletter issues             | `src/components/NewsletterData.js`        | Newest issue first; pages in `public/newsletters/issueN/`                                            |
+| To change…                    | Edit                                      | Notes                                                                                       |
+| ----------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Members and e-board           | `src/components/BrothersData.js`          | Arrays `eboard` and `brotherhood` (one entry per pledge class)                              |
+| Past e-boards                 | `src/components/portal/historyData.js`    | The portal's History page, newest semester first                                            |
+| Recruitment events and rounds | `src/components/recruitmentEvents.js`     | `recruitmentEvents`, `applicationRounds` and `RECRUITMENT_YEAR`; also feeds the event popup |
+| Application form link         | `src/components/applicationConfig.js`     | Used by every "Apply Here" button, including Round One                                      |
+| Student ventures              | `src/components/StudentVenturesData.js`   | One list for the Ventures page and the home page's wall; `category` feeds the filter bar    |
+| Home page                     | `src/components/founders/foundersData.js` | Hero spotlights, the wall of ventures, a year at ENT and the chapter photos                 |
+| Newsletter issues             | `src/components/NewsletterData.js`        | Newest issue first; pages in `public/newsletters/issueN/`                                   |
 
 <details>
 <summary><b>Add a member</b></summary>
@@ -234,9 +234,8 @@ flowchart LR
    doesn't match a file in `public/`.
 
 To take someone off the page without deleting their details, add `hidden: true` to their
-entry. E-board members are also in their pledge class, so hide both. Alumni go in
-`src/components/AlumniData.js`: they are only listed in the portal's directory, which shows
-everyone, hidden or not.
+entry. E-board members are also in their pledge class, so hide both. The portal's directory,
+alumni included, comes from the portal API, not from this file.
 
 </details>
 
@@ -369,7 +368,8 @@ flowchart LR
 
 `vercel.json` tells Vercel to build with `npm run build` into `dist/` and to send every route
 to `index.html`, so links like `/brothers` work when opened directly (real files in
-`public/` are served first). The full workflow and commit format are in
+`public/` are served first). Before that, it sends `/api/portal/*` to the portal API's own
+Vercel project. The full workflow and commit format are in
 [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## ◆ Brothers portal backend

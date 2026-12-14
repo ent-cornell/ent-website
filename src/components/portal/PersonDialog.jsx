@@ -1,9 +1,8 @@
 import { useEffect, useRef } from "react";
-import { inCommonWith } from "./people";
 import PersonDetails, { Avatar } from "./PersonDetails";
 
-// `matches` replaces the directory's own "Most in common" for people from the portal API.
-export default function PersonDialog({ person, matches: given, onOpen, onClose }) {
+// `matches` are the people with the most in common: [{ person, shared }].
+export default function PersonDialog({ person, matches = [], onOpen, onClose }) {
   const ref = useRef(null);
   useEffect(() => {
     const dialog = ref.current;
@@ -15,7 +14,6 @@ export default function PersonDialog({ person, matches: given, onOpen, onClose }
     dialog.addEventListener("click", onClick);
     return () => dialog.removeEventListener("click", onClick);
   }, [onClose]);
-  const matches = given ?? inCommonWith(person);
 
   return (
     <dialog ref={ref} className="portal-dialog" aria-labelledby="portal-person" onClose={onClose}>

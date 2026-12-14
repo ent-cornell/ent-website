@@ -4,5 +4,11 @@
   "installCommand": "npm ci",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
-  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+  "rewrites": [
+    {
+      "source": "/api/portal/:path*",
+      "destination": "https://ent-portal-api.vercel.app/api/portal/:path*"
+    },
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
 }

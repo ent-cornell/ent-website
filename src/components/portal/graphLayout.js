@@ -11,7 +11,7 @@ function nodesAndLinks(groups, alone) {
   const addPerson = (person) => {
     if (added.has(person)) return;
     added.add(person);
-    nodes.push({ id: person.email, person, r: PERSON_RADIUS, side: 34 });
+    nodes.push({ id: person.id, person, r: PERSON_RADIUS, side: 34 });
   };
   for (const { name, members } of groups) {
     const id = `topic:${name}`;
@@ -26,7 +26,7 @@ function nodesAndLinks(groups, alone) {
     });
     for (const person of members) {
       addPerson(person);
-      links.push({ source: id, target: person.email });
+      links.push({ source: id, target: person.id });
     }
   }
   alone.forEach(addPerson);
