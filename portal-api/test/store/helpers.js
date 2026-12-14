@@ -94,8 +94,9 @@ export function complete(collection, links = {}) {
       name: "Example Ventures",
       tagline: "Tools for founders",
       description: "A longer description.",
-      category: "Fintech",
+      sectors: ["Fintech", "AI"],
       stage: "launched",
+      status: "active",
       foundedYear: 2025,
       location: "Ithaca, NY",
       founderIds: people,
@@ -110,6 +111,7 @@ export function complete(collection, links = {}) {
       hiring: true,
       lookingFor: "Designers",
       logo: "upload:AbCdEfGhIjKlMnOpQrStUv",
+      showOnSite: true,
       sources,
     },
     contacts: {

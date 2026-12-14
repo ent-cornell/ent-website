@@ -3,10 +3,10 @@
 // a score comes with a reason naming the shared item, so the result explains itself.
 //
 // People score:  industries in common 3 each, interests 3, founders of ventures in the same
-// category 2, their openTo answering what my lookingFor asks for 2, skills 1, what they study
+// sector 2 each, their openTo answering what my lookingFor asks for 2, skills 1, what they study
 // 1 (the same college or any major in common, counted once), an alum open to mentoring an
 // active brother 1, same family 0.5.
-// Contacts score: tags matching my industries or interests 3 (venture categories 2, skills 1),
+// Contacts score: tags matching my industries or interests 3 (venture sectors 2, skills 1),
 // canHelpWith answering my lookingFor 2, a category that fits what I'm looking for 2.
 // Hidden and deleted people, the person themselves and contacts marked doNotContact never
 // appear, and nobody with a score of 0 does.
@@ -126,13 +126,14 @@ function majors(text) {
     .filter(Boolean);
 }
 
-function ventureCategories(ventures) {
+// The sectors of the live ventures each person founded.
+function ventureSectors(ventures) {
   const byPerson = new Map();
   for (const venture of ventures) {
-    if (venture.deletedAt || !venture.category) continue;
+    if (venture.deletedAt) continue;
     for (const personId of venture.founderIds ?? []) {
       if (!byPerson.has(personId)) byPerson.set(personId, []);
-      byPerson.get(personId).push(venture.category);
+      byPerson.get(personId).push(...(venture.sectors ?? []));
     }
   }
   return byPerson;
@@ -171,9 +172,9 @@ function scorePerson(me, other, context) {
   for (const item of shared(me.interests, other.interests)) {
     result.add(WEIGHTS.interest, `Both interested in ${item}`);
   }
-  const theirCategories = context.categories.get(other.id) ?? [];
-  for (const category of shared(context.categories.get(me.id) ?? [], theirCategories)) {
-    result.add(WEIGHTS.venture, `Both founded ${category} ventures`);
+  const theirSectors = context.sectors.get(other.id) ?? [];
+  for (const sector of shared(context.sectors.get(me.id) ?? [], theirSectors)) {
+    result.add(WEIGHTS.venture, `Both founded ${sector} ventures`);
   }
   for (const value of other.openTo ?? []) {
     const helps = lookup(OPEN_TO_GOALS, value).some((goal) => context.myGoals.includes(goal));
@@ -201,7 +202,7 @@ function scoreContact(me, contact, context) {
   const topics = [
     [me.industries, WEIGHTS.industry],
     [me.interests, WEIGHTS.interest],
-    [context.categories.get(me.id) ?? [], WEIGHTS.venture],
+    [context.sectors.get(me.id) ?? [], WEIGHTS.venture],
     [me.skills, WEIGHTS.skill],
   ];
   for (const [mine, weight] of topics) {
@@ -237,7 +238,7 @@ function rank(entries, limit) {
 export function match({ person, people = [], contacts = [], ventures = [], limit = 12 }) {
   const includesMe = people.some((other) => other.id === person.id);
   const context = {
-    categories: ventureCategories(ventures),
+    sectors: ventureSectors(ventures),
     families: effectiveFamilies(includesMe ? people : [person, ...people]),
     myGoals: goalsIn(person.lookingFor),
   };

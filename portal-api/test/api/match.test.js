@@ -44,8 +44,10 @@ const people = [
 ];
 
 const ventures = [
-  { id: "v_one0000000", category: "Fintech", founderIds: ["p_me00000000"] },
-  { id: "v_two0000000", category: "Fintech", founderIds: ["p_none000000"] },
+  { id: "v_one0000000", sectors: ["Fintech", "Education"], founderIds: ["p_me00000000"] },
+  { id: "v_two0000000", sectors: ["Education", "Fintech"], founderIds: ["p_none000000"] },
+  { id: "v_old0000000", sectors: ["AI"], founderIds: ["p_me00000000"], deletedAt: "2026-01-01" },
+  { id: "v_ai00000000", sectors: ["AI"], founderIds: ["p_none000000"] },
 ];
 
 const contacts = [
@@ -94,8 +96,8 @@ describe("match", () => {
       },
       {
         personId: "p_none000000",
-        score: WEIGHTS.venture,
-        reasons: ["Both founded Fintech ventures"],
+        score: 2 * WEIGHTS.venture,
+        reasons: ["Both founded Fintech ventures", "Both founded Education ventures"],
       },
     ]);
   });

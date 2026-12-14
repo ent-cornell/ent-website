@@ -4,12 +4,15 @@ The private backend behind [www.entcornell.com/portal](https://www.entcornell.co
 directory of members and alumni, their ventures, the professional network, pitch competitions,
 resources and the lineage map, plus matchmaking between brothers and contacts. Brothers browse
 it with the shared chapter password; each member signs in with Google to keep their own profile
-current.
+current. It also feeds the public [Student Ventures](https://www.entcornell.com/studentVentures)
+page with the ventures members choose to show there.
 
 > [!IMPORTANT]
 > No member data lives in this repository, which is public. Records exist only in the database
-> and reach a browser after the server checks who is asking. Exports and seed files stay
-> outside the repo (`npm run db:export` refuses to write inside any git working tree).
+> and reach a browser after the server checks who is asking, except the public fields of the
+> ventures members mark "Show on entcornell.com" (see [Public feed](#public-feed)). Exports and
+> seed files stay outside the repo (`npm run db:export` refuses to write inside any git working
+> tree).
 
 ## Contents
 
@@ -153,31 +156,33 @@ from the admin page is stored in the database and wins over the environment vari
 | Guessing             | Password logins: 10 failures per 15 minutes per address and 300 overall, and 30 attempts per address right or wrong, then `429` with `Retry-After`. A browser that signed in before with the current password skips the overall limit for that password (an admin browser for both), so a flood of guesses from many addresses can't lock out the people who know it. Google sign-ins that don't end in an active session: 30 per 15 minutes per address. Invite checks: 30 per 15 minutes per address. New approval notes: 5 a day per account. A member's changes to their own email or NetID: 5 a day. Photo uploads: 20 and 10 MB a day per member. An IPv6 address counts by its /64. Addresses are stored only as an HMAC.                                                                                                                             |
 | Google tokens        | Verified against Google's keys: issuer, audience (`GOOGLE_CLIENT_ID`), RS256, expiry and `email_verified`. The roster trusts an email only when Google hosts it: Gmail, or a Google Workspace domain (the `hd` claim) such as cornell.edu. Only the first rejected token of each 15 minutes is audited; the rest are counted.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | Invite links         | 32 random bytes, shown once; only their SHA-256 is stored. They expire (1 to 60 days), have a use limit (1 to 500), can be revoked, and are used up atomically. An admin invite names its person, works once and lasts at most 2 days, and an admin account's open invites are revoked when it stops being an admin.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| Forged requests      | Every request except `GET /health` and `GET /photos/:id` must send `X-ENT-Portal: 1`, which a cross-site page cannot. Writes also check `Origin` against the allowed list. No CORS headers: same origin only.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Public feed          | `GET /public/ventures` and the logos it links to answer anyone, with no session. They carry only live ventures whose `showOnSite` a member ticked, and of those only the fields the public page shows: name, one-liner, description, sectors, status, founding year, city, links, programs, awards, hiring, the logo and the founders' names. Never the deck, funding, what the venture is looking for, stage, sources, authors, versions or any id but the venture's. Founders are named as the brother password sees them: hidden and deleted members are left out, and no person id appears. A logo is served only while its venture is listed.                                                                                                                                                                                                           |
+| Forged requests      | Every request except `GET /health`, `GET /photos/:id` and the public feed must send `X-ENT-Portal: 1`, which a cross-site page cannot. Writes also check `Origin` against the allowed list. No CORS headers: same origin only.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | Bad input            | Every write is checked against [`lib/schema.js`](lib/schema.js): unknown fields are refused, lengths capped (a value far over its limit is refused before it is cleaned), links `http(s)` only. Photos are identified by their bytes, never by the declared type.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | Mistakes             | Deletes are soft and admins can restore them. `If-Match` versions stop two editors from overwriting each other. The audit log records who changed which fields, never the values, and a member whose name starts with "Admin" is marked "(member)". Records keep who created and last changed them: the name and, for a Google account, the account and the person it is linked to. To everyone but admins, an author they can't see (hidden or deleted) shows as "A member", however long ago they wrote, and by name again once shown. A name with no account or person behind it shows as written: the admin password's, `db:seed`'s, and an import file's `createdBy` when the file carries no `createdByPersonId` (migration 0004 gave older rows the account the audit log names for them, or the one person with their name).                         |
 | Logs                 | Only method, route, status, duration and an error code. Never headers, bodies or values.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| Caching              | `Cache-Control: no-store` on everything but photos (`private`, one day), `nosniff`, and a `default-src 'none'` CSP on JSON.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| Caching              | `Cache-Control: no-store` on everything but photos (`private`, one day) and the public feed (`public, max-age=60, s-maxage=300`, so the CDN answers most visits and a venture taken off the site leaves it within about five minutes), `nosniff`, and a `default-src 'none'` CSP on JSON.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | Database             | Parameterized SQL only; table and column names come from fixed lists. Constraints and triggers enforce id formats, unique emails and NetIDs, and lineage without loops.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | Storage              | Uploads no record links to are deleted a day after they were made. Sign-in audit entries are kept 180 days, record changes for good. Rate-limit counters go two days after their window.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 
 ## Who can do what
 
-| Action                                                                                         | Brother password                             | Pending account | Member                                     | Admin                 |
-| ---------------------------------------------------------------------------------------------- | -------------------------------------------- | --------------- | ------------------------------------------ | --------------------- |
-| Read the directory, ventures, network, competitions, resources, lineage                        | ✓ (no hidden people, no members-only fields) |                 | ✓ (no hidden people but their own profile) | ✓ (hidden people too) |
-| Matchmaking (`GET /match`)                                                                     | ✓ for a named person                         |                 | ✓ (own by default)                         | ✓                     |
-| Create records in any collection, upload photos                                                |                                              |                 | ✓                                          | ✓                     |
-| Edit ventures, contacts, interactions, competitions, resources, classes                        |                                              |                 | ✓                                          | ✓                     |
-| Edit a person                                                                                  |                                              |                 | their own profile                          | ✓                     |
-| Add, edit and confirm their own profile (`/me/profile`, `/me/review`)                          |                                              |                 | ✓                                          | ✓ (admin accounts)    |
-| Tell the admins who they are (`PATCH /me/request`)                                             |                                              | ✓               |                                            |                       |
-| Set admin-only fields (`hidden`), another profile's email or NetID, delete and restore records |                                              |                 |                                            | ✓                     |
-| Accounts, invites, audit log, deleted records, export, import, passwords                       |                                              |                 |                                            | ✓                     |
+| Action                                                                                          | Brother password                             | Pending account | Member                                     | Admin                 |
+| ----------------------------------------------------------------------------------------------- | -------------------------------------------- | --------------- | ------------------------------------------ | --------------------- |
+| Read the directory, ventures, network, competitions, resources, lineage                         | ✓ (no hidden people, no members-only fields) |                 | ✓ (no hidden people but their own profile) | ✓ (hidden people too) |
+| Matchmaking (`GET /match`)                                                                      | ✓ for a named person                         |                 | ✓ (own by default)                         | ✓                     |
+| Create records in any collection, upload photos                                                 |                                              |                 | ✓                                          | ✓                     |
+| Edit ventures (`showOnSite` included), contacts, interactions, competitions, resources, classes |                                              |                 | ✓                                          | ✓                     |
+| Edit a person                                                                                   |                                              |                 | their own profile                          | ✓                     |
+| Add, edit and confirm their own profile (`/me/profile`, `/me/review`)                           |                                              |                 | ✓                                          | ✓ (admin accounts)    |
+| Tell the admins who they are (`PATCH /me/request`)                                              |                                              | ✓               |                                            |                       |
+| Set admin-only fields (`hidden`), another profile's email or NetID, delete and restore records  |                                              |                 |                                            | ✓                     |
+| Accounts, invites, audit log, deleted records, export, import, passwords                        |                                              |                 |                                            | ✓                     |
 
-Signed-out visitors reach only `GET /health` and the `/auth/*` endpoints (session, login, Google
-sign-in, logout and invite checks). A pending account also reaches `GET /me` and
-`PATCH /me/request`; anything else is `403 pending_approval`. A disabled account counts as signed
+Signed-out visitors reach only `GET /health`, the public feed (`GET /public/ventures` and its
+logos) and the `/auth/*` endpoints (session, login, Google sign-in, logout and invite checks). A
+pending account also reaches `GET /me` and `PATCH /me/request`; anything else is
+`403 pending_approval`. A disabled account counts as signed
 out, and signing in again gets `403 account_disabled`. A write with the brother password gets
 `403 sign_in_required`. An admin account can't remove its own admin role or disable itself.
 
@@ -231,9 +236,9 @@ audit log, without token contents.
 ## API
 
 Base path `/api/portal`. JSON in and out: JSON bodies need `Content-Type: application/json`.
-Every request except `GET /health` and `GET /photos/:id` sends `X-ENT-Portal: 1`. Admin-password
-sessions may send `X-Portal-Actor: <name>` to sign their changes (at most 80 characters); other
-sessions are named after the member.
+Every request except `GET /health`, `GET /photos/:id` and the public feed sends
+`X-ENT-Portal: 1`. Admin-password sessions may send `X-Portal-Actor: <name>` to sign their
+changes (at most 80 characters); other sessions are named after the member.
 
 ### Session
 
@@ -270,7 +275,7 @@ and gives the client id the button needs.
 | `GET /photos/:id`             | reader | The image, cached privately for a day. Everyone but admins gets only their own uploads and the photos of records they may see: a hidden member's photo is a 404                        |
 
 Matchmaking ([`lib/match.js`](lib/match.js)) is deterministic. Between people, each shared
-industry or interest weighs 3, founding ventures in the same category 2, being open to what the
+industry or interest weighs 3, each sector of ventures both founded 2, being open to what the
 other is looking for 2, and a shared skill, what the two study and an alum open to mentoring an
 active brother 1 each; the same family adds 0.5. What they study is one point however much of
 it matches, the same college or any shared major, with a reason naming what did. Contacts are scored on their tags,
@@ -278,6 +283,23 @@ what they can help with and their category. Reasons are short sentences such as 
 Fintech". Hidden people, deleted records and contacts marked do-not-contact never appear, and
 families are worked out as on the viewer's lineage map, so the same-family reason never passes
 through someone the viewer can't see.
+
+### Public feed
+
+For the public [Student Ventures](https://www.entcornell.com/studentVentures) page. Anyone may
+call these, with no session and no `X-ENT-Portal` header; the session cookie is neither read nor
+cleared, so everyone gets the same answer and the CDN can cache it.
+
+| Method and path                 | Response                                                                                                                                                                                        |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /public/ventures`          | `{ ventures: [{ id, name, tagline, description, sectors, status, foundedYear, location, website, instagram, linkedin, programs, awards, hiring, logoUrl, founders, otherFounders }] }`, by name |
+| `GET /public/ventures/:id/logo` | The venture's uploaded logo; `404` unless the venture is live, shown on the site and has an uploaded logo                                                                                       |
+
+The feed lists the live ventures whose `showOnSite` is true. `founders` holds the names of the
+founders in ENT that the brother password can see (no hidden or deleted members, no ids), in
+the venture's order; `otherFounders` is the free-text line. `logoUrl` is the site path as stored
+(`/images/x.webp`), `/api/portal/public/ventures/:id/logo` for an uploaded logo, or null. Both
+answer with `Cache-Control: public, max-age=60, s-maxage=300`.
 
 ### Records
 
@@ -348,6 +370,18 @@ their order.
 | `resources`    | `resources`                                                  | A useful link or document                       |                                                      |
 | `classes`      | `pledge_classes`                                             | A pledge class (Theta, Iota, …, Xi, Omicron, …) |                                                      |
 
+A venture's `sectors` are up to three of `VENTURE_SECTORS` (AI, B2B, Consumer apps, Consumer
+goods, Fintech, Healthcare, Biotech, Deeptech, Climate, Education, Marketplaces, Media, Social
+impact), most important first; the API takes any capitalization and stores the list's spelling.
+`status` is `active`, `acquired` or `closed` (`VENTURE_STATUSES`), and `showOnSite` (false
+unless set) puts the venture in the [public feed](#public-feed). `programs` takes any name;
+`PROGRAM_SUGGESTIONS` lists the ones the forms offer (eLab, Pre-eLab, Life Changing Labs, Cornell
+Tech Startup Studio, Kessler Fellows, Big Red Ventures). Migration 0005 replaced the old single
+`category` with `sectors`, mapping each category to its closest sector: Health to Healthcare,
+Hardware to Deeptech, Marketplace to Marketplaces, Climate & Energy to Climate, Media & Creative
+to Media, Fashion, Food & Beverage and Retail to Consumer goods, Consumer and Travel to Consumer
+apps, Services to B2B, the rest to the sector of the same name, and Tech and Other to none.
+
 Every record also has `id` (the collection's prefix and 10 characters, like `p_k3x9m2q7wd`),
 `createdAt`, `updatedAt`, `createdBy`, `updatedBy`, `deletedAt` and `version`, which the
 database bumps on every change (send it back as `If-Match`). Admins also get `createdByPersonId`
@@ -363,8 +397,8 @@ active account links to them), `reviewedAt` (when the member last confirmed thei
 The database enforces what must never break: id formats, references to live records, unique
 emails and NetIDs among live people and unique class names (both case-insensitive), and a
 trigger that refuses a big who would make a loop (yourself, or anyone below you, deleted people
-included). Enum values (statuses, categories, stages) are checked by the API from `schema.js`, so
-adding an option needs no migration.
+included). Enum values (statuses, categories, stages) and venture sectors are checked by the API
+from `schema.js`, so adding an option needs no migration.
 
 | Table               | Holds                                                                                                                                                  |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -460,10 +494,12 @@ the emergency switch if a cookie leaks.
   import inserts keeps its `createdAt`, `createdBy` with `createdByPersonId`, and (people)
   `reviewedAt`, so lists keep their order and a hidden author stays unnamed; a record that exists
   keeps its own. Whoever imports is the author of the rest, as for any edit. Files from before
-  `createdByPersonId` existed still import, with author names alone. Lists of people may run
-  longer than a member may send (see [Who can do what](#who-can-do-what)). A record deleted in
-  the database is left alone, whatever the file says, and counted in `skipped`: restore it first
-  if it should come back. The API skips records marked deleted in the file, while `db:seed` keeps
+  `createdByPersonId` existed still import, with author names alone, and so do files from before
+  migration 0005: a venture's `category` becomes its `sectors` the way the migration maps it
+  (unless the record carries `sectors` too). Lists of people may run longer than a member may
+  send (see [Who can do what](#who-can-do-what)). A record deleted in the database is left
+  alone, whatever the file says, and counted in `skipped`: restore it first if it should come
+  back. The API skips records marked deleted in the file, while `db:seed` keeps
   them deleted, so `db:seed` is the way to restore a full backup into an empty database.
 - Backups: take an export before every import and at the start of each semester, and keep the
   hosted provider's point-in-time restore turned on.

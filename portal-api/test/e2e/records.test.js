@@ -1,6 +1,7 @@
 // Records, end to end on Postgres: the database's own checks reach the API as field errors
-// (a lineage loop, a stale version), photos go in and come back as bytes, matches are scored
-// on stored profiles, and an export imports back unchanged. All names here are made up.
+// (a lineage loop, a stale version), photos go in and come back as bytes, the public ventures
+// feed shows only what members chose to show, matches are scored on stored profiles, and an
+// export imports back unchanged. All names here are made up.
 import { describe, expect, it } from "vitest";
 import { createPortal, created, e2eDatabase } from "./helpers.js";
 
@@ -154,6 +155,63 @@ describe("photos", () => {
     expect(notImage.status).toBe(415);
     const { rows } = await db.sql.query("select content_type, size from photos");
     expect(rows).toEqual([{ content_type: "image/png", size: PNG.length }]);
+  });
+});
+
+describe("the public ventures feed", () => {
+  it("lists shown ventures and their logos to anyone, without hidden founders", async () => {
+    const portal = await createPortal();
+    const admin = await portal.admin();
+    const upload = await portal.call("POST", "photos", { cookie: admin, raw: PNG });
+    const shownFounder = await created(portal, admin, "people", {
+      name: "Sky Shown",
+      status: "active",
+    });
+    const hiddenFounder = await created(portal, admin, "people", {
+      name: "Hana Hidden",
+      status: "alumni",
+      hidden: true,
+    });
+    const venture = await created(portal, admin, "ventures", {
+      name: "Open Labs",
+      sectors: ["Climate", "Deeptech"],
+      status: "active",
+      founderIds: [hiddenFounder.id, shownFounder.id],
+      funding: "Seed round",
+      logo: upload.json.photo,
+      showOnSite: true,
+    });
+    await created(portal, admin, "ventures", { name: "Quiet Co", logo: upload.json.photo });
+
+    const anonymous = { headers: { "X-ENT-Portal": null } };
+    const feed = await portal.call("GET", "public/ventures", anonymous);
+    expect(feed.status).toBe(200);
+    expect(feed.headers.get("cache-control")).toBe("public, max-age=60, s-maxage=300");
+    expect(feed.json.ventures).toEqual([
+      expect.objectContaining({
+        id: venture.id,
+        name: "Open Labs",
+        sectors: ["Climate", "Deeptech"],
+        status: "active",
+        founders: ["Sky Shown"],
+        logoUrl: `/api/portal/public/ventures/${venture.id}/logo`,
+      }),
+    ]);
+    expect(feed.json.ventures[0]).not.toHaveProperty("funding");
+
+    const logo = await portal.call("GET", `public/ventures/${venture.id}/logo`, anonymous);
+    expect(logo.status).toBe(200);
+    expect(logo.bytes.equals(PNG)).toBe(true);
+    await portal.call("PATCH", `ventures/${venture.id}`, {
+      cookie: admin,
+      body: { showOnSite: false },
+    });
+    expect((await portal.call("GET", `public/ventures/${venture.id}/logo`, anonymous)).status).toBe(
+      404,
+    );
+    expect((await portal.call("GET", "public/ventures", anonymous)).json).toEqual({
+      ventures: [],
+    });
   });
 });
 

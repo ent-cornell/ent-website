@@ -232,10 +232,19 @@ function normalizeEnumList(value, spec, path, errors) {
   );
 }
 
+// Tags with `options` (a list of strings) take only those, matched without regard to case and
+// stored as the list spells them, in the order sent.
+function tagOption(spec, tag, path, errors) {
+  const option = spec.options.find((item) => item.toLowerCase() === tag.toLowerCase());
+  return option ?? fail(errors, path, "not one of the options");
+}
+
 function normalizeTags(value, spec, path, errors) {
   const normalizeTag = (item) => {
     const tag = normalizeText(item, spec, path, errors, false);
-    return typeof tag === "string" ? tag.replace(/\s+/g, " ") : tag;
+    if (typeof tag !== "string") return tag;
+    const text = tag.replace(/\s+/g, " ");
+    return spec.options ? tagOption(spec, text, path, errors) : text;
   };
   return normalizeList(value, spec, path, errors, normalizeTag, (tag) => tag.toLowerCase());
 }
@@ -514,6 +523,43 @@ function importHistory(collection, record, prefix, errors, keepDeleted) {
   return history;
 }
 
+// Ventures had one `category` until migration 0005 put up to three `sectors` in its place. A
+// file from before still imports: its category becomes the sector the migration gives it, or
+// none (Tech and Other). A record that carries sectors too keeps those.
+const LEGACY_VENTURE_SECTORS = {
+  Tech: null,
+  AI: "AI",
+  Fintech: "Fintech",
+  Consumer: "Consumer apps",
+  "Food & Beverage": "Consumer goods",
+  Fashion: "Consumer goods",
+  Retail: "Consumer goods",
+  Travel: "Consumer apps",
+  Health: "Healthcare",
+  "Climate & Energy": "Climate",
+  Education: "Education",
+  "Media & Creative": "Media",
+  Marketplace: "Marketplaces",
+  Hardware: "Deeptech",
+  Services: "B2B",
+  "Social Impact": "Social impact",
+  Other: null,
+};
+
+function translateLegacy(collection, fields, prefix, errors) {
+  if (collection !== "ventures" || !Object.hasOwn(fields, "category")) return fields;
+  const { category, ...rest } = fields;
+  const empty = category === null || category === undefined || category === "";
+  const known = typeof category === "string" && Object.hasOwn(LEGACY_VENTURE_SECTORS, category);
+  if (!empty && !known) {
+    fail(errors, `${prefix}.category`, "not one of the options");
+    return rest;
+  }
+  if (Object.hasOwn(rest, "sectors")) return rest;
+  const sector = known ? LEGACY_VENTURE_SECTORS[category] : null;
+  return { ...rest, sectors: sector ? [sector] : [] };
+}
+
 // One imported record in the shape the store takes: its id and the fields it carries, checked
 // like a PATCH, its history, and enrichedFields for people when given. Only the given fields
 // are written, so an enrichment batch can carry just the fields it fills in and the rest of the
@@ -530,7 +576,7 @@ function importRecord(collection, record, prefix, errors, keepDeleted) {
         !Object.hasOwn(HISTORY_FIELDS, key),
     ),
   );
-  const { values } = checkRecord(collection, fields, {
+  const { values } = checkRecord(collection, translateLegacy(collection, fields, prefix, errors), {
     mode: "patch",
     isAdmin: true,
     prefix,

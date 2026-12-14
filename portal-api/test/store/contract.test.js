@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { sha256Hex } from "../../lib/ids.js";
 import { StoreError } from "../../lib/store/errors.js";
+import { validateImport } from "../../lib/validate.js";
 import { createMemoryStore } from "../helpers/memoryStore.js";
 import { testDatabase } from "./helpers.js";
 
@@ -116,6 +117,42 @@ describe("both stores", () => {
       await step(() => store.restore("people", bo, { actor: "Admin" }));
       await step(() => store.restore("people", bo));
       await step(() => store.lineage());
+    });
+    expect(memory).toEqual(postgres);
+  });
+
+  it("keep ventures' sectors, status and place on the site the same way", async () => {
+    const { memory, postgres } = await onBothStores(async (store, step) => {
+      const [shown, plain, imported] = [1, 2, 3].map((n) => id("v", n));
+      const logo = "E".repeat(22);
+      await step(() =>
+        store.photos.put({
+          id: logo,
+          contentType: "image/png",
+          bytes: Buffer.from([0x89, 0x50, 0x4e, 0x47, 4, 5]),
+        }),
+      );
+      await step(() =>
+        store.create("ventures", {
+          id: shown,
+          name: "Shown Labs",
+          sectors: ["Fintech", "AI", "B2B"],
+          status: "active",
+          showOnSite: true,
+          logo: `upload:${logo}`,
+        }),
+      );
+      await step(() => store.create("ventures", { id: plain, name: "Plain Co" }));
+      await step(() => store.update("ventures", plain, { sectors: ["Climate"], status: "closed" }));
+      await step(() => store.update("ventures", shown, { sectors: [], showOnSite: false }));
+      await step(() =>
+        store.importCollections(
+          validateImport({ ventures: [{ id: imported, name: "Old File", category: "Health" }] })
+            .collections,
+        ),
+      );
+      await step(() => store.list("ventures"));
+      await step(() => store.photos.get(logo));
     });
     expect(memory).toEqual(postgres);
   });

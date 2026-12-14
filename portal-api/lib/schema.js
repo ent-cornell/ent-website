@@ -54,24 +54,39 @@ export const OPEN_TO = [
   { value: "advising", label: "Advising ventures" },
 ];
 
-export const VENTURE_CATEGORIES = [
-  { value: "Tech", label: "Tech" },
-  { value: "AI", label: "AI" },
-  { value: "Fintech", label: "Fintech" },
-  { value: "Consumer", label: "Consumer" },
-  { value: "Food & Beverage", label: "Food & Beverage" },
-  { value: "Fashion", label: "Fashion" },
-  { value: "Retail", label: "Retail" },
-  { value: "Travel", label: "Travel" },
-  { value: "Health", label: "Health" },
-  { value: "Climate & Energy", label: "Climate & Energy" },
-  { value: "Education", label: "Education" },
-  { value: "Media & Creative", label: "Media & Creative" },
-  { value: "Marketplace", label: "Marketplace" },
-  { value: "Hardware", label: "Hardware" },
-  { value: "Services", label: "Services" },
-  { value: "Social Impact", label: "Social Impact" },
-  { value: "Other", label: "Other" },
+// A venture's sectors, most important first (at most 3). The public Student Ventures page
+// filters on them, so the list stays short and every venture fits in one to three of them.
+export const VENTURE_SECTORS = [
+  "AI",
+  "B2B",
+  "Consumer apps",
+  "Consumer goods",
+  "Fintech",
+  "Healthcare",
+  "Biotech",
+  "Deeptech",
+  "Climate",
+  "Education",
+  "Marketplaces",
+  "Media",
+  "Social impact",
+];
+
+// Where a venture stands today, as the public page shows it.
+export const VENTURE_STATUSES = [
+  { value: "active", label: "Active" },
+  { value: "acquired", label: "Acquired" },
+  { value: "closed", label: "Closed" },
+];
+
+// Programs and accelerators the forms suggest for `programs`, which takes any name.
+export const PROGRAM_SUGGESTIONS = [
+  "eLab",
+  "Pre-eLab",
+  "Life Changing Labs",
+  "Cornell Tech Startup Studio",
+  "Kessler Fellows",
+  "Big Red Ventures",
 ];
 
 export const VENTURE_STAGES = [
@@ -144,7 +159,8 @@ export const RESOURCE_CATEGORIES = [
 //   bool    true or false
 //   enum    one `options` value
 //   enumList  a list of `options` values, no repeats
-//   tags    a list of short strings (each at most `max`), at most `maxItems`, no repeats
+//   tags    a list of short strings (each at most `max`), at most `maxItems`, no repeats;
+//           with `options` (a list of strings), only those, spelled as the list spells them
 //   ref     the id of one record in collection `of`
 //   refs    ids of records in collection `of`, at most `maxItems`, no repeats
 //   objects a list of objects shaped by `fields`, at most `maxItems`
@@ -226,8 +242,9 @@ export const SCHEMA = {
       name: { type: "string", label: "Name", max: 120, required: true },
       tagline: { type: "string", label: "One-liner", max: 200 },
       description: { type: "text", label: "Description", max: 2000 },
-      category: { type: "enum", label: "Category", options: VENTURE_CATEGORIES },
+      sectors: { type: "tags", label: "Sectors", options: VENTURE_SECTORS, maxItems: 3 },
       stage: { type: "enum", label: "Stage", options: VENTURE_STAGES },
+      status: { type: "enum", label: "Status", options: VENTURE_STATUSES },
       foundedYear: { type: "year", label: "Founded" },
       location: { type: "string", label: "Based in", max: 120 },
       founderIds: { type: "refs", label: "Founders in ENT", of: "people", maxItems: 10 },
@@ -242,6 +259,8 @@ export const SCHEMA = {
       hiring: { type: "bool", label: "Hiring" },
       lookingFor: { type: "text", label: "Looking for", max: 400 },
       logo: { type: "photo", label: "Logo" },
+      // GET /public/ventures lists the venture on entcornell.com, with only its public fields.
+      showOnSite: { type: "bool", label: "Show on entcornell.com" },
       sources: SOURCES,
     },
   },

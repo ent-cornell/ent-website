@@ -1,9 +1,10 @@
 // Every endpoint under /api/portal. Each entry says:
 //   access   who may call it (lib/access.js): public, session, read, write or admin
 //   body     "json" (a JSON object, at most `limit` bytes) or "bytes" (raw, for photos)
-//   header   false for the two endpoints a plain <img> or monitor can call without
+//   header   false for the endpoints a plain <img>, monitor or public page can call without
 //            X-ENT-Portal: 1
-//   session  false where the current session doesn't matter (signing in, health)
+//   session  false where the current session doesn't matter (signing in, health, the public
+//            feed, which must answer everyone the same so the CDN can cache it)
 //   db       false for /health, which reaches the store itself so it can report it down
 import { COLLECTIONS, LIMITS } from "./schema.js";
 import { compileRoutes } from "./http/router.js";
@@ -30,6 +31,7 @@ import {
   updateRequest,
 } from "./handlers/me.js";
 import { getPhoto, uploadPhoto } from "./handlers/photos.js";
+import { getPublicLogo, listPublicVentures } from "./handlers/public.js";
 import {
   createRecord,
   deleteRecord,
@@ -54,6 +56,23 @@ export const ROUTES = compileRoutes([
     header: false,
     session: false,
     db: false,
+  },
+
+  {
+    method: "GET",
+    path: "public/ventures",
+    handler: listPublicVentures,
+    access: "public",
+    header: false,
+    session: false,
+  },
+  {
+    method: "GET",
+    path: "public/ventures/:id/logo",
+    handler: getPublicLogo,
+    access: "public",
+    header: false,
+    session: false,
   },
 
   { method: "GET", path: "auth/session", handler: getSession, access: "public" },

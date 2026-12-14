@@ -41,6 +41,17 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 - Deployment checks for the portal API: `GET /api/portal/health` answers `503` unless the
   configuration is complete and Postgres answers with the newest migration applied, and the
   deployment serves no static file but `robots.txt`, so the function's source is never served.
+- A public ventures feed in the portal API for the Student Ventures page:
+  `GET /api/portal/public/ventures` lists the ventures members mark "Show on entcornell.com",
+  with only their public fields and the names of founders the brother password can see, and
+  `GET /api/portal/public/ventures/:id/logo` serves their uploaded logos. Both need no session
+  and are cached by the CDN for five minutes. Ventures now have up to three sectors from a fixed
+  list instead of one category, a status (active, acquired or closed) and the "Show on
+  entcornell.com" switch, which any member who may edit the venture can set. Migration 0005 maps
+  each old category to its closest sector, older export files import the same way, and
+  matchmaking compares sectors. `lib/schema.js` exports `VENTURE_SECTORS`, `VENTURE_STATUSES`
+  and `PROGRAM_SUGGESTIONS` for the site's forms. Migrations 0003, 0004 and 0005 must run before
+  the code that needs them is deployed.
 - The site's dev server proxies `/api/portal` to the portal API on port 3001.
 - A `portal-api` CI job that runs its tests against a Postgres 18 service container, the same
   major version as the hosted production database.
