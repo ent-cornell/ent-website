@@ -3,7 +3,7 @@
 // member's own changes follow. All names here are made up.
 import { describe, expect, it } from "vitest";
 import { SESSION_COOKIE } from "../../lib/auth/session.js";
-import { createTestApp } from "../helpers/app.js";
+import { ADMIN_PASSWORD, BROTHER_PASSWORD, createTestApp } from "../helpers/app.js";
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 4, 5, 6]);
 const PHOTO = "P".repeat(22);
@@ -311,5 +311,32 @@ describe("a member's own card", () => {
     expect(range.json.error.fields).toEqual({
       photoFocus: "must be a whole number from 0 to 100",
     });
+  });
+});
+
+describe("a card's note and class order in the portal", () => {
+  it("reach brothers only for cards on the site, the member's own card and admins", async () => {
+    const { app, ada } = await portal();
+    const note = { siteNote: "An internal remark", siteOrder: 3 };
+    const off = await app.addPerson({ name: "Off Noted", ...note });
+    const waiting = await app.addPerson({ name: "Wai Noted", showOnSite: true, ...note });
+    const own = await app.member({ person: { name: "Own Noted", ...note } });
+    const people = async (cookie) => {
+      const result = await app.call("GET", "people", { cookie });
+      expect(result.status).toBe(200);
+      return new Map(result.json.items.map((person) => [person.id, person]));
+    };
+
+    for (const cookie of [await app.login(BROTHER_PASSWORD), own.cookie]) {
+      const seen = await people(cookie);
+      for (const id of [off.id, waiting.id]) {
+        expect(seen.get(id)).not.toHaveProperty("siteNote");
+        expect(seen.get(id)).not.toHaveProperty("siteOrder");
+      }
+      expect(seen.get(ada.id)).toMatchObject({ siteNote: "Director of Examples", siteOrder: 2 });
+    }
+    expect((await people(own.cookie)).get(own.person.id)).toMatchObject(note);
+    const admin = await people(await app.login(ADMIN_PASSWORD));
+    expect(admin.get(off.id)).toMatchObject(note);
   });
 });

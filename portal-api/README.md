@@ -418,7 +418,10 @@ venture rules, on their own profile:
   "Currently Away" or "Director of Alumni Relations", at most 60 characters) and `siteOrder`
   (where the card comes in its pledge class, 0 to 999, lowest first; cards without one come
   after, by name) are `adminOnly` (migration 0012). Like the role, they don't take an approval
-  away: only admins change them.
+  away: only admins change them. They are also `cardOnly`: in `GET /people` and every other
+  record the API sends, the brother password and members get them only for a card that is on
+  the Brothers page today and for their own profile; admins get them for everyone. A note on a
+  card that is off the site, waiting or held back stays between admins and that member.
 - **Reading.** Every person the API sends carries `siteApproved` and `siteApprovedAt`, like a
   venture; `siteApprovedBy` only reaches admins.
 
@@ -856,6 +859,16 @@ the emergency switch if a cookie leaks.
   them deleted, so `db:seed` is the way to restore a full backup into an empty database.
 - Take an export before every import, and keep the hosted provider's point-in-time restore turned
   on: it is the only copy of what [backups](#backups) leave out.
+- Exports only carry the fields the running code knows. Between `db:migrate` and the deploy, the
+  old code still answers `GET /admin/export` and the daily backup, so a file from that window
+  leaves out the fields the new migrations added (after 0011 and 0012: `showOnSite`,
+  `showEmailOnSite`, `photoFocus`, `siteRole`, `siteRoleOrder`, `siteNote`, `siteOrder` and the
+  people's approvals) and can't bring those back. Take a fresh `GET /admin/export` with the new
+  code right after the deploy, and restore from that one or a later one.
+- A rollback of the API to code from before migration 0011 can't import a file from newer code:
+  its import refuses `exportedAt` and the site fields as unknown. Remove those keys from the file
+  first, or restore with the newer code. A newer import of an older file keeps the cards in the
+  database, since a key the file leaves out is left as it is.
 
 ### Backups
 
@@ -918,6 +931,18 @@ DATABASE_URL='<unpooled connection string>' npm run db:brothers-page -- --dry-ru
 DATABASE_URL='<unpooled connection string>' npm run db:brothers-page
 ```
 
+Run it only after the code that checks approvals is deployed and
+`https://www.entcornell.com/api/portal/health` answers `{"ok":true,"db":true}`. Taking a card's
+approval away when a member changes its name, text or photo happens in the API, not in the
+database, so the API from before migration 0011 that still serves between `db:migrate` and the
+deploy lets a member edit an approved card and keep the approval. If it ran before the deploy
+anyway, run it again once the deploy is live: a later run takes the `brothers page` approval off
+any card it brought in whose name, text or photo no longer matches the page, and lists them under
+"approval taken off" (`--dry-run` lists them without writing). A card an admin approved since
+keeps its approval, and so does one a member changed through the new API, which took the approval
+off already. An admin's own edit keeps the `brothers page` approval, though, so a later run takes
+it off when that edit made the card differ from the page, and the admin approves it again.
+
 It reads the file and matches each visible entry (no `hidden: true`) to one live person: by
 email, then by the NetID in a `cornell.edu` email, then by the exact name; a value two people
 share matches nobody. It is a one-time import: a person an earlier run brought in (the
@@ -941,12 +966,15 @@ from the public file only (never from the database), the names it could not matc
 left without their email, or skipped as not current members; add or fix those people, then run
 it again for anyone it hasn't brought in yet. `--dry-run` writes nothing, and `--data <file>`
 reads another file of the same shape. The audit log gets one `brothers-page` entry with the
-counts and the ids it brought in.
+counts, the ids it brought in and the ids whose approval it took off.
 
 The portal keeps one photo per person, while the page can give an e-board member a different
 photo on their e-board card than on their class card. After the import both of that person's
 cards show the portal's one photo, so the live e-board can look a little different from the
-static one. To change it, an admin sets the photo in the person's profile.
+static one. To change it, an admin sets the photo in the person's profile. The same goes for the
+crop: the portal keeps one `photoFocus`, taken from the e-board entry, so the class card uses the
+e-board entry's crop, not its own `style.objectPosition`. An admin changes it in the person's
+profile.
 
 ### Enrich profiles from public sources
 
@@ -1009,7 +1037,9 @@ npx vercel deploy --prod
 
 Run `npm run db:migrate` against the unpooled connection string first when the deploy brings a new
 migration ([Set up production](#set-up-production)), then check
-`https://www.entcornell.com/api/portal/health`.
+`https://www.entcornell.com/api/portal/health`. Data scripts that rely on the new code, such as
+`npm run db:brothers-page` ([Brothers page](#brothers-page)), run after that check answers ok,
+never between the migration and the deploy.
 
 **After the move** to ENT's Vercel team, connect the project to the GitHub repo
 `entcornell/ent-website` with `portal-api` as its root directory and `main` as its production

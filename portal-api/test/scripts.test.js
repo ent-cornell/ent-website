@@ -492,6 +492,55 @@ describe("db:brothers-page", () => {
     });
   });
 
+  it("takes its own approval off a card changed since, as an API that keeps approvals would", async () => {
+    const data = join(folder, "BrothersData.js");
+    await writeFile(data, PAGE);
+    const ada = await db.store.create(
+      "people",
+      minimal("people", { name: "Ada Example", email: "ae123@cornell.edu", pledgeClass: "Xi" }),
+    );
+    const cy = await db.store.create(
+      "people",
+      minimal("people", { name: "Cy Example", email: "cy@cornell.edu", pledgeClass: "Xi" }),
+    );
+    const first = await script("brothers-page.mjs", ["--data", data]);
+    expect(first.stdout).toContain("approved: 2");
+    // The API from before migration 0011 serves while the import runs: a member's rename and
+    // another's new photo keep the approval, since that code knows nothing of it.
+    await db.store.update("people", ada.id, { name: "Ada Renamed" }, { actor: "Ada Example" });
+    await db.store.update(
+      "people",
+      cy.id,
+      { photo: "/headshots-fall2026/other.webp" },
+      { actor: "Cy Example" },
+    );
+    const dry = await script("brothers-page.mjs", ["--dry-run", "--data", data]);
+    expect(dry.stdout).toContain(
+      "approval to take off (changed since the import): 2\n    Ada Example\n    Cy Example",
+    );
+    expect((await db.store.get("people", cy.id)).siteApprovedBy).toBe("brothers page");
+
+    const again = await script("brothers-page.mjs", ["--data", data]);
+    expect(again).toMatchObject({ code: 0, stderr: "" });
+    expect(again.stdout).toContain("changed: 0");
+    // Names print from the file, never the database: Ada's new name stays out.
+    expect(again.stdout).toContain(
+      "approval taken off (changed since the import): 2\n    Ada Example\n    Cy Example",
+    );
+    expect(again.stdout).not.toContain("Ada Renamed");
+    for (const id of [ada.id, cy.id]) {
+      expect(await db.store.get("people", id)).toMatchObject({
+        showOnSite: true,
+        siteApprovedAt: null,
+      });
+    }
+    // A card an admin approved again stays approved.
+    await db.store.update("people", cy.id, { siteApproved: true }, { actor: "Admin" });
+    const third = await script("brothers-page.mjs", ["--data", data]);
+    expect(third.stdout).toContain("approval taken off (changed since the import): 0");
+    expect((await db.store.get("people", cy.id)).siteApprovedBy).toBe("Admin");
+  });
+
   it("keeps a portal email that differs private, sends changed cards to an admin and skips alumni", async () => {
     const data = join(folder, "BrothersData.js");
     await writeFile(

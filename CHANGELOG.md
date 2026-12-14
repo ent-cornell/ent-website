@@ -445,6 +445,19 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 
 ### Fixed
 
+- A card that `npm run db:brothers-page` approved no longer keeps that approval after a member
+  changes its name, text or photo through the API that served before migration 0011, which
+  knows nothing of approvals. A later run of the script takes its own approval off any card it
+  brought in that no longer matches the page and lists them (`--dry-run` lists them only). The
+  portal README says to run the script after the deploy answers `/health`, never between the
+  migration and the deploy, and to run it again if it ran earlier.
+- The brother password and members no longer read the note and class order (`siteNote`,
+  `siteOrder`) of a card that is not on the Brothers page. They get them only for cards on the
+  site and their own profile; admins get them for everyone.
+- The portal README says that the class card of an e-board member uses the e-board entry's crop,
+  that a backup taken between a migration and its deploy leaves out the new fields (take a fresh
+  export right after the deploy), and that a rollback to code from before migration 0011 can't
+  import a newer backup as it is.
 - On a phone the portal's nav scrolls the current tab into view again when it widens after the
   first scroll, as when the Admin tab's waiting count or the site's fonts load, so the count is
   no longer cut off at the edge. The Account page's card preview is now a labeled figure, so
