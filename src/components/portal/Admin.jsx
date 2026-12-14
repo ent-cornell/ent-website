@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { LIMITS } from "../../../portal-api/lib/schema.js";
 import { api } from "./api";
 import AdminAccounts from "./AdminAccounts";
+import AdminClasses from "./AdminClasses";
 import AdminInvites from "./AdminInvites";
 import { AdminAudit, AdminDeleted } from "./AdminLog";
 import AdminSite from "./AdminSite";
@@ -17,6 +18,7 @@ const SECTIONS = [
   { id: "accounts", label: "Accounts", Page: AdminAccounts },
   { id: "site", label: "entcornell.com", Page: AdminSite },
   { id: "invites", label: "Invites", Page: AdminInvites },
+  { id: "classes", label: "Pledge classes", Page: AdminClasses },
   { id: "passwords", label: "Passwords", Page: Passwords },
   { id: "deleted", label: "Deleted", Page: AdminDeleted },
   { id: "audit", label: "Audit log", Page: AdminAudit },
@@ -166,7 +168,8 @@ export default function Admin() {
     <>
       <PageTitle>Admin</PageTitle>
       <p className="portal-intro">
-        Accounts, the ventures and brothers on entcornell.com, invites and the portal's settings.
+        Accounts, the ventures and brothers on entcornell.com, invites, pledge classes and the
+        portal's settings.
       </p>
       <div className="portal-bar portal-admin-sections">
         <fieldset className="portal-choices">

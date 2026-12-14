@@ -21,6 +21,13 @@ import {
   siteApprovalColumns,
   touchesPeopleLinks,
 } from "../../lib/store/records.js";
+import {
+  CURRENT_STATUSES,
+  SEMESTER_ACTOR,
+  isDay,
+  planSemester,
+  semesterAuditEntry,
+} from "../../lib/semester.js";
 import { isPlainObject } from "../../lib/store/sql.js";
 import { DEFS } from "../../lib/store/tables.js";
 import {
@@ -104,6 +111,10 @@ function systemValues(system, { exists }) {
 }
 
 export function createMemoryStore({ now = () => new Date() } = {}) {
+  // The last day the semester update ran (settings.semester_last_run), and a switch that makes
+  // the next runs fail, for the tests of a failing run.
+  const semesterState = { lastRun: null };
+  let failSemester = false;
   let tables = Object.fromEntries(COLLECTIONS.map((collection) => [collection, new Map()]));
   const accounts = new Map();
   const iso = () => now().toISOString();
@@ -419,6 +430,69 @@ export function createMemoryStore({ now = () => new Date() } = {}) {
       return reviewPerson(personId, options);
     },
 
+    // The semester update (lib/store/semester.js). Synchronous from the read of the last run
+    // to its write, so two runs at once can't both apply a day, as the row lock does there.
+    async semesterUpdate(today) {
+      if (!isDay(today)) throw new Error("today is a YYYY-MM-DD day");
+      if (failSemester) throw new Error("semester update failed");
+      const idle = { ran: false, first: false, alumniIds: [], activeIds: [], dates: [] };
+      const lastRun = semesterState.lastRun;
+      if (isDay(lastRun) && lastRun >= today) return idle;
+      semesterState.lastRun = today;
+      const live = sorted("people", (row) => !row.deletedAt);
+      const plan = planSemester({
+        people: live.map((row) => ({
+          id: row.id,
+          status: row.status,
+          gradYear: row.gradYear ?? null,
+          pledgeClass: row.pledgeClass ?? null,
+        })),
+        classes: sorted("classes", (row) => !row.deletedAt),
+        lastRun,
+        today,
+      });
+      if (plan.first) return { ...idle, ran: true, first: true };
+      const author = {
+        updatedBy: SEMESTER_ACTOR,
+        updatedByPersonId: null,
+        updatedByAccountId: null,
+      };
+      const move = (ids, status, allowed, extra = {}) =>
+        ids
+          .filter((id) => {
+            const row = tables.people.get(id);
+            return row && !row.deletedAt && allowed.includes(row.status);
+          })
+          .map((id) => {
+            const row = tables.people.get(id);
+            tables.people.set(id, { ...touch(row), ...author, ...extra, status });
+            return id;
+          })
+          .sort();
+      const activeIds = move(plan.activeIds, "active", ["new_member"]);
+      const alumniIds = move(
+        plan.alumniIds,
+        "alumni",
+        CURRENT_STATUSES,
+        approvalValues(siteApprovalColumns(false)),
+      );
+      const result = { ran: true, first: false, alumniIds, activeIds, dates: plan.dates };
+      if (alumniIds.length + activeIds.length > 0) {
+        const entry = semesterAuditEntry(result);
+        state.auditIds += 1;
+        state.auditLog.push({
+          id: state.auditIds,
+          at: iso(),
+          accountId: null,
+          role: null,
+          recordId: null,
+          ipHash: null,
+          ...entry,
+        });
+      }
+      return result;
+    },
+
     // Every live person's id and hidden flag, oldest first.
     async visibility() {
       return sorted("people", (row) => !row.deletedAt).map((row) => ({
@@ -638,6 +712,19 @@ export function createMemoryStore({ now = () => new Date() } = {}) {
 
     async ping() {
       return { ok: true, serverTime: iso() };
+    },
+
+    // Test controls for the semester update: the stored last day, and failing runs.
+    semesterTest: {
+      get lastRun() {
+        return semesterState.lastRun;
+      },
+      set lastRun(day) {
+        semesterState.lastRun = day;
+      },
+      fail(value = true) {
+        failSemester = value;
+      },
     },
 
     async close() {},

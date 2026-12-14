@@ -123,7 +123,7 @@ flowchart LR
 | `/portal/connections`   | `src/components/portal/Connections.jsx`    | Graph of who shares interests, ventures, majors, classes and e-boards                |
 | `/portal/history`       | `src/components/portal/History.jsx`        | Past e-boards, pitch comps and pledge classes                                        |
 | `/portal/account`       | `src/components/portal/Account.jsx`        | Your profile, photo, contact email and the Google account you sign in with; sign out |
-| `/portal/admin`         | `src/components/portal/Admin.jsx`          | Accounts, ventures to approve for entcornell.com, invites, settings; admins only     |
+| `/portal/admin`         | `src/components/portal/Admin.jsx`          | Accounts, entcornell.com approvals, invites, pledge classes, settings; admins only   |
 | `/portal/join`          | `src/App.jsx`                              | Invite links land here; the portal keeps the invite and redirects to `/portal`       |
 | `/newsletter/:id`       | `src/components/NewsletterPage.jsx`        | One issue, with a full-screen reader                                                 |
 | `/portal/*`             | `src/App.jsx`                              | Any other portal address: "Page not found" inside the portal, with the portal's nav  |
@@ -281,6 +281,12 @@ the site, waiting for approval, or off. A new name or photo, or turning the emai
 card back to an admin; turning it off takes it off the page within a few minutes. Admins set
 the e-board role and its order, the card's note (such as "Currently Away") and its place in the
 pledge class from the person's dialog in the portal (`AdminSiteRole.jsx`).
+Statuses change on their own as semesters end: when a pledge class's semester ends (Fall on
+January 1, Spring on June 1, Summer on September 1), its new members become active brothers, and
+on June 1 of their graduation year current members become alumni and leave the page. The
+portal API applies this on the first request of each day; admins keep each class's semester in
+the Admin page's Pledge classes section (`AdminClasses.jsx`). The details are in
+`portal-api/README.md`, "Semester update".
 `src/components/brothersFeed.js`, loaded only with the page, lays the feed out as
 `BrothersData.js` does: the Executive Board first (everyone with a role, by its order then
 name), then every pledge class, oldest first (`classIndex`), people in a class by their class order

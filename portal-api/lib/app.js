@@ -33,6 +33,7 @@ import {
 import { bytesResponse, emptyResponse, errorBody, jsonResponse } from "./http/response.js";
 import { matchRoute } from "./http/router.js";
 import { PARAM_TESTS, ROUTES } from "./routes.js";
+import { dayInNewYork } from "./semester.js";
 import { viewFor } from "./serialize.js";
 
 // Only codes and names are logged: never headers (Vercel adds an OIDC token), bodies or values.
@@ -102,6 +103,41 @@ function createContext(request, url, match, deps, config) {
   return ctx;
 }
 
+// The semester update (lib/semester.js) runs before the first request of each day that uses the
+// database. checked remembers the day this instance already ran it, so the day's other requests
+// never ask the database; the store's own lock lets only one instance apply a day. A failed run
+// is logged and the request goes on; this instance tries again on a request five minutes later.
+const SEMESTER_RETRY_MS = 5 * 60 * 1000;
+
+function semesterUpdater() {
+  let checked = null;
+  let pending = null;
+  let retryAt = 0;
+  return async function update(store, now) {
+    const at = now();
+    const today = dayInNewYork(at);
+    if (checked === today || at.getTime() < retryAt) return;
+    if (!pending) {
+      pending = Promise.resolve()
+        .then(() => store.people.semesterUpdate(today))
+        .then((result) => {
+          // busy: another instance is mid-run; the next request asks again.
+          if (!result?.busy) checked = today;
+        })
+        .catch((error) => {
+          // Wait a few minutes before this instance tries again, so a failing run doesn't
+          // slow every request.
+          retryAt = at.getTime() + SEMESTER_RETRY_MS;
+          console.error(`portal: semester update failed (${errorCode(error)})`);
+        })
+        .finally(() => {
+          pending = null;
+        });
+    }
+    await pending;
+  };
+}
+
 function readBody(request, entry) {
   if (entry.body === "json") return readJson(request, entry.limit);
   if (entry.body === "bytes") return readBytes(request, entry.limit);
@@ -147,7 +183,10 @@ async function dispatch(request, deps, config, state) {
 
   const ctx = createContext(request, url, match, deps, config);
   state.secureCookies = ctx.secureCookies;
-  if (entry.db !== false) ctx.store = await ctx.getStore();
+  if (entry.db !== false) {
+    ctx.store = await ctx.getStore();
+    await deps.semesterUpdate(ctx.store, deps.now);
+  }
   if (entry.session !== false && ctx.store) {
     const { principal, clear } = await resolvePrincipal(ctx);
     ctx.principal = principal;
@@ -184,7 +223,7 @@ export function createHandler({
   google = {},
   getBlob = defaultGetBlob,
 }) {
-  const deps = { getStore, now, google, getBlob };
+  const deps = { getStore, now, google, getBlob, semesterUpdate: semesterUpdater() };
   let config = null;
   return async function handle(request) {
     const started = Date.now();

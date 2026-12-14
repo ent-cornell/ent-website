@@ -119,12 +119,25 @@ function useRecordNames() {
   return names;
 }
 
+const count = (ids, one, many) =>
+  Array.isArray(ids) && ids.length > 0 && `${ids.length} ${ids.length === 1 ? one : many}`;
+
+// The semester update's entry (people.semester): how many people it moved, and to what.
+function semesterText(details) {
+  const moves = [
+    count(details?.alumni, "person to alumni", "people to alumni"),
+    count(details?.active, "new member to active", "new members to active"),
+  ].filter(Boolean);
+  return `Moved ${moves.join(" and ")}`;
+}
+
 function AuditRow({ entry, names }) {
   const changed = entry.details?.changed;
+  const semester = entry.action === "people.semester";
   // Record changes name the record; other actions say enough on their own.
   const record = entry.action.startsWith("record.") && SCHEMA[entry.collection];
   const what = [
-    ACTIONS[entry.action] ?? entry.action,
+    semester ? semesterText(entry.details) : (ACTIONS[entry.action] ?? entry.action),
     record && record.singular.toLowerCase(),
     record && entry.recordId && (names.get(entry.recordId) ?? entry.recordId),
   ]
@@ -133,7 +146,9 @@ function AuditRow({ entry, names }) {
   return (
     <li>
       <time dateTime={entry.at}>{shortDate(entry.at, { time: true })}</time>
-      <span className="portal-admin-who">{entry.actor || "Someone"}</span>
+      <span className="portal-admin-who">
+        {semester ? "Semester update" : entry.actor || "Someone"}
+      </span>
       <span>
         {what}
         {Array.isArray(changed) && changed.length > 0 && (

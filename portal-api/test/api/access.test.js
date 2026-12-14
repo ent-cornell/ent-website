@@ -311,6 +311,30 @@ describe("active members", () => {
     expect(hidden.json.error.fields).toEqual({ hidden: "admin only" });
   });
 
+  it("can't set a pledge class's semester, which decides when its new members turn active", async () => {
+    const app = await createTestApp();
+    const { cookie } = await app.member();
+    const xi = await app.addRecord("classes", { name: "Xi", semester: "Fall 2026" });
+    const edited = await app.call("PATCH", `classes/${xi.id}`, {
+      cookie,
+      body: { semester: "Spring 2027" },
+    });
+    expect(edited.status).toBe(400);
+    expect(edited.json.error.fields).toEqual({ semester: "admin only" });
+    const created = await app.call("POST", "classes", {
+      cookie,
+      body: { name: "Pi", semester: "Fall 2020" },
+    });
+    expect(created.status).toBe(400);
+    expect(created.json.error.fields).toEqual({ semester: "admin only" });
+    const admin = await app.adminAccount();
+    const byAdmin = await app.call("PATCH", `classes/${xi.id}`, {
+      cookie: admin.cookie,
+      body: { semester: "Spring 2027" },
+    });
+    expect(byAdmin.status).toBe(200);
+  });
+
   it("can't reach admin endpoints", async () => {
     const app = await createTestApp();
     const { cookie } = await app.member();

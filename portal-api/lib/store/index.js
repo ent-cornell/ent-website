@@ -15,6 +15,7 @@ import { photoMethods } from "./photos.js";
 import { createPool, withTransaction } from "./pool.js";
 import { rateLimitMethods } from "./rate-limit.js";
 import { recordMethods } from "./records.js";
+import { semesterMethods } from "./semester.js";
 import { settingsMethods } from "./settings.js";
 import { iso } from "./sql.js";
 import { transferMethods } from "./transfer.js";
@@ -60,7 +61,7 @@ export function createStore({ connectionString } = {}) {
     ...mapErrors(recordMethods(ctx)),
     ...mapErrors(transferMethods(ctx)),
     ...mapErrors({ lineage }),
-    people: mapErrors({ findForSignIn, setReviewed, visibility }),
+    people: mapErrors({ findForSignIn, setReviewed, visibility, ...semesterMethods(ctx) }),
     accounts: mapErrors(accountMethods(ctx)),
     invites: mapErrors(inviteMethods(ctx)),
     settings: mapErrors(settingsMethods(ctx)),
