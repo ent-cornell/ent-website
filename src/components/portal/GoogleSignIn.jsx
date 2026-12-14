@@ -24,8 +24,14 @@ function loadGoogle() {
 /**
  * Google's "Sign in with Google" button. onCredential gets the ID token to send to the API;
  * `text` is the button's wording in Google's terms ("signin_with", "continue_with").
+ * `failedText` is what shows when Google's script doesn't load.
  */
-export default function GoogleSignIn({ clientId, onCredential, text = "signin_with" }) {
+export default function GoogleSignIn({
+  clientId,
+  onCredential,
+  text = "signin_with",
+  failedText = "Google sign-in didn't load. Check your connection, or use the brother password.",
+}) {
   const ref = useRef(null);
   const latest = useRef(onCredential);
   const [failed, setFailed] = useState(false);
@@ -63,11 +69,7 @@ export default function GoogleSignIn({ clientId, onCredential, text = "signin_wi
   }, [clientId, text]);
 
   if (failed) {
-    return (
-      <p className="portal-hint">
-        Google sign-in didn't load. Check your connection, or use the brother password.
-      </p>
-    );
+    return <p className="portal-hint">{failedText}</p>;
   }
   return <div ref={ref} className="portal-google" />;
 }

@@ -173,6 +173,9 @@ the chapter reaches them, with a reminder to change it before they lose a school
 the portal account to another one, such as a personal Gmail: they sign in to it with Google's
 button, the API checks its token as it does at sign-in and moves the account (`POST /me/google`),
 and from then on only the new Google account signs them in; the profile and the session stay.
+Focus moves to the instructions when they start and back to the button on Cancel, and if
+Google's button doesn't load the section asks them to check their connection and try again (the
+brother password can't move an account).
 A Google account that already has a portal account of its own is refused with a note to ask an
 admin. For someone who already lost access, an admin moves the profile instead: they sign in
 with a new Google account, and on the Admin page's Accounts, "Move a profile here" on that

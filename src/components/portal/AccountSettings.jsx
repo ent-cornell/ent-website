@@ -1,4 +1,4 @@
-import { useCallback, useId, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { api, waitMessage } from "./api";
 import GoogleSignIn from "./GoogleSignIn";
 import { usePortal } from "./PortalContext";
@@ -116,12 +116,29 @@ export function SignInAccount({ account, onSwitched }) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const id = useId();
+  // Focus follows the section's content as it swaps: to the instructions when moving starts,
+  // back to the button that started it on Cancel or once the move is done.
+  const moveButton = useRef(null);
+  const instructions = useRef(null);
+  const swapped = useRef(false);
+
+  useEffect(() => {
+    if (!swapped.current) return;
+    swapped.current = false;
+    (linking ? instructions : moveButton).current?.focus();
+  }, [linking]);
+
+  const startLinking = (value) => {
+    swapped.current = true;
+    setLinking(value);
+  };
 
   const onCredential = useCallback(
     async (credential) => {
       setError("");
       try {
         const result = await api.post("me/google", { credential });
+        swapped.current = true;
         setLinking(false);
         setNotice(
           `You now sign in with ${result.account.email}. Your old Google account no longer signs you in.`,
@@ -150,12 +167,13 @@ export function SignInAccount({ account, onSwitched }) {
             the same.
           </p>
           <button
+            ref={moveButton}
             type="button"
             className="portal-button is-outline"
             onClick={() => {
               setNotice("");
               setError("");
-              setLinking(true);
+              startLinking(true);
             }}
           >
             Use another Google account
@@ -164,7 +182,7 @@ export function SignInAccount({ account, onSwitched }) {
       )}
       {clientId && linking && (
         <div className="portal-account-link">
-          <p>
+          <p ref={instructions} tabIndex={-1}>
             Sign in to the Google account you want to use from now on. Once it works,{" "}
             {account.email} no longer signs you in.
           </p>
@@ -173,9 +191,14 @@ export function SignInAccount({ account, onSwitched }) {
             &ldquo;Use another account&rdquo; to pick a different one.
           </p>
           <div className="portal-account-google">
-            <GoogleSignIn clientId={clientId} onCredential={onCredential} text="continue_with" />
+            <GoogleSignIn
+              clientId={clientId}
+              onCredential={onCredential}
+              text="continue_with"
+              failedText="Google sign-in didn't load. Check your connection and try again."
+            />
           </div>
-          <button type="button" className="portal-link" onClick={() => setLinking(false)}>
+          <button type="button" className="portal-link" onClick={() => startLinking(false)}>
             Cancel
           </button>
         </div>

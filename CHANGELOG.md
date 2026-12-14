@@ -440,6 +440,10 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 
 ### Fixed
 
+- The Account page's Sign-in section no longer tells a member to use the brother password when
+  Google's button doesn't load while they move their account, since that password can't move
+  it. Focus now moves to the instructions when they start and back to "Use another Google
+  account" on Cancel or once the move is done, instead of dropping to the page.
 - `/brothers` from the portal's feed kept neither the static page's card notes ("Currently
   Away", "Director of Alumni Relations") nor its order within each pledge class. Cards now have
   a note and a place in their class (`siteNote` and `siteOrder`, migration 0012), which admins

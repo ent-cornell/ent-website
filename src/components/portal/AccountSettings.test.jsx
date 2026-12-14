@@ -135,6 +135,31 @@ describe("Account settings", () => {
     expect(section.getByText("pat@example.com")).toBeInTheDocument();
   });
 
+  it("moves focus to the instructions and back to the button on Cancel", async () => {
+    mockGoogle();
+    const { user } = open("/portal/account", { "GET auth/session": MEMBER, "GET me": ME });
+    const section = within(await screen.findByRole("region", { name: "Sign-in" }));
+    await user.click(section.getByRole("button", { name: "Use another Google account" }));
+    expect(document.activeElement.tagName).toBe("P");
+    expect(document.activeElement).toHaveTextContent(/Sign in to the Google account you want/);
+    await user.click(section.getByRole("button", { name: "Cancel" }));
+    expect(section.getByRole("button", { name: "Use another Google account" })).toHaveFocus();
+  });
+
+  it("says Google's button didn't load without sending the member to the brother password", async () => {
+    const { user } = open("/portal/account", { "GET auth/session": MEMBER, "GET me": ME });
+    const section = within(await screen.findByRole("region", { name: "Sign-in" }));
+    await user.click(section.getByRole("button", { name: "Use another Google account" }));
+    const script = document.head.querySelector(
+      'script[src="https://accounts.google.com/gsi/client"]',
+    );
+    script.dispatchEvent(new Event("error"));
+    expect(
+      await section.findByText("Google sign-in didn't load. Check your connection and try again."),
+    ).toBeInTheDocument();
+    expect(section.queryByText(/brother password/)).toBeNull();
+  });
+
   it("lets a member without a profile move their sign-in too", async () => {
     open("/portal/account", {
       "GET auth/session": MEMBER,
