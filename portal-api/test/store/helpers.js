@@ -195,6 +195,8 @@ const SYSTEM_FIELDS = new Set([
   "claimed",
   "reviewedAt",
   "enrichedFields",
+  "siteApprovedAt",
+  "siteApprovedBy",
 ]);
 
 // The schema fields of a record, without the system fields.

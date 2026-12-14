@@ -1,8 +1,8 @@
 // The feed behind the public Student Ventures page on www.entcornell.com: GET /public/ventures
 // and GET /public/ventures/:id/logo. Like /health they need no session and no X-ENT-Portal
 // header, and the CDN may cache them for a few minutes, so a busy page costs the database
-// little. They carry only the ventures members chose to show (showOnSite), with their public
-// fields: never the deck, funding, what they are looking for, sources, authors, versions or
+// little. They carry only the ventures members chose to show (showOnSite) and an admin
+// approved (siteApprovedAt), with their public fields, never the approval itself: never the deck, funding, what they are looking for, sources, authors, versions or
 // anyone's id. Founders are named as the brother password would see them (viewFor), so a
 // hidden or deleted member never shows.
 import { SIGNED_OUT } from "../auth/principal.js";
@@ -36,7 +36,8 @@ const PUBLIC_FIELDS = [
 const UPLOAD_PREFIX = "upload:";
 const IMAGE_TYPES = new Set(["image/webp", "image/jpeg", "image/png"]);
 
-const isShown = (venture) => Boolean(venture && !venture.deletedAt && venture.showOnSite);
+const isShown = (venture) =>
+  Boolean(venture && !venture.deletedAt && venture.showOnSite && venture.siteApprovedAt);
 
 function uploadId(logo) {
   if (typeof logo !== "string" || !logo.startsWith(UPLOAD_PREFIX)) return null;

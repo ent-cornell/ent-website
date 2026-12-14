@@ -11,6 +11,8 @@
 // with the same key is refused from then on.
 // 0008: the key folds compatibility forms too (NFKD), the same as ventureNameKey in
 // lib/schema.js, versions untouched; it stops on a live name with no key, or a new clash.
+// 0009: every live venture on show today is approved for entcornell.com by "migration 0009",
+// versions untouched, and the public feed keeps listing exactly those.
 // And production's path: a database at 0002 with seed data runs 0003 to the newest in one go.
 import { copyFile, mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -604,6 +606,78 @@ describe("Postgres keys names as ventureNameKey does", () => {
     await db.store.create("ventures", { id: "v_keycheck01", name });
     const { rows } = await db.sql.query("select name_key from ventures where id = 'v_keycheck01'");
     expect(rows[0].name_key).toBe(ventureNameKey(name) || null);
+  });
+});
+
+describe("migration 0009 on ventures written before it", () => {
+  const schema = upgradeSchema("upgrade_0009_test", "0009");
+
+  it("approves the live ventures on show today, and leaves versions alone", async () => {
+    await writeVentures(schema, [
+      ["v_shown00001", "Shown Labs", false],
+      ["v_shown00002", "Edited Labs", false],
+      ["v_hidden0001", "Private Co", false],
+      ["v_gone000001", "Gone Co", true],
+    ]);
+    await schema.query(
+      "update ventures set show_on_site = true where id in ('v_shown00001', 'v_shown00002', 'v_gone000001')",
+    );
+    await schema.query("update ventures set tagline = 'Edited' where id = 'v_shown00002'");
+    const before = await versionsOf("upgrade_0009_test");
+
+    expect(await schema.upTo("0009")).toEqual(["0009_venture_site_approval"]);
+    expect(await versionsOf("upgrade_0009_test")).toEqual(before);
+    const { rows } = await db.sql.query(
+      `select id, site_approved_at is not null as approved, site_approved_by,
+         site_approved_by_account_id, site_approved_at >= updated_at as unchanged_since
+       from upgrade_0009_test.ventures order by id`,
+    );
+    expect(rows).toEqual([
+      {
+        id: "v_gone000001",
+        approved: false,
+        site_approved_by: null,
+        site_approved_by_account_id: null,
+        unchanged_since: null,
+      },
+      {
+        id: "v_hidden0001",
+        approved: false,
+        site_approved_by: null,
+        site_approved_by_account_id: null,
+        unchanged_since: null,
+      },
+      {
+        id: "v_shown00001",
+        approved: true,
+        site_approved_by: "migration 0009",
+        site_approved_by_account_id: null,
+        unchanged_since: true,
+      },
+      {
+        id: "v_shown00002",
+        approved: true,
+        site_approved_by: "migration 0009",
+        site_approved_by_account_id: null,
+        unchanged_since: true,
+      },
+    ]);
+
+    const store = await schema.store();
+    expect((await store.ping()).ok).toBe(true);
+    expect(await store.get("ventures", "v_shown00002")).toMatchObject({
+      tagline: "Edited",
+      siteApprovedBy: "migration 0009",
+      version: 3,
+    });
+    // A member's change to the name's key takes the approval away; the touch trigger is back.
+    const renamed = await store.update(
+      "ventures",
+      "v_shown00001",
+      { name: "Shown Labs Two" },
+      { actor: "Fran Founder", resetsSiteApproval: true },
+    );
+    expect(renamed).toMatchObject({ siteApprovedAt: null, siteApprovedBy: null, version: 3 });
   });
 });
 

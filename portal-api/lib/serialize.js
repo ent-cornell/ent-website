@@ -75,7 +75,9 @@ export function stripMembersOnly(collection, record, schema = SCHEMA) {
 // without links to people they can't see, with "A member" for an author they can't see, and
 // without the authors' person ids. A view is required, so a response can't skip the filter.
 // A venture also carries canEdit: whether this viewer may change it (canChangeVenture), so the
-// site shows its Edit button by the API's own rule, hidden founders included.
+// site shows its Edit button by the API's own rule, hidden founders included, and its approval
+// for entcornell.com: siteApproved and siteApprovedAt. Who approved (siteApprovedBy) only
+// reaches admins.
 export function serializeRecord(collection, record, view) {
   if (!record) return null;
   if (typeof view?.seesPerson !== "function") {
@@ -83,13 +85,18 @@ export function serializeRecord(collection, record, view) {
   }
   const access =
     collection === "ventures"
-      ? { canEdit: canChangeVenture(view.principal, record, view.seesPerson) }
+      ? {
+          siteApproved: Boolean(record.siteApprovedAt),
+          siteApprovedAt: record.siteApprovedAt ?? null,
+          canEdit: canChangeVenture(view.principal, record, view.seesPerson),
+        }
       : {};
   if (view.admin) return { ...record, ...access };
   const out = viewFields(SCHEMA[collection]?.fields ?? {}, record, {
     stripMembersOnly: view.principal.kind === "password",
     seesPerson: view.seesPerson,
   });
+  delete out.siteApprovedBy;
   for (const [name, idKey] of AUTHORS) {
     const personId = out[idKey];
     delete out[idKey];

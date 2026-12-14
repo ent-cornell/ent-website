@@ -45,6 +45,10 @@ function portable(record) {
   const { createdAt, createdBy, createdByPersonId, deletedAt } = record;
   const extra = "enrichedFields" in record ? { enrichedFields: record.enrichedFields } : {};
   const reviewed = "reviewedAt" in record ? { reviewedAt: record.reviewedAt } : {};
+  const approved =
+    "siteApprovedAt" in record
+      ? { siteApprovedAt: record.siteApprovedAt, siteApprovedBy: record.siteApprovedBy }
+      : {};
   return {
     id: record.id,
     ...fieldsOf(record),
@@ -54,6 +58,7 @@ function portable(record) {
     deletedAt,
     ...extra,
     ...reviewed,
+    ...approved,
   };
 }
 
@@ -403,7 +408,12 @@ describe("exportAll", () => {
     // Written by a member, so each record also names the person who wrote it.
     const ada = { actor: "Ada", actorPersonId: people[0].id };
     const contact = await store.create("contacts", minimal("contacts"), ada);
-    const venture = await store.create("ventures", minimal("ventures"), ada);
+    // Approved for entcornell.com by an admin: the approval comes back with its time and name.
+    const venture = await store.create(
+      "ventures",
+      minimal("ventures", { showOnSite: true, siteApproved: true }),
+      { actor: "Ada Admin" },
+    );
     const links = {
       people: people.map((person) => person.id),
       contacts: [contact.id],
@@ -418,6 +428,10 @@ describe("exportAll", () => {
     const exported = await store.exportAll();
     const before = await snapshot();
     expect(before.people.some((person) => person.deletedAt)).toBe(true);
+    expect(before.ventures.find((item) => item.id === venture.id)).toMatchObject({
+      siteApprovedAt: venture.siteApprovedAt,
+      siteApprovedBy: "Ada Admin",
+    });
     const tables = COLLECTIONS.map((collection) =>
       collection === "classes" ? "pledge_classes" : collection,
     );

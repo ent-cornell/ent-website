@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { api, photoUrl } from "./api";
 import DeleteRecord from "./DeleteRecord";
 import { usePortal } from "./PortalContext";
+import { needsApprovalAgain, siteStatus } from "./siteApproval";
 import { programName, sectorsOf, statusOf } from "./ventureFilters";
 import { ventureNameKey } from "../../../portal-api/lib/schema.js";
 import {
@@ -41,6 +42,8 @@ function initialValues(venture, me) {
     status: venture ? (statusOf(venture) ?? "") : "active",
     stage: STAGE_OPTIONS.some(({ value }) => value === venture?.stage) ? venture.stage : "",
     showOnSite: Boolean(venture?.showOnSite),
+    // Only an admin's form shows this box, so only an admin's change to it is ever sent.
+    siteApproved: Boolean(venture?.siteApproved),
     foundedYear: venture?.foundedYear ? String(venture.foundedYear) : "",
     founderIds: venture ? (venture.founderIds ?? []) : me ? [me.id] : [],
     programs: venture?.programs ?? [],
@@ -67,6 +70,7 @@ function toBody(values) {
   body.status = values.status || null;
   body.stage = values.stage || null;
   body.showOnSite = values.showOnSite;
+  body.siteApproved = values.siteApproved;
   body.foundedYear = values.foundedYear ? Number(values.foundedYear) : null;
   body.founderIds = values.founderIds;
   body.programs = values.programs;
@@ -308,6 +312,14 @@ const NAME_TAKEN = "A venture with that name is already in the portal. Edit that
 const ADD_YOURSELF = "Add yourself as a founder to show this on entcornell.com.";
 const TAKEN_OFF =
   "Unticked: only a venture's founders can show it on entcornell.com. Add yourself back to show it.";
+// Where the saved venture stands on entcornell.com (siteStatus).
+const SITE_STATUS = {
+  shown: "Showing on entcornell.com.",
+  waiting: "Waiting for an admin to check it before it shows on entcornell.com.",
+  off: "Not shown on entcornell.com.",
+};
+const BACK_TO_ADMIN =
+  "This changes the name or the founders, so once saved it goes back to an admin, who checks it before it shows on entcornell.com again.";
 
 // The API's word for each field problem the venture rules add (portal-api/README.md, Ventures).
 function ventureFieldError(field, problem) {
@@ -382,6 +394,10 @@ export default function VentureForm({ venture, onClose, onDeleted = onClose }) {
   // them, include their own profile (canShowVenture in portal-api/lib/access.js).
   const mayShow = (founderIds) => isAdmin || Boolean(me && founderIds.includes(me.id));
   const canShow = mayShow(values.founderIds);
+  // A member's change to an approved venture's founders or name key takes its approval away
+  // (portal-api/README.md, Ventures): say so before they save.
+  const backToAdmin =
+    !isAdmin && Boolean(venture?.siteApproved) && needsApprovalAgain(original, values);
 
   const setFounders = (founderIds) => {
     set("founderIds")(founderIds);
@@ -685,6 +701,11 @@ export default function VentureForm({ venture, onClose, onDeleted = onClose }) {
         </div>
 
         <div className="portal-form-field portal-form-onsite">
+          {venture && (
+            <p className="portal-form-onsite-status">
+              <strong>{SITE_STATUS[siteStatus(venture)]}</strong>
+            </p>
+          )}
           <label className="portal-check">
             <input
               type="checkbox"
@@ -699,13 +720,34 @@ export default function VentureForm({ venture, onClose, onDeleted = onClose }) {
           </label>
           <span id="portal-venture-on-site" className="portal-form-hint">
             Anyone can then see it on the public Student Ventures page: its name, description,
-            links, logo and the names of its founders. Changes, and unticking it, show there within
-            a few minutes.
+            links, logo and the names of its founders. An admin checks a venture before it first
+            shows there, and again after its name or founders change. Other changes, and unticking
+            it, show there within a few minutes.
           </span>
           <output id="portal-venture-on-site-why" className="portal-form-hint">
             {takenOff ? TAKEN_OFF : !canShow && !errors.showOnSite ? ADD_YOURSELF : ""}
           </output>
           <FieldError id="portal-venture-on-site-error" error={errors.showOnSite} />
+          <output className="portal-form-hint portal-form-onsite-review">
+            {backToAdmin ? BACK_TO_ADMIN : ""}
+          </output>
+          {isAdmin && (
+            <>
+              <label className="portal-check">
+                <input
+                  type="checkbox"
+                  checked={values.siteApproved}
+                  aria-describedby="portal-venture-approved"
+                  onChange={(e) => set("siteApproved")(e.target.checked)}
+                />
+                Approved for entcornell.com
+              </label>
+              <span id="portal-venture-approved" className="portal-form-hint">
+                Admins only. Ticked, the venture shows on entcornell.com for as long as "Show on
+                entcornell.com" stays ticked. Unticked, it waits for an admin again.
+              </span>
+            </>
+          )}
         </div>
 
         <p className="portal-error" role="alert">

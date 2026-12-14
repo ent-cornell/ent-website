@@ -13,9 +13,12 @@ import {
   versionConflict,
 } from "../../lib/store/errors.js";
 import {
+  isEmptyWrite,
   keepUnseenLinks,
   prepareWrite,
   recordNotFound,
+  siteApprovalChange,
+  siteApprovalColumns,
   touchesPeopleLinks,
 } from "../../lib/store/records.js";
 import { isPlainObject } from "../../lib/store/sql.js";
@@ -80,6 +83,10 @@ function writtenValues(def, { columns = [], joins = [] }) {
   return values;
 }
 
+// siteApprovalColumns as the fields of a row.
+const approvalValues = (columns) =>
+  Object.fromEntries(columns.map(({ key, value }) => [key, value]));
+
 // The system dates and authors an import keeps; an existing record keeps its own creation
 // and review.
 function systemValues(system, { exists }) {
@@ -111,6 +118,10 @@ export function createMemoryStore({ now = () => new Date() } = {}) {
       );
       record.reviewedAt = row.reviewedAt ?? null;
       record.enrichedFields = [...(row.enrichedFields ?? [])];
+    }
+    if (collection === "ventures") {
+      record.siteApprovedAt = row.siteApprovedAt ?? null;
+      record.siteApprovedBy = row.siteApprovedBy ?? null;
     }
     record.createdAt = row.createdAt;
     record.createdBy = row.createdBy ?? null;
@@ -201,8 +212,9 @@ export function createMemoryStore({ now = () => new Date() } = {}) {
     }
   }
 
-  // The touch_record trigger: every update bumps updatedAt and version.
-  const touch = (row) => ({ ...row, updatedAt: iso(), version: row.version + 1 });
+  // The touch_record trigger: every update bumps updatedAt and version. `time` is the
+  // transaction's now() when the write needs it twice.
+  const touch = (row, time = iso()) => ({ ...row, updatedAt: time, version: row.version + 1 });
 
   function liveRow(collection, id) {
     const row = tables[collection].get(id);
@@ -210,8 +222,8 @@ export function createMemoryStore({ now = () => new Date() } = {}) {
     return row;
   }
 
-  function insert(def, id, values, { actor, actorPersonId, actorAccountId, system = {} }) {
-    const time = iso();
+  function insert(def, id, values, { actor, actorPersonId, actorAccountId, system = {}, time }) {
+    time ??= iso();
     const row = {
       id,
       ...values,
@@ -253,9 +265,13 @@ export function createMemoryStore({ now = () => new Date() } = {}) {
     const write = prepareWrite(def, fields, { requireAll: true });
     if (collection === "people" && fields.bigId === id) throw lineageCycle();
     checkRefs(write.refs, { seesPerson, actorPersonId });
-    const values = writtenValues(def, write);
+    const time = iso();
+    const values = {
+      ...writtenValues(def, write),
+      ...(write.siteApproved ? approvalValues(siteApprovalColumns(true, options, time)) : {}),
+    };
     if (collection === "people") checkLineage(id, values.bigId);
-    return output(collection, insert(def, id, values, options));
+    return output(collection, insert(def, id, values, { ...options, time }));
   }
 
   // updatedBy, its person and its account, as authorColumns in records.js writes them.
@@ -296,12 +312,10 @@ export function createMemoryStore({ now = () => new Date() } = {}) {
     },
 
     async update(collection, id, patch, options = {}) {
-      const { expectedVersion, seesPerson, actorPersonId } = options;
+      const { expectedVersion, seesPerson, actorPersonId, resetsSiteApproval } = options;
       const def = getDef(collection);
       let write = prepareWrite(def, patch, { requireAll: false });
-      if (write.columns.length === 0 && write.joins.length === 0) {
-        throw invalid("Nothing to update.", { reason: "empty" });
-      }
+      if (isEmptyWrite(write)) throw invalid("Nothing to update.", { reason: "empty" });
       if (collection === "people" && patch.bigId === id) throw lineageCycle();
       const current = liveRow(collection, id);
       const expected = expectedVersion ?? null;
@@ -309,13 +323,27 @@ export function createMemoryStore({ now = () => new Date() } = {}) {
         throw versionConflict(current.version);
       }
       checkRefs(write.refs, { seesPerson, actorPersonId });
+      const stored = output(collection, current);
+      let merged = patch;
       if (seesPerson && touchesPeopleLinks(def, patch)) {
-        const stored = output(collection, current);
-        write = prepareWrite(def, keepUnseenLinks(def, stored, patch, seesPerson));
+        merged = keepUnseenLinks(def, stored, patch, seesPerson);
+        write = { ...prepareWrite(def, merged), siteApproved: write.siteApproved };
       }
-      const values = writtenValues(def, write);
+      const time = iso();
+      const approval = siteApprovalChange(def, {
+        sent: write.siteApproved,
+        stored,
+        merged,
+        resets: Boolean(resetsSiteApproval),
+      });
+      const values = {
+        ...writtenValues(def, write),
+        ...(approval === undefined
+          ? {}
+          : approvalValues(siteApprovalColumns(approval, options, approval ? time : null))),
+      };
       if (collection === "people" && "bigId" in values) checkLineage(id, values.bigId);
-      const next = { ...touch(current), ...updatedBy(options), ...values };
+      const next = { ...touch(current, time), ...updatedBy(options), ...values };
       checkUnique(collection, next);
       tables[collection].set(id, next);
       return output(collection, next);
@@ -429,11 +457,16 @@ export function createMemoryStore({ now = () => new Date() } = {}) {
   // Present keys are written; on an existing record the absent ones stay as they are. The
   // importer is the author of its changes, and of a new record the file names no author for.
   function writeImported(def, row, { exists, author }) {
-    const values = writtenValues(def, { columns: row.columns });
+    const time = iso();
+    const approval =
+      row.siteApproved === undefined
+        ? {}
+        : approvalValues(siteApprovalColumns(row.siteApproved, author, time));
+    const values = { ...writtenValues(def, { columns: row.columns }), ...approval };
     const system = systemValues(row.system, { exists });
     if (exists) {
       const current = tables[def.collection].get(row.id);
-      const next = { ...touch(current), ...updatedBy(author), ...system, ...values };
+      const next = { ...touch(current, time), ...updatedBy(author), ...system, ...values };
       checkUnique(def.collection, next);
       tables[def.collection].set(row.id, next);
       return;
@@ -442,7 +475,7 @@ export function createMemoryStore({ now = () => new Date() } = {}) {
     const fromFile = Object.hasOwn(system, "createdBy")
       ? { createdByPersonId: null, createdByAccountId: null, ...system }
       : system;
-    insert(def, row.id, values, { ...author, system: fromFile });
+    insert(def, row.id, values, { ...author, system: fromFile, time });
   }
 
   // Records deleted here are skipped, as in transfer.js.

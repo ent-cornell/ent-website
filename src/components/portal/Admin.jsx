@@ -5,12 +5,16 @@ import { api } from "./api";
 import AdminAccounts from "./AdminAccounts";
 import AdminInvites from "./AdminInvites";
 import { AdminAudit, AdminDeleted } from "./AdminLog";
+import AdminSite from "./AdminSite";
 import PageTitle from "./PageTitle";
+import { usePortal } from "./PortalContext";
+import { isWaiting } from "./siteApproval";
 import { errorText } from "./useLoad";
 import "./Admin.css";
 
 const SECTIONS = [
   { id: "accounts", label: "Accounts", Page: AdminAccounts },
+  { id: "site", label: "entcornell.com", Page: AdminSite },
   { id: "invites", label: "Invites", Page: AdminInvites },
   { id: "passwords", label: "Passwords", Page: Passwords },
   { id: "deleted", label: "Deleted", Page: AdminDeleted },
@@ -146,15 +150,20 @@ function Export() {
 }
 
 export default function Admin() {
+  const { data } = usePortal();
   // The open section lives in the address, so a reload stays on it.
   const [params, setParams] = useSearchParams();
+  // Ventures waiting for an admin before they show on entcornell.com, counted on their section.
+  const waiting = data.ventures.filter(isWaiting).length;
   const current = SECTIONS.find((s) => s.id === params.get("section")) ?? SECTIONS[0];
   const { Page } = current;
 
   return (
     <>
       <PageTitle>Admin</PageTitle>
-      <p className="portal-intro">Accounts, invites and the portal's settings.</p>
+      <p className="portal-intro">
+        Accounts, the ventures on entcornell.com, invites and the portal's settings.
+      </p>
       <div className="portal-bar portal-admin-sections">
         <fieldset className="portal-choices">
           <legend>Show</legend>
@@ -166,6 +175,7 @@ export default function Admin() {
               onClick={() => setParams({ section: section.id }, { replace: true })}
             >
               {section.label}
+              {section.id === "site" && waiting > 0 && ` (${waiting})`}
             </button>
           ))}
         </fieldset>

@@ -154,6 +154,17 @@
   color: #6e5856;
   font-size: 0.8rem;
 }
+/* Only founders and admins see where their venture stands on entcornell.com. */
+.portal-venture-site {
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.portal-venture-site.is-shown {
+  color: #2f6b3a;
+}
+.portal-venture-site.is-waiting {
+  color: #8a5a00;
+}
 .portal-venture-founders,
 .portal-venture-programs {
   color: #555;
@@ -249,6 +260,15 @@
 .portal-form .portal-form-onsite .portal-check:has(input:disabled) {
   color: #6e5856;
   cursor: not-allowed;
+}
+/* Where the venture stands on the site, and the note that a save sends it back to an admin. */
+.portal-form .portal-form-onsite-status {
+  margin: 0;
+  color: #6e1010;
+}
+.portal-form-onsite .portal-form-onsite-review:not(:empty) {
+  color: #6e1010;
+  font-weight: 600;
 }
 .portal-form-row {
   display: grid;

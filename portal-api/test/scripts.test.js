@@ -129,6 +129,42 @@ describe("db:seed and db:export", () => {
     expect(await db.store.list("people")).toEqual([]);
   });
 
+  it("keep a venture's approval for entcornell.com, from an export or as siteApproved", async () => {
+    const exported = minimal("ventures", {
+      name: "Approved Example",
+      showOnSite: true,
+      siteApprovedAt: "2026-12-01T12:00:00.000Z",
+      siteApprovedBy: "migration 0009",
+    });
+    const ticked = minimal("ventures", { name: "Ticked Example", siteApproved: true });
+    const waiting = minimal("ventures", { name: "Waiting Example", showOnSite: true });
+    const seed = join(folder, "seed.json");
+    const ventures = [exported, ticked, waiting];
+    await writeFile(seed, JSON.stringify({ collections: { ventures } }));
+
+    expect(await script("import.mjs", [seed])).toMatchObject({ code: 0, stderr: "" });
+    expect(await db.store.get("ventures", exported.id)).toMatchObject({
+      siteApprovedAt: "2026-12-01T12:00:00.000Z",
+      siteApprovedBy: "migration 0009",
+    });
+    expect(await db.store.get("ventures", ticked.id)).toMatchObject({
+      siteApprovedAt: expect.any(String),
+      siteApprovedBy: "db:seed",
+    });
+    expect(await db.store.get("ventures", waiting.id)).toMatchObject({
+      siteApprovedAt: null,
+      siteApprovedBy: null,
+    });
+
+    const target = join(folder, "export.json");
+    expect(await script("export.mjs", [target])).toMatchObject({ code: 0, stderr: "" });
+    const file = JSON.parse(await readFile(target, "utf8"));
+    expect(file.collections.ventures.find((item) => item.id === exported.id)).toMatchObject({
+      siteApprovedAt: "2026-12-01T12:00:00.000Z",
+      siteApprovedBy: "migration 0009",
+    });
+  });
+
   it("restore a backup's deletions, and leave records deleted here alone", async () => {
     const kept = minimal("people", { name: "Kept Example" });
     const gone = { ...minimal("people"), deletedAt: "2026-02-01T00:00:00.000Z" };

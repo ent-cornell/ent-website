@@ -5,6 +5,7 @@ import CountMark from "./CountMark";
 import PageTitle from "./PageTitle";
 import { usePortal } from "./PortalContext";
 import VentureForm from "./VentureForm";
+import { siteStatus } from "./siteApproval";
 import {
   SORTS,
   filterParams,
@@ -25,8 +26,11 @@ const LINKS = [
   ["deckUrl", "Pitch deck"],
 ];
 
+// The mark founders and admins see on a venture that is on entcornell.com, or waiting for it.
+const SITE_MARKS = { shown: "On entcornell.com", waiting: "Waiting for approval" };
+
 function VentureCard({ venture, onEdit }) {
-  const { peopleById, openPerson } = usePortal();
+  const { peopleById, openPerson, me, isAdmin } = usePortal();
   const logo = photoUrl(venture.logo);
   const status = statusLabel(statusOf(venture));
   const founders = (venture.founderIds ?? []).filter((id) => peopleById.has(id));
@@ -35,6 +39,8 @@ function VentureCard({ venture, onEdit }) {
   );
   const tags = sectorsOf(venture);
   const stage = STAGE_OPTIONS.find(({ value }) => value === venture.stage)?.label;
+  const ownsIt = isAdmin || Boolean(me && venture.founderIds?.includes(me.id));
+  const site = ownsIt ? siteStatus(venture) : "off";
 
   return (
     <li className="portal-venture">
@@ -50,7 +56,7 @@ function VentureCard({ venture, onEdit }) {
         {(venture.tagline || venture.description) && (
           <p className="portal-venture-line">{venture.tagline || venture.description}</p>
         )}
-        {(tags.length > 0 || status || venture.hiring || stage) && (
+        {(tags.length > 0 || status || venture.hiring || stage || SITE_MARKS[site]) && (
           <p className="portal-venture-tags">
             {tags.map((sector) => (
               <span key={sector} className="portal-tag">
@@ -60,6 +66,9 @@ function VentureCard({ venture, onEdit }) {
             {status && <span className="portal-tag is-status">{status}</span>}
             {venture.hiring && <span className="portal-tag is-role">Hiring</span>}
             {stage && <span className="portal-venture-stage">{stage}</span>}
+            {SITE_MARKS[site] && (
+              <span className={`portal-venture-site is-${site}`}>{SITE_MARKS[site]}</span>
+            )}
           </p>
         )}
         {(founders.length > 0 || venture.otherFounders) && (

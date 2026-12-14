@@ -5,7 +5,15 @@
 // restores it on purpose if it should come back.
 import { COLLECTIONS, LIMITS } from "../schema.js";
 import { StoreError, invalid, toStoreError } from "./errors.js";
-import { authorColumns, checkRefs, prepareWrite, readMany, writeJoins } from "./records.js";
+import {
+  authorColumns,
+  checkRefs,
+  prepareWrite,
+  readMany,
+  siteApprovalColumns,
+  transactionTime,
+  writeJoins,
+} from "./records.js";
 import { insertRow, isPlainObject, iso, optionalString, toDate, updateRow } from "./sql.js";
 import { DEFS, ident } from "./tables.js";
 
@@ -31,6 +39,10 @@ export const IMPORT_ORDER = [
 const KEPT_DATES = { deletedAt: "deleted_at", reviewedAt: "reviewed_at", createdAt: "created_at" };
 const KEPT_AUTHORS = { createdBy: "created_by", createdByPersonId: "created_by_person_id" };
 const SKIPPED = new Set(["updatedAt", "updatedBy", "updatedByPersonId", "version", "claimed"]);
+// A venture's approval for entcornell.com, kept on new and existing records alike, so restoring
+// a backup restores it: siteApprovedAt, with siteApprovedBy naming who approved. A record that
+// carries siteApproved instead is approved (or not) now, by whoever imports.
+const KEPT_APPROVAL = new Set(["siteApprovedAt", "siteApprovedBy"]);
 export const INSERT_ONLY = new Set(["createdAt", "createdBy", "createdByPersonId", "reviewedAt"]);
 
 // The test suite's in-memory store reuses importError and planImport, so both stores refuse
@@ -64,6 +76,7 @@ async function guarded(collection, id, work) {
 function systemKey(def, key) {
   if (SKIPPED.has(key) && (key !== "claimed" || def.collection === "people")) return "skip";
   if (key === "reviewedAt" && def.collection !== "people") return null;
+  if (KEPT_APPROVAL.has(key)) return def.collection === "ventures" ? "keep" : null;
   if (Object.hasOwn(KEPT_DATES, key) || Object.hasOwn(KEPT_AUTHORS, key)) return "keep";
   return null;
 }
@@ -78,10 +91,28 @@ function authorColumn(key, value) {
   return { key, column: KEPT_AUTHORS[key], type: "text", value: text };
 }
 
+// The approval a file records: siteApprovedAt (a time, or null for none) and who approved.
+function fileApproval(system) {
+  const at = system.siteApprovedAt === null ? null : toDate(system.siteApprovedAt);
+  if (at === undefined) {
+    throw invalid("siteApprovedAt is a date.", { field: "siteApprovedAt", reason: "type" });
+  }
+  const by = optionalString(system.siteApprovedBy);
+  if (by === undefined) {
+    throw invalid("siteApprovedBy has the wrong type.", {
+      field: "siteApprovedBy",
+      reason: "type",
+    });
+  }
+  return siteApprovalColumns(at !== null, { actor: by }, at);
+}
+
 // The author's person only comes with the author's name: alone, it would hide the importer's.
+// So does who approved a venture with the time it was approved.
 function systemColumns(system) {
-  const columns = [];
+  const columns = Object.hasOwn(system, "siteApprovedAt") ? fileApproval(system) : [];
   for (const [key, value] of Object.entries(system)) {
+    if (KEPT_APPROVAL.has(key)) continue;
     if (key === "createdByPersonId" && !Object.hasOwn(system, "createdBy")) continue;
     if (Object.hasOwn(KEPT_AUTHORS, key)) {
       columns.push(authorColumn(key, value));
@@ -119,6 +150,8 @@ function planRecord(def, record, seen) {
     system: systemColumns(system),
     columns: write.columns.filter((column) => column !== big),
     joins: write.joins,
+    // siteApproved, when the file sends it and no siteApprovedAt (which wins).
+    siteApproved: Object.hasOwn(system, "siteApprovedAt") ? undefined : write.siteApproved,
     refs: write.refs.filter((ref) => ref.field !== "bigId").map((ref) => ({ ...ref, id })),
     bigId: big ? big.value : undefined,
   };
@@ -164,11 +197,21 @@ async function existingIds(db, def, ids) {
 
 // Present keys are written; on an existing record the absent ones stay as they are, so an
 // enrichment batch can carry just the fields it fills in. A new record without a createdBy in
-// the file was created by the importer.
+// the file was created by the importer, and a venture the file sends siteApproved for is
+// approved (or not) by the importer.
 async function writeRow(db, def, row, { exists, author }) {
+  const approval =
+    row.siteApproved === undefined
+      ? []
+      : siteApprovalColumns(row.siteApproved, author, await transactionTime(db));
   if (exists) {
     const system = row.system.filter((column) => !INSERT_ONLY.has(column.key));
-    const columns = [...authorColumns(author, { created: false }), ...system, ...row.columns];
+    const columns = [
+      ...authorColumns(author, { created: false }),
+      ...system,
+      ...row.columns,
+      ...approval,
+    ];
     await updateRow(db, def.table, row.id, columns);
     return;
   }
@@ -180,6 +223,7 @@ async function writeRow(db, def, row, { exists, author }) {
     ...authorColumns(author, { created: !fromFile }),
     ...row.system,
     ...row.columns,
+    ...approval,
   ]);
 }
 

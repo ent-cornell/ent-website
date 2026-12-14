@@ -307,3 +307,126 @@ describe("Admin tools", () => {
     delete URL.revokeObjectURL;
   });
 });
+
+// The ventures an admin checks before they show on entcornell.com, and those changed since.
+describe("Admin entcornell.com", () => {
+  const venture = (id, name, extra) => ({
+    id,
+    name,
+    founderIds: ["p_patexample"],
+    website: `https://${id}.example.com`,
+    createdAt: "2026-11-01T12:00:00.000Z",
+    updatedAt: "2026-12-02T12:00:00.000Z",
+    updatedBy: "Pat Example",
+    version: 5,
+    canEdit: true,
+    ...extra,
+  });
+  const APPROVED_AT = "2026-12-01T12:00:00.000Z";
+  const VENTURES = [
+    venture("v_waiting001", "Waiting Labs", { showOnSite: true, siteApproved: false }),
+    venture("v_changed001", "Changed Labs", {
+      showOnSite: true,
+      siteApproved: true,
+      siteApprovedAt: APPROVED_AT,
+    }),
+    venture("v_settled01", "Settled Labs", {
+      showOnSite: true,
+      siteApproved: true,
+      siteApprovedAt: "2026-12-03T12:00:00.000Z",
+    }),
+    venture("v_private01", "Private Labs", { showOnSite: false, siteApproved: false }),
+    venture("v_offsite01", "Offsite Labs", {
+      showOnSite: false,
+      siteApproved: true,
+      siteApprovedAt: APPROVED_AT,
+    }),
+  ];
+  const routes = (extra = {}) => ({
+    "GET bootstrap": { ...BOOTSTRAP, ventures: VENTURES },
+    "PATCH ventures/v_waiting001": { item: {} },
+    "PATCH ventures/v_changed001": { item: {} },
+    ...extra,
+  });
+  const listNames = (name) =>
+    within(screen.getByRole("list", { name }))
+      .getAllByRole("listitem")
+      .map((item) => within(item).getByText(/Labs$/, { selector: "strong" }).textContent);
+
+  it("counts the ventures waiting where an admin sees it, on the nav and the section", async () => {
+    openAdmin("accounts", routes());
+    const nav = await screen.findByRole("navigation", { name: "Portal" });
+    expect(
+      await within(nav).findByRole("link", { name: "Admin, 1 waiting for approval" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "entcornell.com (1)" })).toBeInTheDocument();
+  });
+
+  it("lists the ventures waiting and those changed since approval, and no others", async () => {
+    openAdmin("site", routes());
+    await screen.findByRole("heading", { name: "entcornell.com" });
+    expect(screen.getByRole("heading", { name: "Waiting (1)" })).toBeInTheDocument();
+    expect(listNames("Waiting for approval")).toEqual(["Waiting Labs"]);
+    expect(listNames("Changed since approval")).toEqual(["Changed Labs"]);
+    const row = screen.getByText("Waiting Labs", { selector: "strong" }).closest("li");
+    expect(within(row).getByText(/Founded by Pat Example/)).toBeInTheDocument();
+    expect(
+      within(row).getByRole("link", { name: "https://v_waiting001.example.com" }),
+    ).toHaveAttribute("href", "https://v_waiting001.example.com");
+  });
+
+  it("approves a waiting venture with the version it saw, then reloads", async () => {
+    const { fetch, user } = openAdmin("site", routes());
+    await user.click(await screen.findByRole("button", { name: "Approve: Waiting Labs" }));
+    await waitFor(() => expect(calls(fetch, "PATCH ventures/v_waiting001")).toHaveLength(1));
+    const [call] = calls(fetch, "PATCH ventures/v_waiting001");
+    expect(call.body).toEqual({ siteApproved: true });
+    expect(call.init.headers["If-Match"]).toBe("5");
+    await waitFor(() => expect(calls(fetch, "GET bootstrap")).toHaveLength(2));
+  });
+
+  it("approves a changed venture again, or takes it off", async () => {
+    const { fetch, user } = openAdmin("site", routes());
+    await user.click(await screen.findByRole("button", { name: "Looks fine: Changed Labs" }));
+    await waitFor(() => expect(calls(fetch, "PATCH ventures/v_changed001")).toHaveLength(1));
+    await waitFor(() => expect(calls(fetch, "GET bootstrap")).toHaveLength(2));
+    await user.click(screen.getByRole("button", { name: "Take off: Changed Labs" }));
+    await waitFor(() => expect(calls(fetch, "PATCH ventures/v_changed001")).toHaveLength(2));
+    expect(calls(fetch, "PATCH ventures/v_changed001").map((call) => call.body)).toEqual([
+      { siteApproved: true },
+      { siteApproved: false },
+    ]);
+  });
+
+  it("shows the API's refusal on the row", async () => {
+    const { user } = openAdmin(
+      "site",
+      routes({
+        "PATCH ventures/v_waiting001": fail(409, "version_conflict", "Someone changed this."),
+      }),
+    );
+    await user.click(await screen.findByRole("button", { name: "Approve: Waiting Labs" }));
+    const row = screen.getByText("Waiting Labs", { selector: "strong" }).closest("li");
+    expect(await within(row).findByRole("alert")).toHaveTextContent("Someone changed this.");
+  });
+
+  it("opens a venture in its form, with the approval box", async () => {
+    const { user } = openAdmin("site", routes());
+    await user.click(await screen.findByRole("button", { name: "Open Waiting Labs" }));
+    const form = screen.getByRole("dialog", { name: "Edit Waiting Labs" });
+    expect(
+      within(form).getByText("Waiting for an admin to check it before it shows on entcornell.com."),
+    ).toBeInTheDocument();
+    expect(within(form).getByLabelText("Approved for entcornell.com")).not.toBeChecked();
+    await user.click(within(form).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("says when nothing is waiting or changed", async () => {
+    openAdmin("site", routes({ "GET bootstrap": BOOTSTRAP }));
+    expect(await screen.findByText("No venture is waiting.")).toBeInTheDocument();
+    expect(screen.getByText("No approved venture has changed since.")).toBeInTheDocument();
+    const nav = screen.getByRole("navigation", { name: "Portal" });
+    expect(within(nav).getByRole("link", { name: "Admin" })).toBeInTheDocument();
+  });
+});

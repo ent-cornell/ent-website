@@ -180,6 +180,7 @@ describe("the public ventures feed", () => {
       funding: "Seed round",
       logo: upload.json.photo,
       showOnSite: true,
+      siteApproved: true,
     });
     await created(portal, admin, "ventures", { name: "Quiet Co", logo: upload.json.photo });
 

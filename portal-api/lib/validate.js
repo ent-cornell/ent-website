@@ -24,6 +24,8 @@ const SERVER_FIELDS = new Set([
   "reviewedAt",
   "enrichedFields",
   "canEdit",
+  "siteApprovedAt",
+  "siteApprovedBy",
 ]);
 
 const INVALID = Symbol("invalid");
@@ -474,13 +476,16 @@ export function validateBody(fields, input, { mode = "create", isAdmin = false }
 // created (the name, and the member's person with it) and, for people, when the profile was
 // last reviewed; the store never applies them to a record that already exists, so an old file
 // can't undo a newer review. deletedAt is kept only by db:seed (keepDeleted), which restores a
-// backup's deletions too.
+// backup's deletions too. A venture's approval for entcornell.com (siteApprovedAt, and
+// siteApprovedBy with it) is kept on every record the file carries, so a restore keeps it.
 const HISTORY_FIELDS = {
   createdAt: { type: "timestamp" },
   createdBy: { type: "string", max: MAX_ACTOR },
   createdByPersonId: { type: "ref", of: "people" },
   reviewedAt: { type: "timestamp" },
   deletedAt: { type: "timestamp" },
+  siteApprovedAt: { type: "timestamp" },
+  siteApprovedBy: { type: "string", max: MAX_ACTOR },
 };
 // What the database owns or derives: dropped.
 const DROPPED_FIELDS = new Set([
@@ -513,6 +518,7 @@ function enrichedList(value, path, errors) {
 function keepsHistory(collection, key, keepDeleted) {
   if (key === "reviewedAt") return collection === "people";
   if (key === "deletedAt") return keepDeleted;
+  if (key === "siteApprovedAt" || key === "siteApprovedBy") return collection === "ventures";
   return true;
 }
 
@@ -530,6 +536,8 @@ function importHistory(collection, record, prefix, errors, keepDeleted) {
   if (history.createdBy === undefined || history.createdByPersonId === null) {
     delete history.createdByPersonId;
   }
+  // Who approved only comes with when.
+  if (history.siteApprovedAt === undefined) delete history.siteApprovedBy;
   return history;
 }
 

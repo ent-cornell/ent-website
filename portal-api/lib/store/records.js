@@ -1,7 +1,7 @@
 // The seven record collections: list, get, create, update, soft delete and restore.
 // Records come back in the API's camelCase shape, field for field as lib/schema.js names
 // them, plus the system fields.
-import { COLLECTIONS, SCHEMA } from "../schema.js";
+import { COLLECTIONS, SCHEMA, ventureNameKey } from "../schema.js";
 import { StoreError, invalid, lineageCycle, notFound, versionConflict } from "./errors.js";
 import { insertRow, isPlainObject, iso, unknownKeys, updateRow } from "./sql.js";
 import { DEFS, SQL_TYPES, ident } from "./tables.js";
@@ -39,6 +39,13 @@ const SYSTEM_COLUMNS = [
   "t.version",
 ];
 
+// When an admin approved a venture for entcornell.com, and who, by name (siteApproved in
+// schema.js; migration 0009). The approving account stays in the store.
+const VENTURE_COLUMNS = [
+  't.site_approved_at as "siteApprovedAt"',
+  't.site_approved_by as "siteApprovedBy"',
+];
+
 // claimed means an active account links to the person.
 const PEOPLE_COLUMNS = [
   `exists (select 1 from accounts a where a.person_id = t.id and a.status = 'active') as claimed`,
@@ -62,6 +69,7 @@ const SELECT = Object.fromEntries(
       "t.id",
       ...def.fields.map(fieldColumn),
       ...(collection === "people" ? PEOPLE_COLUMNS : []),
+      ...(collection === "ventures" ? VENTURE_COLUMNS : []),
       ...SYSTEM_COLUMNS,
     ];
     return [collection, `select ${columns.join(", ")} from ${ident(def.table)} t`];
@@ -85,6 +93,10 @@ function toRecord(def, row) {
     record.claimed = row.claimed === true;
     record.reviewedAt = iso(row.reviewedAt);
     record.enrichedFields = row.enrichedFields ?? [];
+  }
+  if (def.collection === "ventures") {
+    record.siteApprovedAt = iso(row.siteApprovedAt);
+    record.siteApprovedBy = row.siteApprovedBy ?? null;
   }
   record.createdAt = iso(row.createdAt);
   record.createdBy = row.createdBy ?? null;
@@ -118,10 +130,12 @@ const PEOPLE_FIELDS = new Set(Object.keys(SCHEMA.people.fields));
 
 // Besides schema fields, people accept enrichedFields: an enrichment import or the API can
 // say which fields came from public sources and still wait for the member's confirmation.
+// Ventures accept siteApproved, which has no column of its own (siteApprovalColumns).
+const EXTRA_WRITABLE = { people: ["enrichedFields"], ventures: ["siteApproved"] };
 const WRITABLE = Object.fromEntries(
   COLLECTIONS.map((collection) => {
     const names = [...DEFS[collection].byName.keys()];
-    return [collection, new Set(collection === "people" ? [...names, "enrichedFields"] : names)];
+    return [collection, new Set([...names, ...(EXTRA_WRITABLE[collection] ?? [])])];
   }),
 );
 
@@ -214,6 +228,10 @@ function addValue(def, write, name, value) {
     write.columns.push({ column: "enriched_fields", type: "text[]", value: stored });
     return;
   }
+  if (name === "siteApproved") {
+    write.siteApproved = WRITERS.bool(value, name);
+    return;
+  }
   const field = def.byName.get(name);
   const stored = WRITERS[field.kind](value, name);
   if (field.kind === "refs") {
@@ -228,7 +246,8 @@ function addValue(def, write, name, value) {
   if (field.nested.length > 0) write.refs.push(...nestedRefIds(field, value ?? []));
 }
 
-// Splits API-shaped fields into column values, join rows and the ids to check. With
+// Splits API-shaped fields into column values, join rows and the ids to check, and for a
+// venture whether siteApproved was sent (write.siteApproved: true, false or undefined). With
 // requireAll (create, or an imported record that is new) every required field must have a
 // value; otherwise only the required fields being changed are checked.
 export function prepareWrite(def, input, { requireAll = false } = {}) {
@@ -244,7 +263,7 @@ export function prepareWrite(def, input, { requireAll = false } = {}) {
   if (missing.length > 0) {
     throw invalid("Required fields are empty.", { fields: missing, reason: "required" });
   }
-  const write = { columns: [], joins: [], refs: [] };
+  const write = { columns: [], joins: [], refs: [], siteApproved: undefined };
   for (const [name, value] of Object.entries(input)) {
     if (value !== undefined) addValue(def, write, name, value);
   }
@@ -480,6 +499,54 @@ export function keepUnseenLinks(def, stored, patch, seesPerson) {
   return merged;
 }
 
+// Approval for entcornell.com --------------------------------------------------------------
+
+// True when a write sets nothing at all.
+export function isEmptyWrite(write) {
+  return write.columns.length === 0 && write.joins.length === 0 && write.siteApproved === undefined;
+}
+
+const founderSet = (ids) => [...new Set(ids ?? [])].sort().join(" ");
+
+// What a write does to a venture's approval (siteApproved in schema.js): true approves it now,
+// false takes the approval away, undefined leaves it as it is. siteApproved, when sent (only
+// admins may), decides. Otherwise a write by anyone but an admin (`resets`) that changes who
+// founded the venture (adds or removes anyone, a claim included; the order doesn't count) or
+// its name's ventureNameKey takes the approval away, so the venture goes back to an admin
+// before it shows again. Its other changes keep it. `stored` is the venture before the write,
+// `merged` the fields written, with the founders the writer can't see kept (keepUnseenLinks).
+export function siteApprovalChange(def, { sent, stored, merged, resets }) {
+  if (def.collection !== "ventures") return undefined;
+  if (sent !== undefined) return sent;
+  if (!resets || !stored?.siteApprovedAt) return undefined;
+  const after = (field) => (merged[field] === undefined ? stored[field] : merged[field]);
+  const founders = founderSet(after("founderIds")) !== founderSet(stored.founderIds);
+  const renamed = ventureNameKey(after("name")) !== ventureNameKey(stored.name);
+  return founders || renamed ? false : undefined;
+}
+
+// The columns an approval change writes: approving stamps the time (the transaction's now(), so
+// it equals the new updatedAt) and who approves, as authorColumns names a writer; taking it
+// away clears all three. `key` names each one in the record shape the test store keeps.
+export function siteApprovalColumns(approved, { actor, actorAccountId } = {}, time = null) {
+  return [
+    { key: "siteApprovedAt", column: "site_approved_at", type: "timestamptz", value: time },
+    { key: "siteApprovedBy", column: "site_approved_by", type: "text", value: actor },
+    {
+      key: "siteApprovedByAccountId",
+      column: "site_approved_by_account_id",
+      type: "text",
+      value: actorAccountId,
+    },
+  ].map((column) => ({ ...column, value: approved ? (column.value ?? null) : null }));
+}
+
+// The transaction's now(): the time the touch trigger gives updatedAt in the same write.
+export async function transactionTime(db) {
+  const { rows } = await db.query("select now() as now");
+  return rows[0].now;
+}
+
 // The store methods -----------------------------------------------------------------------
 
 // updatedBy, and createdBy too for a new record: the writer's name and, when a Google account
@@ -522,22 +589,29 @@ export function recordMethods(ctx) {
         actorPersonId: options.actorPersonId,
       });
       const idColumn = { column: "id", type: "text", value: id };
-      const columns = [idColumn, ...authorColumns(options, { created: true }), ...write.columns];
+      const approval = write.siteApproved
+        ? siteApprovalColumns(true, options, await transactionTime(db))
+        : [];
+      const columns = [
+        idColumn,
+        ...authorColumns(options, { created: true }),
+        ...write.columns,
+        ...approval,
+      ];
       await insertRow(db, def.table, columns);
       await writeJoins(db, id, write.joins, { replace: false });
       return readOne(db, def, id, { includeDeleted: true });
     });
   }
 
-  // options as for create, and expectedVersion. With seesPerson, the change keeps the stored
-  // links to people the writer can't see (keepUnseenLinks).
+  // options as for create, expectedVersion, and resetsSiteApproval for a venture written by
+  // anyone but an admin (siteApprovalChange). With seesPerson, the change keeps the stored links
+  // to people the writer can't see (keepUnseenLinks).
   async function update(collection, id, patch, options = {}) {
-    const { expectedVersion, seesPerson, actorPersonId } = options;
+    const { expectedVersion, seesPerson, actorPersonId, resetsSiteApproval } = options;
     const def = getDef(collection);
     let write = prepareWrite(def, patch, { requireAll: false });
-    if (write.columns.length === 0 && write.joins.length === 0) {
-      throw invalid("Nothing to update.", { reason: "empty" });
-    }
+    if (isEmptyWrite(write)) throw invalid("Nothing to update.", { reason: "empty" });
     if (collection === "people" && patch.bigId === id) throw lineageCycle();
     return ctx.transaction(async (db) => {
       const { rows } = await db.query(
@@ -551,15 +625,30 @@ export function recordMethods(ctx) {
         throw versionConflict(current.version);
       }
       await checkRefs(db, write.refs, { seesPerson, actorPersonId });
-      if (seesPerson && touchesPeopleLinks(def, patch)) {
+      const keepsUnseen = Boolean(seesPerson) && touchesPeopleLinks(def, patch);
+      const resets = Boolean(resetsSiteApproval) && collection === "ventures";
+      const stored = keepsUnseen || resets ? await readOne(db, def, id) : null;
+      let merged = patch;
+      if (keepsUnseen) {
         // The ids kept are checked already: they were stored, and may be deleted since.
-        const stored = await readOne(db, def, id);
-        write = prepareWrite(def, keepUnseenLinks(def, stored, patch, seesPerson));
+        merged = keepUnseenLinks(def, stored, patch, seesPerson);
+        write = { ...prepareWrite(def, merged), siteApproved: write.siteApproved };
       }
+      const approval = siteApprovalChange(def, {
+        sent: write.siteApproved,
+        stored,
+        merged,
+        resets,
+      });
+      const approvalColumns =
+        approval === undefined
+          ? []
+          : siteApprovalColumns(approval, options, approval ? await transactionTime(db) : null);
       // updated_by is always set, so refs-only changes still bump version and updated_at.
       await updateRow(db, def.table, id, [
         ...authorColumns(options, { created: false }),
         ...write.columns,
+        ...approvalColumns,
       ]);
       await writeJoins(db, id, write.joins, { replace: true });
       return readOne(db, def, id, { includeDeleted: true });

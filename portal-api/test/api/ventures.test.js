@@ -356,7 +356,9 @@ describe("canEdit", () => {
   it("stays off the public feed and other collections", async () => {
     const w = await world();
     await patch(w, w.fran.cookie, w.franLabs, { showOnSite: true });
+    await patch(w, w.admin.cookie, w.franLabs, { siteApproved: true });
     const feed = await w.app.call("GET", "public/ventures", { headers: { "X-ENT-Portal": null } });
+    expect(feed.json.ventures[0].name).toBe("Fran Labs");
     expect(feed.json.ventures[0]).not.toHaveProperty("canEdit");
     const people = await w.app.call("GET", "people", { cookie: w.fran.cookie });
     expect(people.json.items[0]).not.toHaveProperty("canEdit");
@@ -593,5 +595,163 @@ describe("venture names", () => {
       code: "version_conflict",
       message: "Someone changed this since you opened it. Reload and try again.",
     });
+  });
+});
+
+// An admin approves a venture before it shows on entcornell.com (siteApproved). A member's
+// change to its founders or to its name's key sends it back to an admin; nothing else does.
+describe("approval for entcornell.com", () => {
+  const approve = async (w, venture, cookie = w.admin.cookie) => {
+    const result = await patch(w, cookie, venture, { siteApproved: true });
+    expect(result.status).toBe(200);
+    return result.json.item;
+  };
+  const approvalOf = async (w, venture) => {
+    const { siteApprovedAt, siteApprovedBy } = await stored(w, venture);
+    return { siteApprovedAt, siteApprovedBy };
+  };
+  const lastChanged = async (w) => (await w.app.store.audit.list({ limit: 1 }))[0].details.changed;
+
+  it("is set by admins alone; nobody sends its time or who approved", async () => {
+    const w = await world();
+    const member = await patch(w, w.fran.cookie, w.franLabs, { siteApproved: true });
+    expect([member.status, member.json.error.fields]).toEqual([
+      400,
+      { siteApproved: "admin only" },
+    ]);
+    const created = await w.app.call("POST", "ventures", {
+      cookie: w.fran.cookie,
+      body: { name: "Fran Two", founderIds: [w.fran.person.id], siteApproved: true },
+    });
+    expect([created.status, created.json.error.fields]).toEqual([
+      400,
+      { siteApproved: "admin only" },
+    ]);
+    for (const body of [{ siteApprovedAt: "2026-12-01T00:00:00Z" }, { siteApprovedBy: "Me" }]) {
+      const result = await patch(w, w.admin.cookie, w.franLabs, body);
+      expect([result.status, result.json.error.fields]).toEqual([
+        400,
+        { [Object.keys(body)[0]]: "set by the server" },
+      ]);
+    }
+    expect(await approvalOf(w, w.franLabs)).toEqual({ siteApprovedAt: null, siteApprovedBy: null });
+
+    const item = await approve(w, w.franLabs);
+    const now = w.app.now().toISOString();
+    expect(item).toMatchObject({
+      siteApproved: true,
+      siteApprovedAt: now,
+      siteApprovedBy: "Ada Admin",
+    });
+    expect(await lastChanged(w)).toEqual(["siteApproved"]);
+    // Everyone sees whether and when; only admins see who.
+    for (const cookie of [w.fran.cookie, w.gus.cookie, w.brother]) {
+      const read = await w.app.call("GET", `ventures/${w.franLabs.id}`, { cookie });
+      expect(read.json.item).toMatchObject({ siteApproved: true, siteApprovedAt: now });
+      expect(read.json.item).not.toHaveProperty("siteApprovedBy");
+    }
+    const unapproved = await w.app.call("GET", `ventures/${w.orphan.id}`, { cookie: w.brother });
+    expect(unapproved.json.item).toMatchObject({ siteApproved: false, siteApprovedAt: null });
+
+    const withdrawn = await patch(w, w.admin.cookie, w.franLabs, { siteApproved: false });
+    expect(withdrawn.json.item).toMatchObject({ siteApproved: false, siteApprovedAt: null });
+    expect(await lastChanged(w)).toEqual(["siteApproved"]);
+  });
+
+  it("goes away when a member changes the founders, claims the venture or changes the name's key", async () => {
+    const w = await world();
+    const cases = [
+      [w.fran, w.franLabs, { founderIds: [w.fran.person.id, w.gus.person.id] }],
+      [w.fran, w.franLabs, { founderIds: [w.fran.person.id] }],
+      [w.fran, w.franLabs, { name: "Fran Labs Two", tagline: "Renamed" }],
+      // Claims: a venture with no founders, and one whose only founder Gus can't see.
+      [w.gus, w.orphan, { founderIds: [w.gus.person.id] }],
+      [w.fran, w.quiet, { founderIds: [w.fran.person.id] }],
+    ];
+    for (const [member, venture, body] of cases) {
+      await approve(w, venture);
+      const result = await patch(w, member.cookie, venture, body);
+      expect([body, result.status, result.json.item.siteApproved]).toEqual([body, 200, false]);
+      expect(result.json.item.siteApprovedAt).toBeNull();
+      expect(await approvalOf(w, venture)).toEqual({ siteApprovedAt: null, siteApprovedBy: null });
+      expect(await lastChanged(w)).toEqual([...Object.keys(body), "siteApproved"]);
+    }
+    // Hal stays among Quiet Labs' founders, unseen by Fran.
+    expect((await stored(w, w.quiet)).founderIds).toEqual([w.fran.person.id, w.hal.person.id]);
+  });
+
+  it("stays through a member's other changes, a rename to the same key and founders sent back", async () => {
+    const w = await world();
+    const both = [w.fran.person.id, w.gus.person.id];
+    await patch(w, w.admin.cookie, w.franLabs, { founderIds: both });
+    await patch(w, w.admin.cookie, w.quiet, { founderIds: [w.hal.person.id, w.fran.person.id] });
+    for (const venture of [w.franLabs, w.quiet]) await approve(w, venture);
+    const before = await approvalOf(w, w.franLabs);
+    w.app.advance(60);
+    for (const body of [
+      { tagline: "Still approved", website: "https://example.com" },
+      { showOnSite: true },
+      { showOnSite: false },
+      { founderIds: [...both].reverse() },
+      { name: "FRAN labs!" },
+    ]) {
+      const result = await patch(w, w.fran.cookie, w.franLabs, body);
+      expect([body, result.status, result.json.item.siteApproved]).toEqual([body, 200, true]);
+      expect(await lastChanged(w)).toEqual(Object.keys(body));
+    }
+    expect(await approvalOf(w, w.franLabs)).toEqual(before);
+    // Fran sends Quiet Labs' founders as Fran sees them: Hal, hidden, is kept, so nobody left.
+    const quiet = await patch(w, w.fran.cookie, w.quiet, { founderIds: [w.fran.person.id] });
+    expect(quiet.json.item.siteApproved).toBe(true);
+  });
+
+  it("never goes away on an admin's change, and an admin's siteApproved true approves anew", async () => {
+    const w = await world();
+    for (const cookie of [w.admin.cookie, w.adminPassword]) {
+      const first = await approve(w, w.franLabs, cookie);
+      w.app.advance(60);
+      const edited = await patch(w, cookie, w.franLabs, {
+        founderIds: [w.gus.person.id],
+        name: `Renamed ${first.version}`,
+      });
+      expect(edited.json.item).toMatchObject({
+        siteApproved: true,
+        siteApprovedAt: first.siteApprovedAt,
+      });
+      w.app.advance(60);
+      // "Looks fine": approving again, here with a founders change too, stamps a new time.
+      const again = await patch(w, cookie, w.franLabs, {
+        founderIds: [w.fran.person.id],
+        siteApproved: true,
+      });
+      expect(again.json.item).toMatchObject({
+        siteApproved: true,
+        siteApprovedAt: w.app.now().toISOString(),
+        updatedAt: w.app.now().toISOString(),
+      });
+    }
+  });
+
+  it("comes back with an export imported into an empty portal", async () => {
+    const w = await world();
+    await patch(w, w.fran.cookie, w.franLabs, { showOnSite: true });
+    const approved = await approve(w, w.franLabs);
+    await patch(w, w.fran.cookie, w.orphan, { showOnSite: false });
+    const exported = await w.app.call("GET", "admin/export", { cookie: w.admin.cookie });
+
+    const fresh = await createTestApp();
+    const admin = await fresh.adminAccount({ person: { name: "Ida Importer" } });
+    const imported = await fresh.call("POST", "admin/import", {
+      cookie: admin.cookie,
+      body: { collections: exported.json.collections },
+    });
+    expect(imported.status).toBe(200);
+    expect(await fresh.store.get("ventures", w.franLabs.id)).toMatchObject({
+      siteApprovedAt: approved.siteApprovedAt,
+      siteApprovedBy: "Ada Admin",
+    });
+    expect(await fresh.store.get("ventures", w.orphan.id)).toMatchObject({ siteApprovedAt: null });
+    const feed = await fresh.call("GET", "public/ventures", { headers: { "X-ENT-Portal": null } });
+    expect(feed.json.ventures.map((venture) => venture.name)).toEqual(["Fran Labs"]);
   });
 });

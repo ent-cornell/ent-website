@@ -168,6 +168,7 @@ export const RESOURCE_CATEGORIES = [
 //   photo   a site image path ("/headshots-fall2026/x.webp") or an upload ("upload:<id>")
 //   sources where a fact came from: [{ kind, ref, asOf }], at most 10
 // Fields marked `adminOnly` can only be set by an admin session.
+// Fields marked `virtual` have no column of their own: the store turns them into others.
 // Fields marked `signIn` match a Google sign-in to the person, so only an admin sets them on
 // someone else's profile; a member may set them on their own.
 // Fields marked `membersOnly` are left out for sessions that only know the shared password.
@@ -262,6 +263,17 @@ export const SCHEMA = {
       logo: { type: "photo", label: "Logo" },
       // GET /public/ventures lists the venture on entcornell.com, with only its public fields.
       showOnSite: { type: "bool", label: "Show on entcornell.com" },
+      // An admin's check before the venture shows on entcornell.com: GET /public/ventures lists
+      // only ventures with showOnSite and an approval. Not a column (`virtual`): true approves
+      // it now, false takes the approval away, and the server keeps when and who
+      // (siteApprovedAt, siteApprovedBy). A member's change to the founders or to the name's
+      // ventureNameKey takes it away too; see the README.
+      siteApproved: {
+        type: "bool",
+        label: "Approved for entcornell.com",
+        adminOnly: true,
+        virtual: true,
+      },
       sources: SOURCES,
     },
   },

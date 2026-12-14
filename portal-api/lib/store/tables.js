@@ -128,9 +128,10 @@ function buildField(collection, name, spec) {
 function buildCollection(collection) {
   const table = TABLE_NAMES[collection] ?? collection;
   ident(table);
-  const fields = Object.entries(SCHEMA[collection].fields).map(([name, spec]) =>
-    buildField(collection, name, spec),
-  );
+  // A virtual field has no column: the store writes it as others (ventures.siteApproved).
+  const fields = Object.entries(SCHEMA[collection].fields)
+    .filter(([, spec]) => !spec.virtual)
+    .map(([name, spec]) => buildField(collection, name, spec));
   return {
     collection,
     table,

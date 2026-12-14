@@ -55,6 +55,23 @@
   background: #6e1010;
   color: #fff;
 }
+/* How many ventures wait for an admin, next to Admin. */
+.portal-nav-count {
+  display: inline-block;
+  min-width: 1.4em;
+  margin-left: 8px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #a91c1c;
+  color: #fff;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  text-align: center;
+}
+.portal-nav a.active .portal-nav-count {
+  background: #fff;
+  color: #6e1010;
+}
 .portal-main {
   padding: 48px clamp(20px, 4vw, 56px) 96px;
 }

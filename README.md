@@ -35,7 +35,7 @@ are, our values, our members, the ventures they founded and the recruitment seas
 > **What this repo is not:** an application system. Applications go through a Google Form.
 > The public site has no backend, database or login: every word and photo on it lives in this
 > repository, which is public, except the ventures their founders choose to show on
-> `/studentVentures`, which come from the portal's public feed. The member portal at `/portal`
+> `/studentVentures` and an admin approves, which come from the portal's public feed. The member portal at `/portal`
 > signs brothers in through the portal API, a separate project in `portal-api/` with its own
 > database ([Brothers portal backend](#-brothers-portal-backend)).
 
@@ -122,7 +122,7 @@ flowchart LR
 | `/portal/connections`   | `src/components/portal/Connections.jsx`    | Graph of who shares interests, ventures, majors, classes and e-boards                |
 | `/portal/history`       | `src/components/portal/History.jsx`        | Past e-boards, pitch comps and pledge classes                                        |
 | `/portal/account`       | `src/components/portal/Account.jsx`        | Your profile: edit it, set your photo, confirm what was filled in for you, sign out  |
-| `/portal/admin`         | `src/components/portal/Admin.jsx`          | Accounts, invites and settings; admins only                                          |
+| `/portal/admin`         | `src/components/portal/Admin.jsx`          | Accounts, ventures to approve for entcornell.com, invites, settings; admins only     |
 | `/portal/join`          | `src/App.jsx`                              | Invite links land here; the portal keeps the invite and redirects to `/portal`       |
 | `/newsletter/:id`       | `src/components/NewsletterPage.jsx`        | One issue, with a full-screen reader                                                 |
 | `/portal/*`             | `src/App.jsx`                              | Any other portal address: "Page not found" inside the portal, with the portal's nav  |
@@ -168,14 +168,28 @@ venture only its founders may change, and with `{ showOnSite: "founders only" }`
 message, the second under the box, and reload the data so the Edit buttons catch up. A
 `409 version_conflict` reloads and keeps what was typed, as for any edit.
 
+An admin approves a venture before it shows on entcornell.com (`siteApproved`, portal-api
+README, "Ventures"). The shaded panel says where the venture stands (showing on entcornell.com,
+waiting for an admin to check it, or not shown) and that an admin checks a venture before it
+first shows and again after its name or founders change. When a member's unsaved edit would
+change an approved venture's founders or its name's `ventureNameKey`, the panel says it goes
+back to an admin once saved (`siteApproval.js` judges it as the API does). Admins get an
+"Approved for entcornell.com" box in the same panel, sent only when they change it. Founders
+and admins see "On entcornell.com" or "Waiting for approval" on the venture's card. The Admin
+page's entcornell.com section (`AdminSite.jsx`) lists the ventures waiting (ticked, not
+approved), each with Approve and Open, and the ventures changed since their approval, each with
+"Looks fine" (approves again with a new time) and "Take off" (withdraws the approval). The
+number waiting shows next to Admin in the portal's nav and on the section's button.
+
 `/studentVentures` shows the portal's public feed (`GET /api/portal/public/ventures`, no
 session): the ventures whose founders (or an admin) ticked "Show on entcornell.com" in the
 portal's venture form, which starts unticked for a new venture because the page names its
-founders. Only a venture's founders or an admin can change or show it, and names are unique, so
-the feed is the public list: when it answers with at least one venture, the page shows exactly
+founders, and that an admin approved. Only a venture's founders or an admin can change or show
+it, an admin approves it before it first shows and again after a member changes its name or
+founders, and names are unique, so the feed is the public list: when it answers with at least one venture, the page shows exactly
 the feed's ventures, with every field from the feed (the link is the website, else the
-Instagram, else the LinkedIn). A founder's edits show there, and unticking the box takes the
-venture off, within a few minutes: the feed is cached for up to a minute in the browser and five
+Instagram, else the LinkedIn). A founder's other edits show there, and unticking the box takes
+the venture off, within a few minutes: the feed is cached for up to a minute in the browser and five
 at the CDN. `src/components/studentVenturesFeed.js` keeps the page's familiar order: ventures
 whose name matches an entry in `src/components/StudentVenturesData.js` (by `ventureNameKey`,
 ignoring case, spaces, punctuation and accents) come in that file's order, the rest after them
@@ -309,7 +323,8 @@ past it stays hidden, so an old season never advertises itself.
 <summary><b>Add a student venture</b></summary>
 
 The Ventures page lists what the portal's feed lists: a founder adds the venture in the portal
-and ticks "Show on entcornell.com", with no change here. `StudentVenturesData.js` feeds the home page's wall,
+and ticks "Show on entcornell.com", and it shows once an admin approves it on the portal's
+Admin page (entcornell.com), with no change here. `StudentVenturesData.js` feeds the home page's wall,
 sets the Ventures page's order, and is the list that page shows when the portal can't be
 reached. To add a venture to it:
 
