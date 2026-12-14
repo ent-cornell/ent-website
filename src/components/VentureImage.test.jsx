@@ -90,4 +90,17 @@ describe("VentureImage", () => {
     rerender(<VentureImage src="/c.webp" alt="Logo" fallback={NAME} />);
     expect(screen.getByRole("img")).toHaveAttribute("src", "/c.webp");
   });
+
+  it("shows a tiny image at twice its size, centered in its box", () => {
+    mockCanvas(wordmark([20, 20, 20, 255]));
+    render(<VentureImage src="/tiny.png" alt="Tiny" box={1} />);
+    const image = screen.getByRole("img", { name: "Tiny" });
+    Object.defineProperty(image, "clientWidth", { value: 180, configurable: true });
+    Object.defineProperty(image, "clientHeight", { value: 180, configurable: true });
+    loadImage(image, 24, 12);
+    expect(image).toHaveAttribute("data-fit", "contain");
+    expect(image).toHaveClass("is-small");
+    expect(image.style.getPropertyValue("--venture-image-small-x")).toBe("66px");
+    expect(image.style.getPropertyValue("--venture-image-small-y")).toBe("78px");
+  });
 });

@@ -36,18 +36,37 @@ function pixelsOf(image) {
   }
 }
 
-/** How the sampled image fills its box: the box's own shape when laid out, else `box`. */
+/**
+ * How the sampled image fills its box: the box's own shape and size when laid out, else the
+ * shape `box`. An image too small for the box also gets the padding that shows it at the size
+ * imageFit gives, centered.
+ */
 function fitOf(image, sample, box) {
-  const shape =
-    image.clientWidth > 0 && image.clientHeight > 0 ? image.clientWidth / image.clientHeight : box;
+  const laid = image.clientWidth > 0 && image.clientHeight > 0;
+  const size = laid ? { boxWidth: image.clientWidth, boxHeight: image.clientHeight } : {};
+  let fit;
   try {
-    return imageFit({ ...sample, box: shape });
+    fit = imageFit({
+      ...sample,
+      box: laid ? image.clientWidth / image.clientHeight : box,
+      ...size,
+    });
   } catch {
-    return imageFit({ width: 0, height: 0 });
+    fit = imageFit({ width: 0, height: 0 });
   }
+  if (!fit.size || !laid) return fit;
+  return {
+    ...fit,
+    padX: Math.max(0, (image.clientWidth - fit.size.width) / 2),
+    padY: Math.max(0, (image.clientHeight - fit.size.height) / 2),
+  };
 }
 
-const sameFit = (a, b) => a?.mode === b?.mode && a?.background === b?.background;
+const sameFit = (a, b) =>
+  a?.mode === b?.mode &&
+  a?.background === b?.background &&
+  a?.padX === b?.padX &&
+  a?.padY === b?.padY;
 
 function FittedImage({ src, alt, className, box, fallback, onLoad, loading }) {
   const imageRef = useRef(null);
@@ -99,7 +118,14 @@ function FittedImage({ src, alt, className, box, fallback, onLoad, loading }) {
     "venture-image",
     fit || late ? "is-shown" : "",
     fit?.mode === "contain" ? "is-contain" : "",
+    fit?.padX === undefined ? "" : "is-small",
   ];
+  const style = {};
+  if (fit?.background) style.backgroundColor = fit.background;
+  if (fit?.padX !== undefined) {
+    style["--venture-image-small-x"] = `${fit.padX}px`;
+    style["--venture-image-small-y"] = `${fit.padY}px`;
+  }
   return (
     <img
       ref={imageRef}
@@ -107,7 +133,7 @@ function FittedImage({ src, alt, className, box, fallback, onLoad, loading }) {
       alt={alt}
       className={classes.filter(Boolean).join(" ")}
       data-fit={fit?.mode}
-      style={fit?.background ? { backgroundColor: fit.background } : undefined}
+      style={fit?.background || fit?.padX !== undefined ? style : undefined}
       loading={loading}
       onLoad={(e) => decide(e.currentTarget)}
       onError={() => setFailed(true)}

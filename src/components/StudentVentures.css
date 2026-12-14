@@ -259,6 +259,25 @@ body {
   font-family: "Kaisei Opti", serif;
   font-size: 0.95rem;
   font-weight: 800;
+  /* Long names wrap, to two lines at most. */
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+/* Where the caption shows, a logo shown whole sits above it, not under it, and a card that
+   shows its name in place of a logo needs no caption. */
+@media not all and (hover: hover) and (pointer: fine) {
+  .venture-card {
+    --venture-image-pad-bottom: 2.2rem;
+  }
+
+  .venture-card:has(.venture-img-name) .venture-caption {
+    display: none;
+  }
 }
 
 .venture-hover h3 {

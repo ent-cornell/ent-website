@@ -87,7 +87,7 @@ describe("Venture logos", () => {
     const image = (await logoOf("Brightpath")).querySelector("img");
     expect(image).toHaveAttribute("src", "/api/portal/photos/brightpathphoto000000");
 
-    loadImage(image, 3000, 900);
+    loadImage(image, 1600, 1000);
     expect(canvas.getImageData).toHaveBeenCalled();
     expect(image).toHaveClass("is-shown");
     expect(image).not.toHaveClass("is-contain");
