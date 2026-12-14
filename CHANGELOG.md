@@ -546,8 +546,6 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
   of running it past the card's edge.
 - `POST /api/portal/admin/import` takes a file from `GET /admin/export` as it is. It refused the
   file's `exportedAt` field, so only `{ collections }` worked.
-- A brother card no longer shows empty "Year", "Major/Minor", "Involvements" or "Hobbies" rows
-  when the member left them blank, on `/brothers` and in the Account page's preview.
 - One brother's photo crop on `/brothers` read `center 30`, which browsers ignore; it is now
   `center 30%`, as the portal feed already had it.
 - Admin, Accounts no longer offers Remove admin or Disable on the admin's own row, which the
