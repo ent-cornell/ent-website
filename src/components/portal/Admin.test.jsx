@@ -295,6 +295,30 @@ describe("Admin tools", () => {
     expect(screen.getByLabelText("New password")).toHaveValue("");
   });
 
+  it("shows each new password on its own and hides both again after a save", async () => {
+    const { user } = openAdmin("passwords", { "POST admin/password": { ok: true } });
+    const first = await screen.findByLabelText("New password");
+    const second = screen.getByLabelText("Type it again");
+    const [showFirst, showSecond] = screen.getAllByRole("button", { name: "Show password" });
+    await user.type(first, "new-made-up-pass");
+    await user.click(showFirst);
+    expect(first).toHaveAttribute("type", "text");
+    expect(first).toHaveFocus();
+    expect(second).toHaveAttribute("type", "password");
+    await user.click(second);
+    await user.type(second, "new-made-up-pass");
+    await user.click(showSecond);
+    expect(second).toHaveAttribute("type", "text");
+    expect(screen.getAllByRole("button", { name: "Hide password" })).toHaveLength(2);
+    await user.click(screen.getByRole("button", { name: "Change password" }));
+    expect(await screen.findByText(/Share the new brother password/)).toBeInTheDocument();
+    expect(first).toHaveAttribute("type", "password");
+    expect(second).toHaveAttribute("type", "password");
+    for (const button of screen.getAllByRole("button", { name: "Show password" })) {
+      expect(button).toHaveAttribute("aria-pressed", "false");
+    }
+  });
+
   it("restores a deleted record and reloads the portal's data", async () => {
     const { fetch, user } = openAdmin("deleted", {
       "GET admin/deleted": {

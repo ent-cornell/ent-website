@@ -8,6 +8,11 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 
 ### Added
 
+- A show and hide button on every password field in the portal: the sign-in and the Admin
+  page's two new password fields. An eye button named "Show password" or "Hide password", with
+  `aria-pressed`, switches the field between hidden and shown text, keeps focus and the cursor
+  where they were, and hides it again after a sign-in or a save.
+
 - Invite codes, so members get in without waiting for an admin. Every member invite now also
   has an 8-character code from Crockford's base32 (no I, L, O or U), shown once as `XXXX-XXXX`
   next to the link; admin invites have none. A Google account waiting as pending types it on the

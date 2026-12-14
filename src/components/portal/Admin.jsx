@@ -7,6 +7,7 @@ import AdminInvites from "./AdminInvites";
 import { AdminAudit, AdminDeleted } from "./AdminLog";
 import AdminSite from "./AdminSite";
 import PageTitle from "./PageTitle";
+import PasswordInput from "./PasswordInput";
 import { usePortal } from "./PortalContext";
 import { isWaiting } from "./siteApproval";
 import { errorText } from "./useLoad";
@@ -27,6 +28,8 @@ function Passwords() {
   const [kind, setKind] = useState("brother");
   const [password, setPassword] = useState("");
   const [again, setAgain] = useState("");
+  const [shownNew, setShownNew] = useState(false);
+  const [shownAgain, setShownAgain] = useState(false);
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -41,6 +44,8 @@ function Passwords() {
       await api.post("admin/password", { kind, password });
       setPassword("");
       setAgain("");
+      setShownNew(false);
+      setShownAgain(false);
       setStatus(
         kind === "brother"
           ? "Changed. Share the new brother password with the chapter."
@@ -67,33 +72,31 @@ function Passwords() {
             <option value="admin">Admin password</option>
           </select>
         </label>
-        <label className="portal-field">
-          New password
-          <input
-            type="password"
-            autoComplete="new-password"
-            required
-            minLength={LIMITS.minPasswordLength}
-            value={password}
-            onChange={(e) => {
-              setPassword(e.target.value);
-              setStatus("");
-            }}
-          />
-        </label>
-        <label className="portal-field">
-          Type it again
-          <input
-            type="password"
-            autoComplete="new-password"
-            required
-            value={again}
-            onChange={(e) => {
-              setAgain(e.target.value);
-              setStatus("");
-            }}
-          />
-        </label>
+        <PasswordInput
+          label="New password"
+          shown={shownNew}
+          onShownChange={setShownNew}
+          autoComplete="new-password"
+          required
+          minLength={LIMITS.minPasswordLength}
+          value={password}
+          onChange={(e) => {
+            setPassword(e.target.value);
+            setStatus("");
+          }}
+        />
+        <PasswordInput
+          label="Type it again"
+          shown={shownAgain}
+          onShownChange={setShownAgain}
+          autoComplete="new-password"
+          required
+          value={again}
+          onChange={(e) => {
+            setAgain(e.target.value);
+            setStatus("");
+          }}
+        />
         <p className="portal-hint">At least {LIMITS.minPasswordLength} characters.</p>
         <output className="portal-admin-status">{status}</output>
         <div>
