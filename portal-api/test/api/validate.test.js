@@ -242,10 +242,11 @@ describe("field types", () => {
   });
 
   it("int: within the field's min and max", () => {
-    expect(validateRecord("classes", { name: "Xi", order: 12 }).order).toBe(12);
-    expect(problems(() => validateRecord("classes", { name: "Xi", order: 1000 }))).toEqual({
-      order: "must be a whole number from 0 to 999",
-    });
+    const asAdmin = { isAdmin: true };
+    expect(validateRecord("classes", { name: "Xi", order: 12 }, asAdmin).order).toBe(12);
+    expect(problems(() => validateRecord("classes", { name: "Xi", order: 1000 }, asAdmin))).toEqual(
+      { order: "must be a whole number from 0 to 999" },
+    );
   });
 
   it("bool: true or false only", () => {

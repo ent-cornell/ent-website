@@ -16,8 +16,11 @@ describe("records", () => {
       classes: { name: "Omicron" },
     };
     expect(Object.keys(minimal).sort()).toEqual([...COLLECTIONS].sort());
+    // Only admins name a pledge class (access.test.js), so an admin account adds that one.
+    const admin = await app.adminAccount({ person: { name: "Test Brother" } });
     for (const collection of COLLECTIONS) {
-      const result = await app.call("POST", collection, { cookie, body: minimal[collection] });
+      const as = collection === "classes" ? admin.cookie : cookie;
+      const result = await app.call("POST", collection, { cookie: as, body: minimal[collection] });
       expect([collection, result.status]).toEqual([collection, 201]);
       expect(result.json.item.id).toMatch(new RegExp(`^${ID_PREFIX[collection]}_[a-z0-9]{10}$`));
       expect(result.json.item).toMatchObject({
