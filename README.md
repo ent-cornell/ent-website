@@ -130,7 +130,8 @@ flowchart LR
 
 `/members` redirects to `/brothers`. Every page shares the navbar, the footer and the
 upcoming-event popup, wired in `src/App.jsx`, and opens at its top (`ScrollToTop` there) unless
-its link names a spot with `#`. Four quick taps or clicks on the portrait in the home page's recruitment
+its link names a spot with `#`. The ENT logo in the navbar links to the home page (to its top when
+already there) and closes the phone menu. Four quick taps or clicks on the portrait in the home page's recruitment
 section (`src/components/founders/Portrait.jsx`) open `/portal`; `/recruitment` has no portrait.
 
 The portal signs in through the portal API (`portal-api/`), on the site's own origin under

@@ -173,6 +173,9 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 
 ### Changed
 
+- The ENT logo in the navbar links to the home page on every page, the home page's see-through
+  header included, with a visible keyboard focus; it closes the phone menu and, on the home page,
+  goes back to the top.
 - The Student Ventures page shows exactly the ventures in the portal's public feed when it lists
   any, with every field from the feed, so a founder's edits show there and unticking "Show on
   entcornell.com" takes a venture off within a few minutes. Ventures `StudentVenturesData.js`

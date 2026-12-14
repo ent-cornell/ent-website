@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { NavLink, useLocation } from "react-router-dom";
+import { Link, NavLink, useLocation } from "react-router-dom";
 import "./NavBar.css";
 
 export default function Navbar() {
@@ -46,9 +46,18 @@ export default function Navbar() {
 
   return (
     <nav className={classes.join(" ")}>
-      {/* LEFT LOGO */}
+      {/* LEFT LOGO: back to the home page, or to its top when already there. */}
       <div className="nav-left">
-        <img src="/logo_new.svg" alt="ENT Logo" className="logo-img" />
+        <Link
+          to="/"
+          className="nav-logo"
+          onClick={() => {
+            closeMenu();
+            if (isHome) window.scrollTo(0, 0);
+          }}
+        >
+          <img src="/logo_new.svg" alt="ENT home" className="logo-img" />
+        </Link>
       </div>
 
       {/* HAMBURGER */}
