@@ -1,5 +1,7 @@
-// Invite links. Only the sha256 of a token is stored, and no method ever returns it. An invite
-// made by an admin account remembers it (createdByAccountId), so it can be revoked with them.
+// Invite links and codes. Only the sha256 of a token and the keyed hash of a code are stored
+// (lib/auth/inviteCode.js), and no method ever returns either: an invite says only whether it
+// has a code (hasCode). An invite made by an admin account remembers it (createdByAccountId),
+// so it can be revoked with them.
 import { prefixedId } from "../ids.js";
 import { invalid, notFound } from "./errors.js";
 import { checkRefs } from "./records.js";
@@ -9,11 +11,12 @@ import { insertRow, isPlainObject, iso, optionalString, toDate, unknownKeys } fr
 const FIELDS = `id, label, pledge_class as "pledgeClass", person_id as "personId", role,
   max_uses as "maxUses", uses, expires_at as "expiresAt", created_by as "createdBy",
   created_by_account_id as "createdByAccountId", created_at as "createdAt",
-  revoked_at as "revokedAt",
+  revoked_at as "revokedAt", (code_hash is not null) as "hasCode",
   (revoked_at is null and expires_at > now() and uses < max_uses) as valid`;
 
 const CREATABLE = new Set([
   "tokenHash",
+  "codeHash",
   "label",
   "pledgeClass",
   "personId",
@@ -41,6 +44,14 @@ function inviteColumns(fields) {
   if (typeof tokenHash !== "string" || !TOKEN_HASH.test(tokenHash)) {
     throw invalid("tokenHash is the sha256 hex of the token.", { field: "tokenHash" });
   }
+  if (fields.codeHash !== undefined && fields.codeHash !== null) {
+    if (typeof fields.codeHash !== "string" || !TOKEN_HASH.test(fields.codeHash)) {
+      throw invalid("codeHash is the keyed hash of the code.", { field: "codeHash" });
+    }
+    if (role !== "member") {
+      throw invalid("Only a member invite has a code.", { field: "codeHash" });
+    }
+  }
   if (typeof label !== "string" || label.trim() === "") {
     throw invalid("An invite needs a label.", { field: "label" });
   }
@@ -60,6 +71,7 @@ function inviteColumns(fields) {
   });
   return [
     { column: "token_hash", type: "text", value: tokenHash },
+    { column: "code_hash", type: "text", value: fields.codeHash ?? null },
     { column: "label", type: "text", value: label },
     { column: "role", type: "text", value: role },
     { column: "max_uses", type: "integer", value: maxUses },
@@ -93,18 +105,30 @@ export function inviteMethods(ctx) {
     return toInvite(rows[0]);
   }
 
+  // The invite a code belongs to, without using it: for the audit log's reason.
+  async function findByCodeHash(codeHash) {
+    const { rows } = await ctx.query(`select ${FIELDS} from invites where code_hash = $1`, [
+      codeHash,
+    ]);
+    return toInvite(rows[0]);
+  }
+
   // One statement: concurrent updates of the row queue on its lock and re-check the WHERE
   // against the new uses, so the last use can only be taken once. Null when the invite is
-  // unknown, revoked, expired or used up.
-  async function consume(tokenHash) {
+  // unknown, revoked, expired or used up. `column` is token_hash or code_hash.
+  async function consumeBy(column, hash) {
     const { rows } = await ctx.query(
       `update invites set uses = uses + 1
-       where token_hash = $1 and revoked_at is null and expires_at > now() and uses < max_uses
+       where ${column} = $1 and revoked_at is null and expires_at > now() and uses < max_uses
        returning ${FIELDS}`,
-      [tokenHash],
+      [hash],
     );
     return toInvite(rows[0]);
   }
+
+  const consume = (tokenHash) => consumeBy("token_hash", tokenHash);
+  // A code works only for a member invite: the table allows no code on an admin one.
+  const consumeByCode = (codeHash) => consumeBy("code_hash", codeHash);
 
   // Newest first, for the admin page.
   async function list() {
@@ -136,5 +160,14 @@ export function inviteMethods(ctx) {
     return rowCount;
   }
 
-  return { create, findByTokenHash, consume, list, revoke, revokeCreatedBy };
+  return {
+    create,
+    findByTokenHash,
+    findByCodeHash,
+    consume,
+    consumeByCode,
+    list,
+    revoke,
+    revokeCreatedBy,
+  };
 }

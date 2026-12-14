@@ -136,9 +136,13 @@ section (`src/components/founders/Portrait.jsx`) open `/portal`; `/recruitment` 
 
 The portal signs in through the portal API (`portal-api/`), on the site's own origin under
 `/api/portal`. Brothers read it with the shared brother password. Members sign in with Google
-to make changes: the API lets them in when their email is on the roster or they came from an
-invite link (`/portal/join#invite=…`), and anyone else waits for an admin, with a note saying who
-they are. The portal keeps an invite's token in the tab's `sessionStorage` until the Google
+to make changes: the API lets them in when their email is on the roster, when they came from an
+invite link (`/portal/join#invite=…`), or when they type the invite's code (`XXXX-XXXX`) on the
+screen a pending account sees, which leads with "Have a code from the chapter? Type it to get in
+now". Anyone without one waits for an admin, with a note saying who they are. On the Admin page,
+a new member invite shows its link and its code once, each with a copy button, and "Make a
+chapter code" makes one member invite for the whole chapter (no person, 500 uses, 60 days). The
+portal keeps an invite's token in the tab's `sessionStorage` until the Google
 sign-in uses it, and takes it out of the address before its first API call, so no URL, Referer
 or history entry carries it; a brother already reading with the password gets the invite and a
 Google button at the top of the portal. Every API call is sent with `referrerPolicy:
@@ -488,7 +492,7 @@ needs Google sign-in and the fonts tested on a preview deployment first. The ful
 `portal-api/` is the private API behind the brothers portal: a separate Vercel project
 (Vercel Functions on Node 24) on Postgres, with its own `package.json`, tests and README. Brothers
 read the portal with the shared password; each member signs in with Google, verified against
-the roster or an invite link, to edit their own profile. No member data is ever committed here.
+the roster, an invite link or an invite code, to edit their own profile. No member data is ever committed here.
 
 To work on it, start the database and the API, then the site, which proxies `/api/portal` to
 port 3001:

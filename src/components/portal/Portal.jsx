@@ -114,7 +114,59 @@ function SignIn() {
   );
 }
 
-// A Google account nobody has let in yet: it can say who it is, then wait.
+// A code from the chapter: the short form of an invite, typed after signing in with Google.
+// Once it works the session is active and the portal opens, as after an invite link.
+function CodeForm() {
+  const { startSession } = usePortal();
+  const [code, setCode] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [waiting, block] = useWait();
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      await startSession(await api.post("auth/code", { code }));
+    } catch (err) {
+      block(err);
+      setError(messageFor(err));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form className="portal-code" onSubmit={submit}>
+      <label className="portal-field">
+        Have a code from the chapter? Type it to get in now
+        <input
+          required
+          maxLength={40}
+          autoComplete="off"
+          autoCapitalize="characters"
+          spellCheck={false}
+          placeholder="XXXX-XXXX"
+          value={code}
+          aria-invalid={Boolean(error)}
+          aria-describedby="portal-code-error"
+          onChange={(e) => {
+            setCode(e.target.value);
+            setError("");
+          }}
+        />
+      </label>
+      <p id="portal-code-error" className="portal-error" role="alert">
+        {error}
+      </p>
+      <button type="submit" className="portal-button" disabled={busy || waiting}>
+        Get in
+      </button>
+    </form>
+  );
+}
+
+// A Google account nobody has let in yet: it can type a code from the chapter and get in now,
+// or say who it is and wait for an admin.
 function Waiting() {
   const { session, signOut } = usePortal();
   const account = session.account ?? {};
@@ -143,41 +195,45 @@ function Waiting() {
 
   return (
     <main className="portal-signin">
-      <form onSubmit={submit}>
+      <div className="portal-signin-card">
         <img src="/emblem.svg" alt="" width="56" height="56" />
         <h1>Almost in</h1>
-        <p>
-          {account.email ? `You're signed in as ${account.email}. ` : ""}An admin has to approve
-          your account before you can see the portal.
-          {PENDING_NOTES[session.decision] ? ` ${PENDING_NOTES[session.decision]}` : ""}
-        </p>
+        {account.email && <p>You're signed in as {account.email}.</p>}
         <InviteNote invite={invite} />
         {token && session.features?.googleClientId && (
           <GoogleSignIn clientId={session.features.googleClientId} onCredential={onCredential} />
         )}
-        <label className="portal-field">
-          Tell the admins who you are
-          <textarea
-            rows={4}
-            maxLength={500}
-            placeholder="Your name, pledge class and year"
-            value={note}
-            onChange={(e) => {
-              setNote(e.target.value);
-              setStatus("");
-            }}
-          />
-        </label>
-        <p className="portal-error" aria-live="polite">
-          {status}
-        </p>
-        <button type="submit" className="portal-button" disabled={waiting}>
-          Send
-        </button>
+        <CodeForm />
+        <p className="portal-or">or wait for an admin</p>
+        <form onSubmit={submit}>
+          <p>
+            No code? An admin can approve your account instead.
+            {PENDING_NOTES[session.decision] ? ` ${PENDING_NOTES[session.decision]}` : ""}
+          </p>
+          <label className="portal-field">
+            Tell the admins who you are
+            <textarea
+              rows={4}
+              maxLength={500}
+              placeholder="Your name, pledge class and year"
+              value={note}
+              onChange={(e) => {
+                setNote(e.target.value);
+                setStatus("");
+              }}
+            />
+          </label>
+          <p className="portal-error" aria-live="polite">
+            {status}
+          </p>
+          <button type="submit" className="portal-button is-outline" disabled={waiting}>
+            Send
+          </button>
+        </form>
         <button type="button" className="portal-link portal-signout" onClick={signOut}>
           Sign out
         </button>
-      </form>
+      </div>
     </main>
   );
 }

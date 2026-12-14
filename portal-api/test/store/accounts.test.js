@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
+import { inviteCodeHash } from "../../lib/auth/inviteCode.js";
 import { minimal, newId, testDatabase } from "./helpers.js";
 
 const db = testDatabase();
@@ -320,6 +321,42 @@ describe("invites", () => {
     expect(taken).toHaveLength(3);
     expect(taken.map((invite) => invite.uses).sort()).toEqual([1, 2, 3]);
     expect(await store.invites.findByTokenHash(fields.tokenHash)).toMatchObject({ uses: 3 });
+  });
+
+  it("keeps only a code's keyed hash, never the code, and none on an admin invite", async () => {
+    const { store } = db;
+    const code = "7KQ2-M9XD";
+    const codeHash = inviteCodeHash("a-session-secret-for-store-tests-0123456789", code);
+    const invite = await store.invites.create(inviteFields({ codeHash }));
+    expect(invite).toMatchObject({ hasCode: true });
+    expect(invite).not.toHaveProperty("codeHash");
+    const { rows } = await db.sql.query("select * from invites where id = $1", [invite.id]);
+    expect(rows[0].code_hash).toBe(codeHash);
+    const row = JSON.stringify(rows[0]);
+    for (const plain of [code, "7KQ2M9XD", "7kq2m9xd"]) expect(row).not.toContain(plain);
+
+    const old = await store.invites.create(inviteFields());
+    expect(old.hasCode).toBe(false);
+    // The table refuses a code on an admin invite even past the store.
+    await expect(
+      db.sql.query("update invites set role = 'admin' where id = $1", [invite.id]),
+    ).rejects.toMatchObject({ constraint: "invites_code_member_only" });
+  });
+
+  it("never over-consumes a code under concurrent use", async () => {
+    const { store } = db;
+    const fields = inviteFields({ maxUses: 2, codeHash: tokenHash() });
+    await store.invites.create(fields);
+    const results = await Promise.all(
+      Array.from({ length: 8 }, () => store.invites.consumeByCode(fields.codeHash)),
+    );
+    expect(
+      results
+        .filter(Boolean)
+        .map((invite) => invite.uses)
+        .sort(),
+    ).toEqual([1, 2]);
+    expect(await store.invites.findByCodeHash(fields.codeHash)).toMatchObject({ uses: 2 });
   });
 
   it("lists newest first", async () => {

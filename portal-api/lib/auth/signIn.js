@@ -114,9 +114,10 @@ async function activateFromRoster(store, account, identity) {
   return { account: updated, decision: "roster" };
 }
 
-async function activateFromInvite(store, account, inviteToken) {
-  const invite = await consumeInvite(store, inviteToken);
-  if (!invite) return null;
+// Lets a pending account in with an invite it has just used up (a link at sign-in, or a code
+// typed afterwards: handlers/auth.js): active with the invite's role, and linked to the
+// invite's person when it names a free one.
+export async function activateWithInvite(store, account, invite) {
   const active = await store.accounts.update(account.id, {
     status: "active",
     role: invite.role,
@@ -124,6 +125,11 @@ async function activateFromInvite(store, account, inviteToken) {
   });
   const linked = await linkIfFree(store, active, invite.personId);
   return { account: linked, decision: "invite", inviteId: invite.id };
+}
+
+async function activateFromInvite(store, account, inviteToken) {
+  const invite = await consumeInvite(store, inviteToken);
+  return invite ? activateWithInvite(store, account, invite) : null;
 }
 
 async function signInExisting(store, existing, identity, inviteToken) {

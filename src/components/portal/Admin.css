@@ -118,6 +118,18 @@
   font-family: ui-monospace, monospace;
   font-size: 0.9rem;
 }
+.portal-admin-copy-field {
+  display: grid;
+  gap: 6px;
+}
+.portal-admin-copy-field .portal-admin-status {
+  margin: 0;
+}
+.portal-admin-copy input.is-code {
+  flex: 0 1 200px;
+  font-size: 1.15rem;
+  letter-spacing: 0.12em;
+}
 .portal-admin-link .portal-link {
   justify-self: start;
 }

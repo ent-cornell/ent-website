@@ -1,5 +1,6 @@
-// Signing in and out: the brother and admin passwords, Google, and invite links.
+// Signing in and out: the brother and admin passwords, Google, invite links and invite codes.
 import { verifyGoogleIdToken } from "../auth/google.js";
+import { inviteCodeHash, normalizeInviteCode } from "../auth/inviteCode.js";
 import { knownBrowserCookie, knownPasswordKind } from "../auth/knownBrowser.js";
 import { verifyPassword } from "../auth/password.js";
 import {
@@ -13,6 +14,8 @@ import {
   RATE_LIMITS,
   beginGoogleSignIn,
   beginLogin,
+  codeAccountKey,
+  codeIpKey,
   inviteCheckKey,
   logGoogleRejection,
   refundGoogleSignIn,
@@ -27,11 +30,15 @@ import {
   passwordStamp,
   sessionEpoch,
 } from "../auth/session.js";
-import { decideSignIn } from "../auth/signIn.js";
+import { activateWithInvite, decideSignIn } from "../auth/signIn.js";
 import {
   accountDisabled,
   badPassword,
+  conflict,
+  forbidden,
   googleNotConfigured,
+  invalid,
+  signInRequired,
   unauthenticated,
 } from "../http/errors.js";
 import { INVITE_TOKEN, sha256Hex } from "../ids.js";
@@ -46,6 +53,11 @@ const GOOGLE_FIELDS = {
 };
 
 const INVITE_FIELDS = { token: { type: "secret", required: true, max: 200 } };
+
+const CODE_FIELDS = { code: { type: "secret", required: true, max: 40 } };
+
+// The one answer to every code that doesn't let the account in, so a guess learns nothing.
+const WRONG_CODE = "That code doesn't work. Check it with whoever sent it.";
 
 async function sessionFor(ctx, { kind, accountId, inviteId, pw }) {
   const settings = await ctx.settings();
@@ -217,5 +229,60 @@ export async function checkInvite(ctx) {
       pledgeClass: invite.pledgeClass ?? null,
       expiresAt: invite.expiresAt,
     },
+  };
+}
+
+// Only a pending Google account types a code: the passwords sign in with Google first, and an
+// active account is already in. A disabled account counts as signed out before this runs.
+function pendingAccount(principal) {
+  if (principal.kind === "password") throw signInRequired();
+  if (principal.kind !== "account") throw forbidden("Sign in with Google to use a code.");
+  if (principal.status !== "pending") throw conflict("Your account is already approved.");
+  return principal.account;
+}
+
+// Why a code didn't work, for the audit log only: the answer is the same every time.
+async function codeProblem(ctx, codeHash) {
+  if (!codeHash) return "malformed";
+  const invite = await ctx.store.invites.findByCodeHash(codeHash);
+  return inviteProblem(invite, ctx.now()) ?? "used_up";
+}
+
+// POST /auth/code { code }: a pending Google account types the code of a member invite and is
+// let in at once, exactly as if it had opened the invite's link and signed in: a use is taken,
+// the account is linked to the invite's person when it names a free one, and the new session
+// carries the invite so a new profile starts in its pledge class. Every code that doesn't work
+// (unknown, expired, revoked, used up or not a code at all) gets the same 400. Tries count
+// against the account (5 per 15 minutes) and failures against the address (20 an hour). The
+// audit log records each try without the code.
+export async function redeemCode(ctx) {
+  const account = pendingAccount(ctx.principal);
+  const { code } = validateBody(CODE_FIELDS, ctx.body);
+  const ipAttempt = await takeAttempt(ctx.store, codeIpKey(ctx.ipHash), RATE_LIMITS.codePerIp);
+  await takeAttempt(ctx.store, codeAccountKey(account.id), RATE_LIMITS.codePerAccount);
+  const normalized = normalizeInviteCode(code);
+  const codeHash = normalized ? inviteCodeHash(ctx.config.sessionSecret, normalized) : null;
+  const invite = codeHash ? await ctx.store.invites.consumeByCode(codeHash) : null;
+  if (!invite) {
+    const reason = await codeProblem(ctx, codeHash);
+    await ctx.audit("auth.code", { details: { result: "failed", reason } });
+    throw invalid(WRONG_CODE, { code: "doesn't work" });
+  }
+  await ctx.store.rateLimit.refund(codeIpKey(ctx.ipHash), ipAttempt.window);
+  const { account: activated, inviteId } = await activateWithInvite(ctx.store, account, invite);
+  const { account: current, person } = await withLinkedPerson(ctx.store, activated);
+  const { payload, cookie } = await sessionFor(ctx, {
+    kind: "account",
+    accountId: current.id,
+    inviteId,
+  });
+  const principal = accountPrincipal(current, person, payload);
+  await ctx.audit("auth.code", {
+    principal,
+    details: { result: "redeemed", inviteId, personId: current.personId ?? null },
+  });
+  return {
+    body: { ...(await sessionBody(ctx, principal)), decision: "invite" },
+    cookies: [cookie],
   };
 }

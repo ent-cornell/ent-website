@@ -3,6 +3,7 @@
 import { rateLimited } from "../http/errors.js";
 
 const FIFTEEN_MINUTES = 15 * 60;
+const ONE_HOUR = 60 * 60;
 const ONE_DAY = 24 * 60 * 60;
 
 export const RATE_LIMITS = {
@@ -17,6 +18,11 @@ export const RATE_LIMITS = {
   // Rejected Google tokens: only the first of each window is written to the audit log.
   googleRejectionsLogged: { windowSeconds: FIFTEEN_MINUTES, max: 1 },
   inviteCheckPerIp: { windowSeconds: FIFTEEN_MINUTES, max: 30 },
+  // Invite codes typed by pending accounts: every try counts against the account, and the
+  // tries that don't work against the address, so a chapter typing one code on one network
+  // isn't blocked but nobody can guess through many accounts from one place.
+  codePerAccount: { windowSeconds: FIFTEEN_MINUTES, max: 5 },
+  codePerIp: { windowSeconds: ONE_HOUR, max: 20 },
   requestNotesPerAccount: { windowSeconds: ONE_DAY, max: 5 },
   // A member's changes to their own email or NetID, which a hidden member's can refuse (see
   // limitUniqueChanges in handlers/records.js).
@@ -29,6 +35,8 @@ const loginAttemptsKey = (ipHash) => `login:any:${ipHash}`;
 const LOGIN_GLOBAL_KEY = "login:global";
 const googleKey = (ipHash) => `google:ip:${ipHash}`;
 export const inviteCheckKey = (ipHash) => `invite:ip:${ipHash}`;
+export const codeAccountKey = (accountId) => `code:account:${accountId}`;
+export const codeIpKey = (ipHash) => `code:ip:${ipHash}`;
 
 // Counts one attempt and throws 429 (with Retry-After) once the window's limit is passed. The
 // result's `window` is what refunding this attempt takes.

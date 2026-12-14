@@ -17,7 +17,14 @@ import {
   listDeleted,
   saveSettings,
 } from "./handlers/admin.js";
-import { checkInvite, getSession, googleSignIn, login, logout } from "./handlers/auth.js";
+import {
+  checkInvite,
+  getSession,
+  googleSignIn,
+  login,
+  logout,
+  redeemCode,
+} from "./handlers/auth.js";
 import { runBackup } from "./handlers/backup.js";
 import { getBootstrap } from "./handlers/bootstrap.js";
 import { getHealth } from "./handlers/health.js";
@@ -105,6 +112,8 @@ export const ROUTES = compileRoutes([
     session: false,
     ...json,
   },
+  // A pending account types an invite code; the handler turns away everyone else.
+  { method: "POST", path: "auth/code", handler: redeemCode, access: "session", ...json },
 
   { method: "GET", path: "me", handler: getMe, access: "session" },
   { method: "POST", path: "me/profile", handler: createProfile, access: "write", ...json },

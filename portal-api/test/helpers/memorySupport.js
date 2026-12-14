@@ -205,6 +205,7 @@ function accountMethods(state) {
 
 const INVITE_CREATABLE = new Set([
   "tokenHash",
+  "codeHash",
   "label",
   "pledgeClass",
   "personId",
@@ -221,13 +222,27 @@ function inviteValues(fields) {
   if (typeof tokenHash !== "string" || !TOKEN_HASH.test(tokenHash)) {
     throw invalid("tokenHash is the sha256 hex of the token.", { field: "tokenHash" });
   }
+  const codeHash = fields.codeHash ?? null;
+  if (codeHash !== null) {
+    if (typeof codeHash !== "string" || !TOKEN_HASH.test(codeHash)) {
+      throw invalid("codeHash is the keyed hash of the code.", { field: "codeHash" });
+    }
+    if (role !== "member") throw invalid("Only a member invite has a code.", { field: "codeHash" });
+  }
   if (typeof label !== "string" || label.trim() === "") {
     throw invalid("An invite needs a label.", { field: "label" });
   }
   if (!Number.isInteger(maxUses)) throw invalid("maxUses is a whole number.", { field: "maxUses" });
   const expiresAt = toDate(fields.expiresAt);
   if (!expiresAt) throw invalid("expiresAt is a date.", { field: "expiresAt" });
-  const values = { tokenHash, label, role, maxUses, expiresAt: expiresAt.toISOString() };
+  const values = {
+    tokenHash,
+    codeHash,
+    label,
+    role,
+    maxUses,
+    expiresAt: expiresAt.toISOString(),
+  };
   for (const key of ["pledgeClass", "personId", "createdBy", "createdByAccountId"]) {
     const value = optionalString(fields[key]);
     if (value === undefined) throw invalid(`${key} has the wrong type.`, { field: key });
@@ -258,11 +273,22 @@ function inviteMethods(state) {
       createdByAccountId: invite.createdByAccountId,
       createdAt: invite.createdAt,
       revokedAt: invite.revokedAt,
+      hasCode: invite.codeHash !== null,
       valid,
     };
   }
 
   const byToken = (hash) => [...invites.values()].find((invite) => invite.tokenHash === hash);
+  const byCode = (hash) =>
+    hash ? [...invites.values()].find((invite) => invite.codeHash === hash) : undefined;
+
+  // Check and increment with no await in between, like the single UPDATE … WHERE
+  // uses < max_uses RETURNING: concurrent uses can't pass maxUses.
+  function takeUse(invite) {
+    if (!invite || !output(invite).valid) return null;
+    invite.uses += 1;
+    return output(invite);
+  }
 
   return {
     async create(fields = {}) {
@@ -279,6 +305,7 @@ function inviteMethods(state) {
         throw invalid("A value is out of range.", { field: "role" });
       }
       if (byToken(values.tokenHash)) throw taken("tokenHash");
+      if (byCode(values.codeHash)) throw taken("codeHash");
       if (values.createdByAccountId && !accounts.has(values.createdByAccountId)) {
         throw new StoreError("invalid_ref", "A linked record does not exist.", {
           field: "createdByAccountId",
@@ -301,13 +328,17 @@ function inviteMethods(state) {
       return invite ? output(invite) : null;
     },
 
-    // Check and increment with no await in between, like the single UPDATE … WHERE
-    // uses < max_uses RETURNING: concurrent uses can't pass maxUses.
+    async findByCodeHash(hash) {
+      const invite = byCode(hash);
+      return invite ? output(invite) : null;
+    },
+
     async consume(hash) {
-      const invite = byToken(hash);
-      if (!invite || !output(invite).valid) return null;
-      invite.uses += 1;
-      return output(invite);
+      return takeUse(byToken(hash));
+    },
+
+    async consumeByCode(hash) {
+      return takeUse(byCode(hash));
     },
 
     async list() {
