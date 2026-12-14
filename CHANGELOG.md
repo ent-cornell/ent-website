@@ -473,6 +473,9 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
   that a backup taken between a migration and its deploy leaves out the new fields (take a fresh
   export right after the deploy), and that a rollback to code from before migration 0011 can't
   import a newer backup as it is.
+- Three venture card images read better on their tiles: Oatful's has no stray icon in its corner,
+  Teks's shoe has room around it in the cards' 3:2 shape, and The Outdoor Wholesaler's logo sits on
+  its green with room on each side instead of a round badge cut close.
 - The Account page's card section points to Photo when the member has none, and picking a new
   photo for a card that is on entcornell.com says that saving it takes the card off until an
   admin approves it. Admin, entcornell.com shows each waiting brother's photo larger and with
