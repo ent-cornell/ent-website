@@ -156,7 +156,7 @@ or history entry carries it; a brother already reading with the password gets th
 Google button at the top of the portal. Every API call is sent with `referrerPolicy:
 "strict-origin"`. The session is an HttpOnly cookie, so the site never keeps a password or
 session token. Every password field in the portal (the sign-in and the Admin page's two new
-password fields) has an eye button, "Show password" or "Hide password" with `aria-pressed`
+password fields) has an eye button, named "Show password" with `aria-pressed` for its state
 (`PasswordInput.jsx`), that switches the field between hidden and shown text, keeps focus and
 the cursor where they were, and hides it again after a sign-in or a save.
 Every call goes through `src/components/portal/api.js`, and `PortalContext.jsx` loads the

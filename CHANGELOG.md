@@ -48,9 +48,9 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
   unlinks and disables the old one in one transaction, audited as `account.move`. The portal
   API README has a new "When a member loses their Google account" section.
 - A show and hide button on every password field in the portal: the sign-in and the Admin
-  page's two new password fields. An eye button named "Show password" or "Hide password", with
-  `aria-pressed`, switches the field between hidden and shown text, keeps focus and the cursor
-  where they were, and hides it again after a sign-in or a save.
+  page's two new password fields. An eye button named "Show password", with
+  `aria-pressed` for its state, switches the field between hidden and shown text, keeps focus
+  and the cursor where they were, and hides it again after a sign-in or a save.
 
 - Invite codes, so members get in without waiting for an admin. Every member invite now also
   has an 8-character code from Crockford's base32 (no I, L, O or U), shown once as `XXXX-XXXX`

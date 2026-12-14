@@ -390,7 +390,7 @@ describe("Admin tools", () => {
     await user.type(second, "new-made-up-pass");
     await user.click(showSecond);
     expect(second).toHaveAttribute("type", "text");
-    expect(screen.getAllByRole("button", { name: "Hide password" })).toHaveLength(2);
+    expect(screen.getAllByRole("button", { name: "Show password", pressed: true })).toHaveLength(2);
     await user.click(screen.getByRole("button", { name: "Change password" }));
     expect(await screen.findByText(/Share the new brother password/)).toBeInTheDocument();
     expect(first).toHaveAttribute("type", "password");

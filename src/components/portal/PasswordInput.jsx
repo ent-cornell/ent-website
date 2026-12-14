@@ -71,7 +71,7 @@ export default function PasswordInput({ label, shown, onShownChange, ...input })
           type="button"
           className="portal-password-toggle"
           aria-pressed={shown}
-          aria-label={shown ? "Hide password" : "Show password"}
+          aria-label="Show password"
           aria-controls={id}
           // A click leaves focus in the input, where the typing goes on.
           onMouseDown={(e) => e.preventDefault()}

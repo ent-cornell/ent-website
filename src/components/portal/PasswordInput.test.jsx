@@ -43,7 +43,9 @@ describe("PasswordInput", () => {
     expect(input).toHaveAttribute("type", "text");
     expect(input).toHaveFocus();
     expect([input.selectionStart, input.selectionEnd]).toEqual([2, 4]);
-    expect(button).toHaveAccessibleName("Hide password");
+    // One name with a pressed state, so a screen reader hears "Show password, pressed" and never
+    // a name that says the opposite of the state.
+    expect(button).toHaveAccessibleName("Show password");
     expect(button).toHaveAttribute("aria-pressed", "true");
     // Typing goes on where the cursor was.
     await user.keyboard("X");
