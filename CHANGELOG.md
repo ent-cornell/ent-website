@@ -12,8 +12,8 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
   the page that lists it, with the form filled in. A save sends only the fields that changed,
   with the record's version, and shows the API's problems under each field; when someone else
   saved first, the form loads the newest version, keeps what was typed and saves only those
-  changes again. Admins get a Delete button under each edit form that asks first and says Admin,
-  Deleted restores it. Members also set and change their own photo on the Account page, with a
+  changes again. Admins get a Delete button under each edit form, the venture form included,
+  that asks first and says Admin, Deleted restores it. Members also set and change their own photo on the Account page, with a
   preview before it is saved.
 - The member portal signs in through the portal API: Google sign-in for members, with invite
   links and a waiting screen for new accounts, and the brother password for reading. New pages

@@ -141,8 +141,8 @@ Members edit professionals, interactions and resources from the pages that list 
 their own photo on the Account page. An edit sends only the fields that changed, with the
 record's version in `If-Match`: when someone else saved first, the page loads the newest
 version, keeps what was typed and saves only those changes again. Admins also see a Delete
-button under each edit form (`DeleteRecord.jsx`), which asks first. Deletes are soft: Admin,
-Deleted restores them.
+button under each edit form, the venture form included (`DeleteRecord.jsx`), which asks first.
+Deletes are soft: Admin, Deleted restores them.
 
 `/studentVentures` shows the static list in `src/components/StudentVenturesData.js` at once,
 then reads the portal's public feed (`GET /api/portal/public/ventures`, no session): the

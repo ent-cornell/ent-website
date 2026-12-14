@@ -271,6 +271,10 @@ export default function Ventures() {
             if (editing === "new") addRef.current?.focus();
             setEditing(null);
           }}
+          onDeleted={() => {
+            addRef.current?.focus();
+            setEditing(null);
+          }}
         />
       )}
     </>

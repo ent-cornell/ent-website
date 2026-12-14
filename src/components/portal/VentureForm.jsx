@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { api, photoUrl } from "./api";
+import DeleteRecord from "./DeleteRecord";
 import { usePortal } from "./PortalContext";
 import { programName, sectorsOf, statusOf } from "./ventureFilters";
 import {
@@ -300,7 +301,7 @@ const FIELD_HINT = {
 };
 
 /** Adds a venture, or edits one, in a panel over the page. */
-export default function VentureForm({ venture, onClose }) {
+export default function VentureForm({ venture, onClose, onDeleted = onClose }) {
   const { me, reload } = usePortal();
   const ref = useRef(null);
   // What the venture looked like when the form opened: an edit sends only what changed since.
@@ -598,6 +599,14 @@ export default function VentureForm({ venture, onClose }) {
             Cancel
           </button>
         </div>
+        {venture && (
+          <DeleteRecord
+            collection="ventures"
+            id={venture.id}
+            label={venture.name}
+            onDeleted={onDeleted}
+          />
+        )}
       </form>
     </dialog>
   );

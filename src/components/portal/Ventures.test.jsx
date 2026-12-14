@@ -20,6 +20,7 @@ const MEMBER = {
   role: "member",
   account: { id: "a_testaccount", name: "Pat Example", personId: "p_patexample", status: "active" },
 };
+const ADMIN = { ...MEMBER, role: "admin", account: { ...MEMBER.account, role: "admin" } };
 const person = (id, name) => ({ id, name, status: "active", version: 1 });
 const BOOTSTRAP = {
   people: [person("p_patexample", "Pat Example"), person("p_samexample", "Sam Sample")],
@@ -301,5 +302,39 @@ describe("Ventures page", () => {
     expect(JSON.parse(calls(fetch, "PATCH ventures/v_brightpth0")[0][1].body)).toEqual({
       logo: "upload:abcdefghijklmnopqrstuv",
     });
+  });
+  it("lets only an admin delete a venture from its edit form, after asking", async () => {
+    let ventures = BOOTSTRAP.ventures;
+    const { user, fetch } = open("/portal/ventures", ADMIN, {
+      "GET bootstrap": () => ({ ...BOOTSTRAP, ventures }),
+      "DELETE ventures/v_brightpth0": () => {
+        ventures = ventures.filter((venture) => venture.id !== "v_brightpth0");
+        return { ok: true };
+      },
+    });
+    await user.click(await screen.findByRole("button", { name: "Add your venture" }));
+    const added = screen.getByRole("dialog", { name: "Add your venture" });
+    expect(within(added).queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
+    await user.click(within(added).getByRole("button", { name: "Cancel" }));
+
+    await user.click(screen.getByRole("button", { name: "Edit Brightpath" }));
+    const form = screen.getByRole("dialog", { name: "Edit Brightpath" });
+    await user.click(within(form).getByRole("button", { name: "Delete" }));
+    const question = within(form).getByRole("group", {
+      name: "Delete Brightpath? An admin can restore it from Admin, Deleted.",
+    });
+    await user.click(within(question).getByRole("button", { name: "Yes, delete" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(shownVentures()).toEqual(["Ledgerly"]);
+    expect(screen.getByRole("button", { name: "Add your venture" })).toHaveFocus();
+    expect(calls(fetch, "DELETE ventures/v_brightpth0")).toHaveLength(1);
+  });
+
+  it("shows no Delete button to a member editing a venture", async () => {
+    const { user } = open("/portal/ventures", MEMBER);
+    await user.click(await screen.findByRole("button", { name: "Edit Brightpath" }));
+    const form = screen.getByRole("dialog", { name: "Edit Brightpath" });
+    expect(within(form).queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
   });
 });
