@@ -173,6 +173,17 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 
 ### Changed
 
+- The ventures filters open in a popup on both ventures pages, so the list keeps the page. On
+  `/studentVentures` the row of sector buttons gives way to a search box (names, one-liners,
+  founders), a Filters button with how many are on and chips for the filters that are on, each
+  removable. The popup (a panel under the button, a sheet from the bottom on phones) has sectors,
+  several at once, status, program, hiring when the ventures carry them, and a sort (the page's
+  usual order, most recent by founded year, A to Z), with Clear all and "Show N ventures". The
+  choices stay in the address as in the portal (`?sector=`, `?status=`, `?program=`,
+  `?hiring=1`, `?sort=`, `?q=`), and the page reads status, founded year, programs and hiring from
+  the portal's feed. The portal's Ventures page moves its Filter panel and sort into the same
+  popup, with chips under the search, and keeps its address parameters. Escape, a click outside,
+  × and "Show N ventures" close it, and focus goes back to the Filters button.
 - The ENT logo in the navbar links to the home page on every page, the home page's see-through
   header included, with a visible keyboard focus; it closes the phone menu and, on the home page,
   goes back to the top.

@@ -1,6 +1,6 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import StudentVentures from "./StudentVentures";
 import { feedVentures } from "./studentVenturesFeed";
@@ -56,6 +56,23 @@ const FEED = [
   },
 ];
 
+// The feed with what the filters read: status, founded year, programs and hiring.
+const RICH_FEED = [
+  { ...FEED[0], foundedYear: null, programs: ["eLab"], hiring: true },
+  { ...FEED[1], status: "active", foundedYear: 2024, programs: ["pre-elab"] },
+  {
+    id: "v_brightpth0",
+    name: "Brightpath",
+    tagline: "Study plans that adapt.",
+    sectors: ["AI", "Education"],
+    status: "acquired",
+    foundedYear: 2025,
+    programs: ["eLab"],
+    hiring: true,
+    founders: ["Pat Example"],
+  },
+];
+
 const json = (body, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
@@ -64,12 +81,19 @@ const shown = () =>
 const card = (title) =>
   document.querySelector(`[aria-label="Read more about ${title}"]`).parentNode;
 
-function open(answer) {
+// The page's address, as the filters left it.
+function Address() {
+  return <output data-testid="address">{useLocation().search}</output>;
+}
+const address = () => screen.getByTestId("address").textContent;
+
+function open(answer, path = "/studentVentures") {
   const fetch = vi.fn(async () => (typeof answer === "function" ? answer() : answer));
   vi.stubGlobal("fetch", fetch);
   render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[path]}>
       <StudentVentures />
+      <Address />
     </MemoryRouter>,
   );
   return { fetch, user: userEvent.setup() };
@@ -144,17 +168,184 @@ describe("Student Ventures page", () => {
     );
   });
 
-  it("filters the feed's ventures by sector", async () => {
+  it("opens its filters in a popup, with focus inside, and closes on Escape", async () => {
     const { user } = open(json({ ventures: FEED }));
     await waitFor(() => expect(shown()).toEqual(["Tide&Table", "Greenloop"]));
-    const filters = screen.getAllByRole("button", { pressed: false }).map((b) => b.textContent);
-    // Only the feed's sectors: the static entries' Fintech, Hospitality and Media are gone.
-    expect(filters).toEqual(["Climate"]);
+    // No row of sector buttons on the page: a search box and one Filters button.
+    expect(screen.getByRole("searchbox", { name: "Search ventures" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Climate" })).not.toBeInTheDocument();
+    const toggle = screen.getByRole("button", { name: "Filters" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
 
-    await user.click(screen.getByRole("button", { name: "Climate" }));
+    await user.click(toggle);
+    const popup = screen.getByRole("dialog", { name: "Filters" });
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(popup).toHaveFocus();
+    // Only what the feed's ventures carry: the static entries' Fintech and Hospitality are gone.
+    expect(
+      within(within(popup).getByRole("group", { name: "Sectors" }))
+        .getAllByRole("button")
+        .map((b) => b.textContent),
+    ).toEqual(["Climate"]);
+    expect(
+      within(within(popup).getByRole("group", { name: "Status" }))
+        .getAllByRole("button")
+        .map((b) => b.textContent),
+    ).toEqual(["Active"]);
+    expect(within(popup).queryByRole("group", { name: "Program" })).not.toBeInTheDocument();
+    expect(within(popup).queryByRole("group", { name: "Hiring" })).not.toBeInTheDocument();
+
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog", { name: "Filters" })).not.toBeInTheDocument();
+    expect(toggle).toHaveFocus();
+
+    await user.click(toggle);
+    await user.click(screen.getByRole("button", { name: "Close filters" }));
+    expect(screen.queryByRole("dialog", { name: "Filters" })).not.toBeInTheDocument();
+    expect(toggle).toHaveFocus();
+
+    // A click outside closes it, and so does the button that opened it.
+    await user.click(toggle);
+    await user.click(screen.getByRole("heading", { level: 1 }));
+    expect(screen.queryByRole("dialog", { name: "Filters" })).not.toBeInTheDocument();
+    await user.click(toggle);
+    await user.click(toggle);
+    expect(screen.queryByRole("dialog", { name: "Filters" })).not.toBeInTheDocument();
+  });
+
+  it("filters by sector, status, program and hiring, and keeps them in the address", async () => {
+    const { user } = open(json({ ventures: RICH_FEED }));
+    await waitFor(() => expect(shown()).toEqual(["Tide&Table", "Greenloop", "Brightpath"]));
+    await user.click(screen.getByRole("button", { name: "Filters" }));
+    const popup = screen.getByRole("dialog", { name: "Filters" });
+    const group = (name) => within(popup).getByRole("group", { name });
+    const pick = (name, choice) =>
+      user.click(within(group(name)).getByRole("button", { name: choice }));
+
+    // Several sectors at once: a venture shows under any of them.
+    await pick("Sectors", "Climate");
     expect(shown()).toEqual(["Greenloop"]);
-    await user.click(screen.getByRole("button", { name: "All" }));
-    expect(shown()).toHaveLength(2);
+    await pick("Sectors", "AI");
+    expect(shown()).toEqual(["Greenloop", "Brightpath"]);
+    expect(address()).toBe("?sector=Climate&sector=AI");
+    expect(within(popup).getByRole("button", { name: "Show 2 ventures" })).toBeInTheDocument();
+
+    await pick("Status", "Acquired");
+    expect(shown()).toEqual(["Brightpath"]);
+    expect(within(popup).getByRole("button", { name: "Show 1 venture" })).toBeInTheDocument();
+    await pick("Status", "Acquired");
+    expect(shown()).toEqual(["Greenloop", "Brightpath"]);
+
+    // Programs are the tags the ventures carry, eLab first.
+    expect(
+      within(group("Program"))
+        .getAllByRole("button")
+        .map((b) => b.textContent),
+    ).toEqual(["eLab", "Pre-eLab"]);
+    await pick("Program", "Pre-eLab");
+    expect(shown()).toEqual(["Greenloop"]);
+    await pick("Hiring", "Hiring now");
+    expect(shown()).toEqual([]);
+    expect(screen.getByText("No venture matches these filters.")).toBeInTheDocument();
+    expect(address()).toBe("?sector=Climate&sector=AI&program=Pre-eLab&hiring=1");
+    expect(screen.getByRole("button", { name: "Filters, 4 on" })).toBeInTheDocument();
+
+    await user.click(within(popup).getByRole("button", { name: "Clear all" }));
+    expect(address()).toBe("");
+    expect(shown()).toEqual(["Tide&Table", "Greenloop", "Brightpath"]);
+    expect(within(popup).getByRole("button", { name: "Clear all" })).toBeDisabled();
+    await pick("Hiring", "Hiring now");
+    expect(shown()).toEqual(["Tide&Table", "Brightpath"]);
+
+    await user.click(within(popup).getByRole("button", { name: "Show 2 ventures" }));
+    expect(screen.queryByRole("dialog", { name: "Filters" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Filters, 1 on" })).toHaveFocus();
+  });
+
+  it("sorts in the page's order, then by founded year, then A to Z", async () => {
+    const { user } = open(json({ ventures: RICH_FEED }));
+    await waitFor(() => expect(shown()).toEqual(["Tide&Table", "Greenloop", "Brightpath"]));
+    await user.click(screen.getByRole("button", { name: "Filters" }));
+    const sorts = within(screen.getByRole("group", { name: "Sort by" }));
+    expect(sorts.getAllByRole("button").map((b) => b.textContent)).toEqual([
+      "Featured",
+      "Most recent",
+      "A to Z",
+    ]);
+    expect(sorts.getByRole("button", { name: "Featured" })).toHaveAttribute("aria-pressed", "true");
+
+    // Tide&Table has no year, so it comes last.
+    await user.click(sorts.getByRole("button", { name: "Most recent" }));
+    expect(shown()).toEqual(["Brightpath", "Greenloop", "Tide&Table"]);
+    expect(address()).toBe("?sort=recent");
+    await user.click(sorts.getByRole("button", { name: "A to Z" }));
+    expect(shown()).toEqual(["Brightpath", "Greenloop", "Tide&Table"]);
+    expect(address()).toBe("?sort=name");
+    await user.click(sorts.getByRole("button", { name: "Featured" }));
+    expect(shown()).toEqual(["Tide&Table", "Greenloop", "Brightpath"]);
+    expect(address()).toBe("");
+  });
+
+  it("reads its filters from a shared address and removes them chip by chip", async () => {
+    const { user } = open(
+      json({ ventures: RICH_FEED }),
+      "/studentVentures?sector=AI&hiring=1&sort=name&q=brigh",
+    );
+    await waitFor(() => expect(shown()).toEqual(["Brightpath"]));
+    expect(screen.getByRole("searchbox", { name: "Search ventures" })).toHaveValue("brigh");
+    expect(screen.getByRole("button", { name: "Filters, 2 on" })).toBeInTheDocument();
+    const chips = screen.getByRole("list", { name: "Filters on" });
+    expect(
+      within(chips)
+        .getAllByRole("button")
+        .map((b) => b.getAttribute("aria-label") ?? b.textContent),
+    ).toEqual(["Remove AI", "Remove Hiring now", "Remove Sort: A to Z", "Clear all"]);
+
+    await user.click(within(chips).getByRole("button", { name: "Remove Hiring now" }));
+    expect(address()).toBe("?q=brigh&sector=AI&sort=name");
+    await user.clear(screen.getByRole("searchbox", { name: "Search ventures" }));
+    expect(address()).toBe("?sector=AI&sort=name");
+    await user.click(screen.getByRole("button", { name: "Remove AI" }));
+    expect(shown()).toEqual(["Brightpath", "Greenloop", "Tide&Table"]);
+    await user.click(screen.getByRole("button", { name: "Remove Sort: A to Z" }));
+    expect(address()).toBe("");
+    expect(screen.queryByRole("list", { name: "Filters on" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Filters" })).toBeInTheDocument();
+  });
+
+  it("searches names, one-liners and founders", async () => {
+    const { user } = open(json({ ventures: RICH_FEED }));
+    await waitFor(() => expect(shown()).toHaveLength(3));
+    const search = screen.getByRole("searchbox", { name: "Search ventures" });
+    await user.type(search, "riley");
+    expect(shown()).toEqual(["Tide&Table"]);
+    await user.clear(search);
+    await user.type(search, "compost");
+    expect(shown()).toEqual(["Greenloop"]);
+    expect(address()).toBe("?q=compost");
+  });
+
+  it("filters and searches the static list when the portal can't be reached", async () => {
+    const { user } = open(() => Promise.reject(new TypeError("offline")));
+    await act(async () => {});
+    expect(shown()).toEqual(["Ledgerly", "Tide & Table"]);
+    await user.click(screen.getByRole("button", { name: "Filters" }));
+    const popup = screen.getByRole("dialog", { name: "Filters" });
+    // The static list has sectors but no status, program or hiring.
+    expect(
+      within(within(popup).getByRole("group", { name: "Sectors" }))
+        .getAllByRole("button")
+        .map((b) => b.textContent),
+    ).toEqual(["Fintech", "Hospitality", "Media"]);
+    expect(within(popup).queryByRole("group", { name: "Status" })).not.toBeInTheDocument();
+    await user.click(within(popup).getByRole("button", { name: "Media" }));
+    expect(shown()).toEqual(["Tide & Table"]);
+    await user.click(within(popup).getByRole("button", { name: "A to Z" }));
+    await user.click(within(popup).getByRole("button", { name: "Media" }));
+    expect(shown()).toEqual(["Ledgerly", "Tide & Table"]);
+    await user.keyboard("{Escape}");
+    await user.type(screen.getByRole("searchbox", { name: "Search ventures" }), "sam");
+    expect(shown()).toEqual(["Tide & Table"]);
   });
 
   it("opens a venture as a modal dialog, with focus inside, and gives focus back", async () => {
@@ -245,6 +436,32 @@ describe("feedVentures", () => {
       founder: "Pat Example & Sam Sample",
       sectors: ["Fintech", "B2B"],
     });
+  });
+
+  it("keeps what the filters read, and drops values the feed should never send", () => {
+    const [good, odd] = feedVentures(
+      [],
+      [
+        {
+          name: "Brightpath",
+          status: "acquired",
+          foundedYear: 2025,
+          programs: ["eLab", " ", "Pre-eLab"],
+          hiring: true,
+        },
+        { name: "Oddity", status: "sold", foundedYear: "2025", programs: "eLab", hiring: "yes" },
+      ],
+    );
+    expect(good).toMatchObject({
+      status: "acquired",
+      foundedYear: 2025,
+      programs: ["eLab", "Pre-eLab"],
+      hiring: true,
+    });
+    expect(odd.status).toBeUndefined();
+    expect(odd.foundedYear).toBeUndefined();
+    expect(odd.programs).toBeUndefined();
+    expect(odd.hiring).toBeUndefined();
   });
 
   it("drops unsafe links and images, and entries with no name", () => {
