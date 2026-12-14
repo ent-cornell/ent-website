@@ -25,3 +25,30 @@ body {
 code {
   font-family: source-code-pro, Menlo, Monaco, Consolas, "Courier New", monospace;
 }
+
+/* The page for an address no route knows (NotFound in App.jsx). */
+.not-found {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 96px 24px 120px;
+  text-align: center;
+  font-family: "Montserrat", system-ui, sans-serif;
+}
+.not-found h1 {
+  margin: 0 0 12px;
+  font-family: "Kaisei Opti", serif;
+  font-size: clamp(2rem, 5vw, 2.8rem);
+}
+.not-found-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px 24px;
+  font-weight: 600;
+}
+.not-found-links a {
+  color: #6e1010;
+}
+.not-found.is-portal {
+  padding: 48px 0;
+}

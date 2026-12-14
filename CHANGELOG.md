@@ -227,6 +227,13 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 
 ### Fixed
 
+- An address no route knows, such as a mistyped or outdated link, shows "Page not found" with
+  the navbar, the footer and links to Home and Student Ventures instead of a blank page; under
+  `/portal/` it shows inside the portal, with its nav and a link to the directory.
+- Every page opens at its top: one `ScrollToTop` in the layout replaces the scroll calls each
+  page made on its own, and covers pages that had none, such as Privacy and the portal. A link
+  with `#` keeps its spot, and `/recruitment` opened from the event popup still scrolls to the
+  event.
 - The privacy page says what the portal does. It no longer says nothing in the portal is
   public: ventures marked "Show on entcornell.com" are, with their founders' names. It lists the
   Google account ID, the last sign-in time and the approval note, says sign-in records keep a

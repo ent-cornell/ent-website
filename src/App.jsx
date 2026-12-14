@@ -1,6 +1,14 @@
 // App.jsx
-import React, { Suspense, lazy } from "react";
-import { BrowserRouter, Routes, Route, Outlet, Navigate } from "react-router-dom";
+import React, { Suspense, lazy, useLayoutEffect, useRef } from "react";
+import {
+  BrowserRouter,
+  Routes,
+  Route,
+  Outlet,
+  Navigate,
+  Link,
+  useLocation,
+} from "react-router-dom";
 
 import Newsletter from "./components/Newsletter";
 import Brothers from "./components/Brothers";
@@ -33,9 +41,46 @@ const PortalMatch = lazy(() => import("./components/portal/Match"));
 const PortalResources = lazy(() => import("./components/portal/Resources"));
 const PortalAdmin = lazy(() => import("./components/portal/Admin"));
 
+// A new page starts at the top, as after a full load, unless the link names a spot (#id). A
+// layout effect runs before the pages' own effects, so a page that scrolls somewhere itself,
+// such as /recruitment opened from the event popup, still gets there.
+function ScrollToTop() {
+  const { pathname, hash } = useLocation();
+  const shown = useRef(null);
+  useLayoutEffect(() => {
+    if (shown.current === pathname) return;
+    shown.current = pathname;
+    if (!hash) window.scrollTo(0, 0);
+  }, [pathname, hash]);
+  return null;
+}
+
+// Any address no route knows: an old or mistyped link. In the portal it stays in the frame.
+function NotFound({ portal = false }) {
+  // The portal's frame already has a <main>.
+  const Box = portal ? "div" : "main";
+  return (
+    <Box className={portal ? "not-found is-portal" : "not-found"}>
+      <h1>Page not found</h1>
+      <p>This page doesn't exist or has moved.</p>
+      <p className="not-found-links">
+        {portal ? (
+          <Link to="/portal">Member Directory</Link>
+        ) : (
+          <>
+            <Link to="/">Home</Link>
+            <Link to="/studentVentures">Student Ventures</Link>
+          </>
+        )}
+      </p>
+    </Box>
+  );
+}
+
 function Layout() {
   return (
     <>
+      <ScrollToTop />
       <NavBar />
       <Outlet /> {/* child pages render here */}
       <Footer />
@@ -97,7 +142,9 @@ export default function App() {
             <Route path="/portal/admin" element={<PortalAdmin />} />
             {/* Invite links from the API land here; the portal takes the invite out first. */}
             <Route path="/portal/join" element={<Navigate to="/portal" replace />} />
+            <Route path="/portal/*" element={<NotFound portal />} />
           </Route>
+          <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>
     </BrowserRouter>

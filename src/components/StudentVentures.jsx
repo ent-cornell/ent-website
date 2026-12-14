@@ -360,7 +360,6 @@ export default function StudentVentures() {
   const cardRefs = useRef({});
 
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: "smooth" });
     let live = true;
     loadVentures(studentventures).then((merged) => live && merged && setVentures(merged));
     return () => {

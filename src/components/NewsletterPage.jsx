@@ -12,10 +12,6 @@ export default function NewsletterPage() {
   const issue = issues[idx];
   const [fullscreen, setFullscreen] = useState(false);
 
-  useEffect(() => {
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }, []);
-
   // The native modal dialog traps focus, makes the page behind it inert and closes on Escape.
   const fullscreenRef = useRef(null);
   useEffect(() => {

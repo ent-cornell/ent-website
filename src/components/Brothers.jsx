@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React from "react";
 import "./Brothers.css";
 import ApplyNowButton from "./ApplyNowButton";
 import { brotherhood, eboard } from "./BrothersData";
@@ -57,9 +57,6 @@ function MemberCard({
 }
 
 export default function Members() {
-  useEffect(() => {
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }, []);
   return (
     <div className="members-page">
       {/* HERO */}

@@ -125,9 +125,12 @@ flowchart LR
 | `/portal/admin`         | `src/components/portal/Admin.jsx`          | Accounts, invites and settings; admins only                                          |
 | `/portal/join`          | `src/App.jsx`                              | Invite links land here; the portal keeps the invite and redirects to `/portal`       |
 | `/newsletter/:id`       | `src/components/NewsletterPage.jsx`        | One issue, with a full-screen reader                                                 |
+| `/portal/*`             | `src/App.jsx`                              | Any other portal address: "Page not found" inside the portal, with the portal's nav  |
+| `*`                     | `src/App.jsx`                              | Any other address: "Page not found" with the navbar, the footer and links back       |
 
 `/members` redirects to `/brothers`. Every page shares the navbar, the footer and the
-upcoming-event popup, wired in `src/App.jsx`.
+upcoming-event popup, wired in `src/App.jsx`, and opens at its top (`ScrollToTop` there) unless
+its link names a spot with `#`.
 
 The portal signs in through the portal API (`portal-api/`), on the site's own origin under
 `/api/portal`. Brothers read it with the shared brother password. Members sign in with Google

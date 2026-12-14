@@ -152,6 +152,20 @@ afterEach(() => {
   delete window.google;
 });
 
+describe("Portal pages", () => {
+  it("says a portal page doesn't exist, inside the portal", async () => {
+    openSignedIn("/portal/nope");
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Page not found" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "Portal" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Member Directory" })).toHaveAttribute(
+      "href",
+      "/portal",
+    );
+  });
+});
+
 describe("Portal gate", () => {
   it("shows nobody until the password is right", async () => {
     const { user, fetch } = open("/portal", {

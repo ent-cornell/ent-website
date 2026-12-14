@@ -1,12 +1,8 @@
 // Values.jsx
-import React, { useEffect } from "react";
+import React from "react";
 import "./Values.css";
 
 export default function Values() {
-  useEffect(() => {
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }, []);
-
   return (
     <div className="values-page">
       {/* ===== HERO ===== */}

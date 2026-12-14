@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React from "react";
 import { Link } from "react-router-dom";
 import "./Newsletter.css";
 import { issues } from "./NewsletterData";
@@ -6,10 +6,6 @@ import { issues } from "./NewsletterData";
 export default function Newsletter() {
   const latest = issues[0];
   const rest = issues.slice(1);
-
-  useEffect(() => {
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }, []);
 
   return (
     <div className="nl-page">

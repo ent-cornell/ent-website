@@ -1,5 +1,6 @@
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
 import App from "./App";
 
 // Every route and a heading that proves its page rendered, not just the layout.
@@ -36,5 +37,36 @@ describe("App routes", () => {
     render(<App />);
     expect(await screen.findByRole("heading", { level: 1, name: /brothers/i })).toBeInTheDocument();
     expect(window.location.pathname).toBe("/brothers");
+  });
+
+  it.each(["/no-such-page", "/studentventures/old/link"])(
+    "says %s doesn't exist, with the navbar, the footer and a way back",
+    async (path) => {
+      window.history.pushState({}, "", path);
+      render(<App />);
+      const main = await screen.findByRole("main");
+      expect(
+        within(main).getByRole("heading", { level: 1, name: "Page not found" }),
+      ).toBeInTheDocument();
+      expect(within(main).getByRole("link", { name: "Home" })).toHaveAttribute("href", "/");
+      expect(within(main).getByRole("link", { name: "Student Ventures" })).toHaveAttribute(
+        "href",
+        "/studentVentures",
+      );
+      expect(screen.getByRole("navigation", { name: "Footer" })).toBeInTheDocument();
+    },
+  );
+
+  it("opens a page from the footer at its top", async () => {
+    const scrollTo = vi.spyOn(window, "scrollTo");
+    window.history.pushState({}, "", "/SBC");
+    render(<App />);
+    await screen.findByRole("heading", { level: 1, name: /small business collective/i });
+    scrollTo.mockClear();
+    const footer = screen.getByRole("navigation", { name: "Footer" });
+    await userEvent.click(within(footer).getByRole("link", { name: "Privacy" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Privacy" })).toBeInTheDocument();
+    expect(scrollTo).toHaveBeenCalledWith(0, 0);
+    scrollTo.mockRestore();
   });
 });
