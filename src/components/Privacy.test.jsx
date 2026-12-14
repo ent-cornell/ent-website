@@ -20,6 +20,9 @@ describe("Privacy", () => {
     expect(screen.getByText(/a change history/i)).toHaveTextContent("as long as the portal runs");
     expect(screen.getByText(/can't yet erase it completely/i)).toHaveTextContent("35 days");
     expect(screen.getByText(/until you have a profile/i)).toHaveTextContent("author");
+    // It names the portal without a link: the way in is a secret.
+    expect(screen.getByText(/this page is about the member portal/i)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /portal/i })).not.toBeInTheDocument();
     const contact = screen.getByRole("link", { name: "ent.cornell@gmail.com" });
     expect(contact.getAttribute("href")).toMatch(/^mailto:ent\.cornell@gmail\.com/);
   });
@@ -32,5 +35,6 @@ describe("Privacy", () => {
       "href",
       "/privacy",
     );
+    expect(within(footer).queryByRole("link", { name: /portal/i })).not.toBeInTheDocument();
   });
 });

@@ -2,7 +2,12 @@
 // own sorts (studentVenturesFilters.js). They live in the address (?q=, ?sector=, ?program=,
 // ?status=, ?hiring=1, ?sort=), so a filtered list can be shared as a link. The first sort of a
 // list is the default and stays out of the address.
-import { PROGRAM_SUGGESTIONS, VENTURE_SECTORS, VENTURE_STATUSES } from "./ventureOptions";
+import {
+  MAX_PROGRAM_LENGTH,
+  PROGRAM_SUGGESTIONS,
+  VENTURE_SECTORS,
+  VENTURE_STATUSES,
+} from "./ventureOptions";
 
 export const SORTS = [
   { id: "recent", label: "Most recent" },
@@ -53,7 +58,9 @@ export function readFilters(params, sorts = SORTS) {
     // Each sector once, so a hand-written ?sector=AI&sector=AI counts as one filter. A sector or
     // status no venture can have, as in a mistyped address, is left out.
     sectors: [...new Set(params.getAll("sector"))].filter((s) => VENTURE_SECTORS.includes(s)),
-    program: params.get("program") ?? "",
+    // Trimmed, and no longer than a venture's program can be: a hand-written address can hold
+    // anything.
+    program: [...(params.get("program") ?? "").trim()].slice(0, MAX_PROGRAM_LENGTH).join("").trim(),
     status: statusLabel(params.get("status")) ? params.get("status") : "",
     hiring: params.get("hiring") === "1",
     sort: sorts.some((option) => option.id === sort) ? sort : sorts[0].id,

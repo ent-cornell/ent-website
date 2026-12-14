@@ -1,6 +1,8 @@
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, useLocation } from "react-router-dom";
+import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import StudentVentures from "./StudentVentures";
 import { feedVentures } from "./studentVenturesFeed";
@@ -86,6 +88,15 @@ function Address() {
   return <output data-testid="address">{useLocation().search}</output>;
 }
 const address = () => screen.getByTestId("address").textContent;
+// A link to the page with another search, as a shared link or Back would bring.
+function SharedLink() {
+  const navigate = useNavigate();
+  return (
+    <button type="button" onClick={() => navigate("/studentVentures?q=brigh")}>
+      Open a shared link
+    </button>
+  );
+}
 
 function open(answer, path = "/studentVentures") {
   const fetch = vi.fn(async () => (typeof answer === "function" ? answer() : answer));
@@ -94,6 +105,7 @@ function open(answer, path = "/studentVentures") {
     <MemoryRouter initialEntries={[path]}>
       <StudentVentures />
       <Address />
+      <SharedLink />
     </MemoryRouter>,
   );
   return { fetch, user: userEvent.setup() };
@@ -102,6 +114,26 @@ function open(answer, path = "/studentVentures") {
 afterEach(() => {
   vi.unstubAllGlobals();
 });
+
+// A phone query that can change while the popup is open, as when a phone turns. Returns what
+// turns it, which also says how many listeners it has.
+function phoneQuery(matches) {
+  const listeners = new Set();
+  const media = {
+    matches,
+    addEventListener: (type, listener) => listeners.add(listener),
+    removeEventListener: (type, listener) => listeners.delete(listener),
+  };
+  vi.stubGlobal("matchMedia", (query) =>
+    query === "(max-width: 600px)" ? media : { matches: false },
+  );
+  const turn = (next) => {
+    media.matches = next;
+    act(() => listeners.forEach((listener) => listener({ matches: next })));
+  };
+  turn.listening = () => listeners.size;
+  return turn;
+}
 
 describe("Student Ventures data", () => {
   it("gives each venture up to three known sectors and no old category", async () => {
@@ -347,6 +379,87 @@ describe("Student Ventures page", () => {
     vi.restoreAllMocks();
   });
 
+  it("gives the panel room near the bottom of the window, and scrolls the page to show it", async () => {
+    const box = { top: 560, bottom: 980, left: 0, right: 460, width: 460, height: 420 };
+    vi.spyOn(HTMLDialogElement.prototype, "getBoundingClientRect").mockReturnValue(box);
+    const scrolled = vi.spyOn(Element.prototype, "scrollIntoView");
+    const { user } = open(json({ ventures: FEED }));
+    await waitFor(() => expect(shown()).toHaveLength(2));
+    await user.click(screen.getByRole("button", { name: "Filters" }));
+    // Under 200 px left under the button: the panel takes 420 and the page scrolls to it.
+    const popup = screen.getByRole("dialog", { name: "Filters" });
+    expect(popup.style.getPropertyValue("--filter-fit")).toBe("420px");
+    expect(scrolled).toHaveBeenCalledWith({ block: "nearest" });
+    vi.restoreAllMocks();
+  });
+
+  it("keeps the panel's heading clear of the navbar in a short window", async () => {
+    vi.stubGlobal("innerHeight", 400);
+    const navbar = document.body.appendChild(document.createElement("nav"));
+    navbar.className = "navbar";
+    navbar.getBoundingClientRect = () => ({ top: 0, bottom: 72, height: 72 });
+    const box = { top: 300, bottom: 720, left: 0, right: 460, width: 460, height: 420 };
+    vi.spyOn(HTMLDialogElement.prototype, "getBoundingClientRect").mockReturnValue(box);
+    const { user } = open(json({ ventures: FEED }));
+    await waitFor(() => expect(shown()).toHaveLength(2));
+    await user.click(screen.getByRole("button", { name: "Filters" }));
+    const popup = screen.getByRole("dialog", { name: "Filters" });
+    // All the height between the navbar and the bottom of the window, and no more.
+    expect(popup.style.getPropertyValue("--filter-fit")).toBe(`${400 - 72 - 32}px`);
+    expect(popup.style.scrollMarginTop).toBe("88px");
+    navbar.remove();
+    vi.restoreAllMocks();
+  });
+
+  it("follows the phone query while open, as when a phone turns", async () => {
+    const turn = phoneQuery(true);
+    const scrolled = vi.spyOn(Element.prototype, "scrollIntoView");
+    const { user } = open(json({ ventures: FEED }));
+    await waitFor(() => expect(shown()).toHaveLength(2));
+    await user.click(screen.getByRole("button", { name: "Filters" }));
+    const popup = screen.getByRole("dialog", { name: "Filters" });
+    expect(document.documentElement.style.overflow).toBe("hidden");
+    expect(scrolled).not.toHaveBeenCalled();
+    // Landscape: a panel under the button, with the page free to scroll to it.
+    turn(false);
+    expect(document.documentElement.style.overflow).toBe("");
+    expect(popup).not.toHaveAttribute("aria-modal");
+    expect(document.querySelector("[inert]")).toBeNull();
+    expect(scrolled).toHaveBeenCalledWith({ block: "nearest" });
+    turn(true);
+    expect(document.documentElement.style.overflow).toBe("hidden");
+    expect(popup).toHaveAttribute("aria-modal", "true");
+    await user.keyboard("{Escape}");
+    expect(turn.listening()).toBe(0);
+    expect(document.documentElement.style.overflow).toBe("");
+    vi.restoreAllMocks();
+  });
+
+  it("makes the phone sheet modal, with the page behind it inert", async () => {
+    phoneQuery(true);
+    const { user } = open(json({ ventures: FEED }));
+    await waitFor(() => expect(shown()).toHaveLength(2));
+    const toggle = screen.getByRole("button", { name: "Filters" });
+    await user.click(toggle);
+    const popup = screen.getByRole("dialog", { name: "Filters" });
+    expect(popup).toHaveAttribute("aria-modal", "true");
+    const search = screen.getByRole("searchbox", { name: "Search ventures" });
+    expect(search.closest("[inert]")).not.toBeNull();
+    expect(toggle.closest("[inert]")).not.toBeNull();
+    expect(screen.getByTestId("address").closest("[inert]")).not.toBeNull();
+    expect(popup.closest("[inert]")).toBeNull();
+    expect(document.querySelector(".filter-popover-backdrop").closest("[inert]")).toBeNull();
+    await user.click(within(popup).getByRole("button", { name: "Show 2 ventures" }));
+    expect(document.querySelector("[inert]")).toBeNull();
+    expect(toggle).toHaveFocus();
+
+    // On a wide screen the panel stays in place, not modal.
+    phoneQuery(false);
+    await user.click(toggle);
+    expect(screen.getByRole("dialog", { name: "Filters" })).not.toHaveAttribute("aria-modal");
+    expect(document.querySelector("[inert]")).toBeNull();
+  });
+
   it("keeps keyboard focus when a chip or Clear all is used", async () => {
     const { user } = open(
       json({ ventures: RICH_FEED }),
@@ -390,6 +503,68 @@ describe("Student Ventures page", () => {
       fireEvent.change(search, { target: { value: "zz" } });
     });
     expect(address()).toBe("?q=zz");
+  });
+
+  it("counts two quick changes to the same field", async () => {
+    const { user } = open(json({ ventures: RICH_FEED }), "/studentVentures?sector=Climate");
+    await waitFor(() => expect(shown()).toEqual(["Greenloop"]));
+    await user.click(screen.getByRole("button", { name: "Filters, 1 on" }));
+    const sectors = within(screen.getByRole("group", { name: "Sectors" }));
+    // Both in one go, before the page shows the first.
+    act(() => {
+      sectors.getByRole("button", { name: "AI" }).click();
+      sectors.getByRole("button", { name: "Education" }).click();
+    });
+    expect(address()).toBe("?sector=Climate&sector=AI&sector=Education");
+    await user.keyboard("{Escape}");
+    act(() => {
+      screen.getByRole("button", { name: "Remove AI" }).click();
+      screen.getByRole("button", { name: "Remove Education" }).click();
+    });
+    expect(address()).toBe("?sector=Climate");
+  });
+
+  it("trims a hand-written program, drops an empty one and caps a long one", async () => {
+    open(json({ ventures: RICH_FEED }), "/studentVentures?program=%20%20%20");
+    await waitFor(() => expect(shown()).toHaveLength(3));
+    expect(screen.queryByRole("list", { name: "Filters on" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Filters" })).toBeInTheDocument();
+    cleanup();
+
+    open(json({ ventures: RICH_FEED }), `/studentVentures?program=${"Lab".repeat(100)}%20`);
+    await waitFor(() => expect(shown()).toEqual([]));
+    const chip = within(screen.getByRole("list", { name: "Filters on" })).getAllByRole("button")[0];
+    expect(chip).toHaveAccessibleName(`Remove ${"Lab".repeat(20)}`);
+    // And a long chip wraps instead of running off the page.
+    const css = readFileSync(join(import.meta.dirname, "VentureFilters.css"), "utf8");
+    expect(css).toMatch(/\.filter-tag \{[^}]*overflow-wrap: anywhere;/);
+    expect(css).toMatch(/\.filter-tags li \{[^}]*max-width: 100%;/);
+  });
+
+  it("keeps every character typed quickly, and follows the address when it changes", async () => {
+    const { user } = open(json({ ventures: RICH_FEED }), "/studentVentures?q=tide");
+    await waitFor(() => expect(shown()).toEqual(["Tide&Table"]));
+    const search = screen.getByRole("searchbox", { name: "Search ventures" });
+    expect(search).toHaveValue("tide");
+    await user.clear(search);
+    // Keys faster than the address: each one adds to what the box shows.
+    act(() => {
+      for (const key of "compost") {
+        fireEvent.change(search, { target: { value: search.value + key } });
+      }
+    });
+    expect(search).toHaveValue("compost");
+    expect(address()).toBe("?q=compost");
+    expect(shown()).toEqual(["Greenloop"]);
+    // A change elsewhere keeps the search, and the box shows what the address holds.
+    await user.click(screen.getByRole("button", { name: "Filters" }));
+    await user.click(screen.getByRole("button", { name: "Climate" }));
+    expect(address()).toBe("?q=compost&sector=Climate");
+    expect(search).toHaveValue("compost");
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: "Open a shared link" }));
+    expect(address()).toBe("?q=brigh");
+    expect(search).toHaveValue("brigh");
   });
 
   it("leaves out sectors and statuses no venture can have", async () => {

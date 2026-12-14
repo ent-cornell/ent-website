@@ -13,8 +13,14 @@ const NOISE = "ent*#@=~";
 const MARGIN = 4; // room around the drawing for characters that move, in cells
 const REACH = 24; // how far around the pointer the ripple goes, in cells
 const CALM_DOWN_AFTER = 2600; // ms he stays angry after a tap
-const TAPS_TO_PORTAL = 4; // quick taps or clicks in a row that open the member portal
+const TAPS_TO_PORTAL = 4; // quick taps or clicks in a row that start the way into the portal
 const TAP_GAP = 700; // ms allowed between two of them
+// After the taps, one circle traced around his face opens the member portal.
+const FACE = { x: 51, y: 37, radius: 33 }; // his face in the drawing, in cells
+const RING = [0.5, 1.7]; // where the circle may run, in face radii from its center
+const CIRCLE_TIME = 6000; // ms to trace it in
+const OFF_RING_TIME = 500; // ms the pointer may stray from the ring
+const FULL_TURN = 2 * Math.PI * 0.85; // one turn, with some slack
 
 const at = (lines, x, y) => lines[y]?.[x] ?? " ";
 const smileLines = smile.split("\n");
@@ -57,21 +63,84 @@ export default function Portrait() {
   const canvasRef = useRef(null);
   const navigate = useNavigate();
 
-  // Four quick taps on him open the member portal. There is no hint: brothers know.
+  // Four quick taps on him, then one circle around his face with the mouse or a finger, open
+  // the member portal. There is no hint: brothers know.
   useEffect(() => {
     const canvas = canvasRef.current;
     let taps = 0;
     let last = -Infinity;
+    // While armed: when the time runs out, how far the pointer has turned around his face, its
+    // last angle on the ring, and since when it has been off the ring.
+    let armed = null;
+    let timer = 0;
+
+    // Where a pointer is from the center of his face: distance in face radii, and angle.
+    const fromFace = (e) => {
+      const box = canvas.getBoundingClientRect();
+      const x = ((e.clientX - box.left) / box.width) * (COLS + MARGIN) - MARGIN / 2 - FACE.x;
+      const y = ((e.clientY - box.top) / box.height) * (ROWS + MARGIN) - MARGIN / 2 - FACE.y;
+      return { distance: Math.hypot(x, y) / FACE.radius, angle: Math.atan2(y, x) };
+    };
+    const disarm = () => {
+      armed = null;
+      clearTimeout(timer);
+      window.removeEventListener("pointermove", onMove);
+      canvas.style.touchAction = "manipulation";
+    };
+    const onMove = (e) => {
+      const now = Date.now();
+      if (!armed || now > armed.until) {
+        disarm();
+        return;
+      }
+      const { distance, angle } = fromFace(e);
+      if (distance < RING[0] || distance > RING[1]) {
+        // Only once the circle has started: the taps leave the pointer on his face.
+        if (armed.angle === null) return;
+        armed.offSince ??= now;
+        if (now - armed.offSince > OFF_RING_TIME) disarm();
+        return;
+      }
+      armed.offSince = null;
+      if (armed.angle !== null) {
+        let step = angle - armed.angle;
+        if (step > Math.PI) step -= 2 * Math.PI;
+        if (step < -Math.PI) step += 2 * Math.PI;
+        armed.turned += step;
+      }
+      armed.angle = angle;
+      // Either way round.
+      if (Math.abs(armed.turned) >= FULL_TURN) {
+        disarm();
+        navigate("/portal");
+      }
+    };
+    const arm = () => {
+      disarm();
+      armed = { until: Date.now() + CIRCLE_TIME, turned: 0, angle: null, offSince: null };
+      timer = setTimeout(disarm, CIRCLE_TIME);
+      window.addEventListener("pointermove", onMove);
+      // A finger drags the circle: the page must not scroll under it.
+      canvas.style.touchAction = "none";
+    };
+    const onTouchMove = (e) => {
+      if (armed) e.preventDefault();
+    };
     const onClick = () => {
       const now = Date.now();
       taps = now - last <= TAP_GAP ? taps + 1 : 1;
       last = now;
       if (taps < TAPS_TO_PORTAL) return;
       taps = 0;
-      navigate("/portal");
+      arm();
     };
     canvas.addEventListener("click", onClick);
-    return () => canvas.removeEventListener("click", onClick);
+    canvas.addEventListener("touchmove", onTouchMove, { passive: false });
+    return () => {
+      disarm();
+      canvas.removeEventListener("click", onClick);
+      canvas.removeEventListener("touchmove", onTouchMove);
+    };
   }, [navigate]);
 
   useEffect(() => {

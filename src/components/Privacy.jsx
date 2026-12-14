@@ -12,8 +12,8 @@ export default function Privacy() {
         <p className="privacy-eyebrow">Epsilon Nu Tau</p>
         <h1>Privacy</h1>
         <p className="privacy-lead">
-          This page is about the <Link to="/portal">member portal</Link>, where brothers and alumni
-          find each other: what it keeps about you, who sees it and how to change it.
+          This page is about the member portal, where brothers and alumni find each other: what it
+          keeps about you, who sees it and how to change it.
         </p>
 
         <section aria-labelledby="privacy-what">

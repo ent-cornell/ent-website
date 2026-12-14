@@ -132,8 +132,15 @@ flowchart LR
 `/members` redirects to `/brothers`. Every page shares the navbar, the footer and the
 upcoming-event popup, wired in `src/App.jsx`, and opens at its top (`ScrollToTop` there) unless
 its link names a spot with `#`. The ENT logo in the navbar links to the home page (to its top when
-already there) and closes the phone menu. Four quick taps or clicks on the portrait in the home page's recruitment
-section (`src/components/founders/Portrait.jsx`) open `/portal`; `/recruitment` has no portrait.
+already there) and closes the phone menu. No public page links to `/portal`: the way in is the
+portrait in the home page's recruitment section (`src/components/founders/Portrait.jsx`), with
+no hint on the page. Four quick taps or clicks on it, then, within six seconds, one circle traced
+around his face, with the mouse (just moving) or a finger (a drag), open `/portal`. The circle
+counts the angle the pointer turns around the face's center while it stays in a ring around the
+face, in either direction and with some slack; straying off the ring for more than half a second,
+or running out of time, starts over quietly. While it waits for the circle, a drag on the
+portrait doesn't scroll the page. The privacy page names the portal without a link, and
+`/recruitment` has no portrait.
 
 The portal signs in through the portal API (`portal-api/`), on the site's own origin under
 `/api/portal`. Brothers read it with the shared brother password. Members sign in with Google
@@ -148,7 +155,10 @@ sign-in uses it, and takes it out of the address before its first API call, so n
 or history entry carries it; a brother already reading with the password gets the invite and a
 Google button at the top of the portal. Every API call is sent with `referrerPolicy:
 "strict-origin"`. The session is an HttpOnly cookie, so the site never keeps a password or
-session token.
+session token. Every password field in the portal (the sign-in and the Admin page's two new
+password fields) has an eye button, "Show password" or "Hide password" with `aria-pressed`
+(`PasswordInput.jsx`), that switches the field between hidden and shown text, keeps focus and
+the cursor where they were, and hides it again after a sign-in or a save.
 Every call goes through `src/components/portal/api.js`, and `PortalContext.jsx` loads the
 session and the portal's data once for every page.
 
@@ -261,12 +271,19 @@ Both ventures pages, `/studentVentures` and the portal's `/portal/ventures`, fil
 (`src/components/VentureFilters.jsx`). A search box and a Filters button, which shows how many
 filters are on, sit above the list; the filters that are on show under them as small chips, each
 with an × that removes it. The button opens a popup: a panel under it on wide screens, a sheet
-from the bottom on phones (600 px and narrower). Focus moves into it and back to the button when
+from the bottom on phones (600 px and narrower), and it follows that width while open, so turning
+a phone switches between the two. Focus moves into it and back to the button when
 it closes, with Escape, a click outside, × or "Show N ventures"; the filters apply as they change
 and "Show N ventures" counts what is left. On wide screens the panel fits the room under the
-button, and the page scrolls to show it when there is too little. On phones the page behind the
-sheet holds still, and a tap on the dimmed page closes the sheet without reaching the link under
-it. Removing a chip gives focus to the next chip, or to the Filters button after the last one. It offers sectors (several at once), status (active,
+button, with at least 420 px (or all the height under the navbar in a shorter window), and the
+page scrolls to show it when there is too little, keeping its heading clear of the sticky navbar.
+On phones the sheet is modal (`aria-modal`, the rest of the page `inert`), the page behind it
+holds still, and a tap on the dimmed page closes the sheet without reaching the link under
+it. Removing a chip gives focus to the next chip, or to the Filters button after the last one.
+Each choice reads the filters as the last change left them, so two quick clicks both count, and
+the search box keeps what is typed in its own state and writes the address after, so no key is
+lost to typing fast. A program written into the address by hand is trimmed and cut to 60
+characters, an empty one is dropped, and a long chip wraps. It offers sectors (several at once), status (active,
 acquired, closed), program (eLab, Pre-eLab and the other tags the ventures carry), hiring and a
 sort, with Clear all, which keeps the search. On `/studentVentures` the search reads names, one-liners and founders, the
 popup offers only the sectors, statuses, programs and hiring the shown ventures carry (so the

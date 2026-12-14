@@ -136,6 +136,42 @@
   font-weight: 600;
 }
 
+/* A password with an eye button that shows it (PasswordInput.jsx) */
+.portal-password-box {
+  position: relative;
+}
+.portal .portal-password-box input {
+  padding-right: 52px;
+}
+/* The browser's own reveal button would sit next to ours. */
+.portal-password-box input::-ms-reveal {
+  display: none;
+}
+.portal-password-toggle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ent-radius-card);
+  background: none;
+  color: #6e5856;
+  font-size: 1rem;
+  cursor: pointer;
+}
+.portal-password-toggle:hover,
+.portal-password-toggle[aria-pressed="true"] {
+  color: #6e1010;
+}
+.portal-password-toggle:focus-visible {
+  outline: 3px solid #d62828;
+  outline-offset: -3px;
+}
+
 /* Sign in */
 .portal-signin {
   display: grid;

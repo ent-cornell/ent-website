@@ -4,6 +4,7 @@ import { api, waitMessage } from "./api";
 import GoogleSignIn from "./GoogleSignIn";
 import { forgetInvite, takeInviteFromAddress, useGoogleSignIn, useInvite } from "./invite";
 import InviteNote from "./InviteNote";
+import PasswordInput from "./PasswordInput";
 import { PortalProvider, usePortal } from "./PortalContext";
 import { waitingCount } from "./siteApproval";
 import "./Portal.css";
@@ -52,6 +53,7 @@ function SignIn() {
   const { session, loadError, startSession } = usePortal();
   const { token, invite } = useInvite();
   const [password, setPassword] = useState("");
+  const [shown, setShown] = useState(false);
   const [error, setError] = useState("");
   const [waiting, block] = useWait();
   const fail = useCallback(
@@ -68,6 +70,7 @@ function SignIn() {
     e.preventDefault();
     try {
       await startSession(await api.post("auth/login", { password }));
+      setShown(false);
     } catch (err) {
       fail(err);
     }
@@ -88,21 +91,20 @@ function SignIn() {
             <p className="portal-or">or, to read only, the brother password</p>
           </>
         )}
-        <label className="portal-field">
-          Password
-          <input
-            type="password"
-            autoComplete="current-password"
-            required
-            value={password}
-            aria-invalid={Boolean(error)}
-            aria-describedby="portal-error"
-            onChange={(e) => {
-              setPassword(e.target.value);
-              setError("");
-            }}
-          />
-        </label>
+        <PasswordInput
+          label="Password"
+          shown={shown}
+          onShownChange={setShown}
+          autoComplete="current-password"
+          required
+          value={password}
+          aria-invalid={Boolean(error)}
+          aria-describedby="portal-error"
+          onChange={(e) => {
+            setPassword(e.target.value);
+            setError("");
+          }}
+        />
         <p id="portal-error" className="portal-error" role="alert">
           {error}
         </p>
