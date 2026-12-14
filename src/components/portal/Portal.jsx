@@ -276,11 +276,18 @@ function Frame() {
     if (member) forgetInvite();
   }, [member]);
 
-  // On a phone the nav scrolls sideways: keep the current page's tab in view.
+  // On a phone the nav scrolls sideways: keep the current page's tab in view, and again when it
+  // widens after the scroll, as when the Admin tab's count or the site's fonts load.
   const navRef = useRef(null);
   useEffect(() => {
     const active = navRef.current?.querySelector(`a[href="${pathname}"]`);
-    active?.scrollIntoView?.({ inline: "center", block: "nearest" });
+    if (!active) return undefined;
+    const show = () => active.scrollIntoView?.({ inline: "center", block: "nearest" });
+    show();
+    if (typeof ResizeObserver !== "function") return undefined;
+    const observer = new ResizeObserver(show);
+    observer.observe(active);
+    return () => observer.disconnect();
   }, [pathname]);
 
   let page;

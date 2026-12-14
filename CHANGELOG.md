@@ -440,6 +440,10 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 
 ### Fixed
 
+- On a phone the portal's nav scrolls the current tab into view again when it widens after the
+  first scroll, as when the Admin tab's waiting count or the site's fonts load, so the count is
+  no longer cut off at the edge. The Account page's card preview is now a labeled figure, so
+  screen readers name it, and it shows the card's note.
 - The Account page's Sign-in section no longer tells a member to use the brother password when
   Google's button doesn't load while they move their account, since that password can't move
   it. Focus now moves to the instructions when they start and back to "Use another Google

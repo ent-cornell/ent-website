@@ -85,7 +85,7 @@ describe("Account, the card on entcornell.com", () => {
       /name, photo, pledge class, graduation year, majors and minors, campus involvement and hobbies/,
     );
     // The preview: the card as the page shows it, the email only once chosen.
-    const preview = within(section).getByLabelText("Preview of your card");
+    const preview = within(section).getByRole("figure", { name: "Preview of your card" });
     expect(within(preview).getByText("Pat Example")).toBeInTheDocument();
     expect(within(preview).queryByRole("link", { name: "Contact" })).not.toBeInTheDocument();
     const save = within(section).getByRole("button", { name: "Save these choices" });

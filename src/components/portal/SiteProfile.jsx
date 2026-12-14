@@ -112,7 +112,7 @@ export default function SiteProfile({ person, onSaved, onRefresh }) {
           Moves the photo up or down in the card. 0 shows its top, 100 its bottom.
         </small>
       </div>
-      <div className="portal-site-preview" aria-label="Preview of your card">
+      <figure className="portal-site-preview" aria-label="Preview of your card">
         <BrotherCard
           name={person.name}
           role={person.siteRole}
@@ -124,9 +124,10 @@ export default function SiteProfile({ person, onSaved, onRefresh }) {
           involvement={person.involvement}
           hobbies={person.hobbies}
           image={photoUrl(person.photo) ?? "/emblem.svg"}
+          extra={person.siteNote}
           style={{ objectPosition: `center ${focus}%` }}
         />
-      </div>
+      </figure>
       {backToAdmin && (
         <p className="portal-site-what">Turning your email on sends your card back to an admin.</p>
       )}

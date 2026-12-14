@@ -1039,6 +1039,7 @@ html:has(.portal-dialog[open]) {
 }
 .portal-site-preview {
   max-width: 320px;
+  margin: 0;
 }
 .portal-site-profile .portal-error {
   margin: 0;

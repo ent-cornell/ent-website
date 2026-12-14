@@ -532,6 +532,31 @@ describe("Admin entcornell.com", () => {
     expect(screen.getByRole("button", { name: "entcornell.com (1)" })).toBeInTheDocument();
   });
 
+  it("scrolls the Admin tab into view again when it widens, as when its count or a font loads", async () => {
+    const observed = [];
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback) {
+          this.callback = callback;
+        }
+        observe(element) {
+          observed.push({ element, callback: this.callback });
+        }
+        disconnect() {}
+      },
+    );
+    const scrolled = vi.spyOn(Element.prototype, "scrollIntoView");
+    openAdmin("site", routes());
+    const nav = await screen.findByRole("navigation", { name: "Portal" });
+    const tab = await within(nav).findByRole("link", { name: "Admin, 1 waiting for approval" });
+    await waitFor(() => expect(observed.map(({ element }) => element)).toContain(tab));
+    const before = scrolled.mock.contexts.filter((element) => element === tab).length;
+    observed.findLast(({ element }) => element === tab).callback([]);
+    expect(scrolled.mock.contexts.filter((element) => element === tab)).toHaveLength(before + 1);
+    expect(scrolled.mock.calls.at(-1)[0]).toEqual({ inline: "center", block: "nearest" });
+  });
+
   it("lists the ventures waiting and those changed since approval, and no others", async () => {
     openAdmin("site", routes());
     await screen.findByRole("heading", { name: "entcornell.com" });
