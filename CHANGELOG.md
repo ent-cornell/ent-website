@@ -274,9 +274,12 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
   ENT Small Business Collective, Meridies, Oxto, Pareto, Reva, Seven48, SudsWell, Tenet and
   Wardstone. Each is the logo from the venture's own site, centered on its own colors.
 - Headshots for the Xi class's cards, from the club's fall 2026 shoot:
-  `public/headshots-fall2026/<FirstLast>-HeadshotFA26.webp` for 13 of its 15 members. Evan Xu
-  and JP Coogan were not in the shoot, so their cards show the club's emblem until they add a
-  photo from the portal.
+  `public/headshots-fall2026/<FirstLast>-HeadshotFA26.webp` for 13 of its 15 members, 800 by
+  1200 like the other portraits. An image edit put each person in front of the bright stone
+  archway most of the other portraits stand in, and each face was checked against the original
+  shot. Each card's `objectPosition` puts the face at the height it has in the other portraits'
+  cards. Evan Xu and JP Coogan were not in the shoot, so their cards show the
+  club's emblem until they add a photo from the portal.
 
 ### Removed
 
