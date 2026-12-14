@@ -7,6 +7,9 @@
 // 0005: each venture's category becomes its sectors, again without a version or updatedAt
 // changing, and the category column goes.
 // 0006: an acquired or closed venture with no status gets that status, versions untouched.
+// 0007: every venture gets its name key, the same as ventureNameKey in lib/schema.js, versions
+// untouched, and a second live venture with the same key is refused from then on.
+// And production's path: a database at 0002 with seed data runs 0003 to the newest in one go.
 import { copyFile, mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -15,6 +18,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 // helpers.js comes first: its guard stops a run that is not on a *_test database.
 import { testDatabase } from "./helpers.js";
 import { migrate } from "../../db/migrate.js";
+import { ventureNameKey } from "../../lib/schema.js";
 import { createStore } from "../../lib/store/index.js";
 
 const db = testDatabase();
@@ -378,5 +382,150 @@ describe("migration 0006 on ventures written before it", () => {
       tagline: "Edited",
       version: 2,
     });
+  });
+});
+
+// Names that decompose, fold or vanish, to hold Postgres's key to the JavaScript one.
+const TRICKY_NAMES = [
+  "Café Labs",
+  "  Spaced   Out  ",
+  "ÅNGSTRÖM Ventures",
+  "Ünïcode-Labs!",
+  "Straße Co",
+  "ﬁnance Hub",
+  "\u212Aelvin Labs",
+  "\u01C4ebt Co",
+  "Ｆｕｌｌ Width 2",
+  "Ⅻ Twelve",
+  "Ołówek 7",
+  "١٢٣ Digits",
+  "Señor Ñandú",
+];
+
+describe("migration 0007 on ventures written before it", () => {
+  const schema = upgradeSchema("upgrade_0007_test", "0007");
+
+  it("keys every name as ventureNameKey does, and leaves versions alone", async () => {
+    const ventures = [
+      // id, name, deleted
+      ["v_cafe000001", "Café Labs", false],
+      ["v_cafe000002", "cafe labs", true],
+      ["v_nokey00001", "!!!", false],
+      ["v_nokey00002", "\u2014", false],
+      ["v_noname0001", null, false],
+      ...TRICKY_NAMES.slice(1).map((name, index) => [
+        `v_tricky${String(index).padStart(4, "0")}`,
+        name,
+        false,
+      ]),
+    ];
+    for (const [id, name, deleted] of ventures) {
+      await schema.query(
+        `insert into ventures (id, name, deleted_at, created_by, updated_by)
+         values ($1, $2, ${deleted ? "now()" : "null"}, 'db:seed', 'db:seed')`,
+        [id, name],
+      );
+    }
+    await schema.query("update ventures set tagline = 'Edited' where id = $1", ["v_cafe000001"]);
+    const versions = async () =>
+      (
+        await db.sql.query(
+          "select id, version, updated_at from upgrade_0007_test.ventures order by id",
+        )
+      ).rows;
+    const before = await versions();
+
+    expect(await schema.upTo("0007")).toEqual(["0007_venture_name_key"]);
+    expect(await versions()).toEqual(before);
+    const { rows } = await db.sql.query(
+      "select id, name, name_key from upgrade_0007_test.ventures order by id",
+    );
+    for (const row of rows) {
+      const key = ventureNameKey(row.name);
+      expect([row.id, row.name_key]).toEqual([row.id, key === "" ? null : key]);
+    }
+
+    // From now on a live clash is refused, by the index and by the store.
+    await expect(
+      schema.query("insert into ventures (id, name) values ('v_clash00001', 'CAFE-LABS')"),
+    ).rejects.toMatchObject({ code: "23505", constraint: "ventures_name_key" });
+    const store = await schema.store();
+    await expect(
+      store.create("ventures", { id: "v_clash00002", name: "Cafe Labs!" }),
+    ).rejects.toMatchObject({
+      code: "conflict",
+      details: { field: "name", reason: "already_listed" },
+    });
+    // Names without a key never clash with each other.
+    expect(await store.create("ventures", { id: "v_nokey00003", name: "???" })).toMatchObject({
+      name: "???",
+    });
+    expect(await store.restore("ventures", "v_cafe000002").catch((error) => error.details)).toEqual(
+      {
+        field: "name",
+        reason: "already_listed",
+      },
+    );
+    expect(await store.get("ventures", "v_cafe000001")).toMatchObject({
+      name: "Café Labs",
+      tagline: "Edited",
+      version: 2,
+    });
+  });
+});
+
+describe("Postgres keys names as ventureNameKey does", () => {
+  it.each(TRICKY_NAMES)("%s", async (name) => {
+    await db.store.create("ventures", { id: "v_keycheck01", name });
+    const { rows } = await db.sql.query("select name_key from ventures where id = 'v_keycheck01'");
+    expect(rows[0].name_key).toBe(ventureNameKey(name) || null);
+  });
+});
+
+describe("production's upgrade: seed data at 0002, then 0003 to the newest in one go", () => {
+  const schema = upgradeSchema("upgrade_from_0002_test", "0003");
+
+  it("migrates the ventures and their founders whole", async () => {
+    await schema.query(
+      "insert into people (id, name, status) values ('p_founder001', 'Fran Founder', 'active')",
+    );
+    const ventures = [
+      ["v_seed000001", "Seed Labs", "Fintech", "launched"],
+      ["v_seed000002", "Señor Co.", "Health", "acquired"],
+      ["v_seed000003", "Third Thing", null, null],
+    ];
+    for (const [id, name, category, stage] of ventures) {
+      await schema.query(
+        `insert into ventures (id, name, category, stage, created_by, updated_by)
+         values ($1, $2, $3, $4, 'db:seed', 'db:seed')`,
+        [id, name, category, stage],
+      );
+    }
+    await schema.query(
+      "insert into venture_founders (venture_id, person_id, position) values ($1, $2, 0)",
+      ["v_seed000001", "p_founder001"],
+    );
+
+    const store = await schema.store();
+    expect((await store.ping()).ok).toBe(true);
+    expect(await store.get("ventures", "v_seed000001")).toMatchObject({
+      sectors: ["Fintech"],
+      status: null,
+      founderIds: ["p_founder001"],
+      showOnSite: false,
+      version: 1,
+    });
+    expect(await store.get("ventures", "v_seed000002")).toMatchObject({
+      sectors: ["Healthcare"],
+      status: "acquired",
+    });
+    const { rows } = await db.sql.query(
+      "select id, name_key from upgrade_from_0002_test.ventures order by id",
+    );
+    expect(rows).toEqual([
+      { id: "v_seed000001", name_key: "seedlabs" },
+      { id: "v_seed000002", name_key: "senorco" },
+      { id: "v_seed000003", name_key: "thirdthing" },
+    ]);
   });
 });

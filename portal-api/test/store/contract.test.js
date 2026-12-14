@@ -1,75 +1,14 @@
 // The API tests run on an in-memory store (test/helpers/memoryStore.js). These scenarios keep
-// it honest: each one runs on the memory store and on the Postgres store, and both must give
-// the same results, refusals included (code and details). Times and the account and invite ids
-// the stores generate differ by nature, so they become placeholders before the comparison.
+// it honest: each one runs on the memory store and on the Postgres store (bothStores.js), and
+// both must give the same results, refusals included (code and details).
 import { describe, expect, it } from "vitest";
 import { sha256Hex } from "../../lib/ids.js";
-import { StoreError } from "../../lib/store/errors.js";
 import { validateImport } from "../../lib/validate.js";
-import { createMemoryStore } from "../helpers/memoryStore.js";
+import { bothStores, id } from "./bothStores.js";
 import { testDatabase } from "./helpers.js";
 
 const db = testDatabase();
-
-const TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
-const GENERATED = /^(a|inv)_[a-z0-9]{10}$/;
-
-// Record ids in creation order, so both stores list records in the same order whatever the
-// clock says: Postgres orders by created_at, then id.
-const id = (prefix, n) => `${prefix}_${String(n).padStart(10, "0")}`;
-
-// A clock that never repeats a millisecond, like Postgres's microsecond timestamps.
-function steadyClock() {
-  let last = 0;
-  return () => {
-    last = Math.max(Date.now(), last + 1);
-    return new Date(last);
-  };
-}
-
-function scrubber() {
-  const names = new Map();
-  const scrub = (value) => {
-    if (typeof value === "string") {
-      if (TIME.test(value)) return "<time>";
-      if (!GENERATED.test(value)) return value;
-      if (!names.has(value)) names.set(value, `<${value.split("_")[0]} ${names.size + 1}>`);
-      return names.get(value);
-    }
-    if (value instanceof Uint8Array) return `<bytes ${Buffer.from(value).toString("hex")}>`;
-    if (Array.isArray(value)) return value.map(scrub);
-    if (value && typeof value === "object") {
-      return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, scrub(item)]));
-    }
-    return value;
-  };
-  return scrub;
-}
-
-// What each step of `scenario` gave: its value, or its StoreError's code and details.
-async function outcomes(store, scenario) {
-  const scrub = scrubber();
-  const results = [];
-  const step = async (work) => {
-    try {
-      const value = await work();
-      results.push(scrub(value ?? null));
-      return value;
-    } catch (error) {
-      if (!(error instanceof StoreError)) throw error;
-      results.push({ error: error.code, details: scrub(error.details) });
-      return undefined;
-    }
-  };
-  await scenario(store, step);
-  return results;
-}
-
-async function onBothStores(scenario) {
-  const memory = await outcomes(createMemoryStore({ now: steadyClock() }), scenario);
-  const postgres = await outcomes(db.store, scenario);
-  return { memory, postgres };
-}
+const onBothStores = bothStores(db);
 
 describe("both stores", () => {
   it("create, read, update, delete and restore records the same way", async () => {
@@ -824,6 +763,63 @@ describe("both stores", () => {
       expect.objectContaining({ contentType: "image/png" }),
       null,
       null,
+    ]);
+  });
+
+  it("refuse a second live venture with the same name key the same way", async () => {
+    const { memory, postgres } = await onBothStores(async (store, step) => {
+      const [cafe, other, third, fourth] = [id("v", 1), id("v", 2), id("v", 3), id("v", 4)];
+      await step(() => store.create("ventures", { id: cafe, name: "Café Labs" }));
+      await step(() => store.create("ventures", { id: other, name: "cafe-labs!" }));
+      await step(() => store.create("ventures", { id: other, name: "Other Co" }));
+      await step(() => store.update("ventures", other, { name: "CAFE LABS" }));
+      await step(() => store.update("ventures", cafe, { name: "cafe labs" }));
+      await step(() => store.softDelete("ventures", cafe));
+      await step(() => store.update("ventures", other, { name: "Café  Labs" }));
+      await step(() => store.restore("ventures", cafe));
+      await step(() =>
+        store.importCollections(
+          validateImport({ ventures: [{ id: third, name: "CAFÉ LABS" }] }).collections,
+        ),
+      );
+      await step(() =>
+        store.importCollections(
+          validateImport({
+            ventures: [
+              { id: third, name: "Third" },
+              { id: fourth, name: "THIRD" },
+            ],
+          }).collections,
+        ),
+      );
+      await step(() =>
+        store.importCollections(
+          validateImport({ ventures: [{ id: other, name: "cafe labs" }] }).collections,
+        ),
+      );
+      await step(() => store.list("ventures", { includeDeleted: true }));
+    });
+    expect(memory).toEqual(postgres);
+    const taken = { error: "conflict", details: { field: "name", reason: "already_listed" } };
+    expect([postgres[1], postgres[3], postgres[7]]).toEqual([taken, taken, taken]);
+    expect(postgres[4]).toMatchObject({ name: "cafe labs", version: 2 });
+    expect(postgres[6]).toMatchObject({ name: "Café  Labs" });
+    expect(postgres[8]).toEqual({
+      error: "invalid",
+      details: {
+        field: "name",
+        reason: "already_listed",
+        collection: "ventures",
+        id: id("v", 3),
+      },
+    });
+    expect(postgres[9]).toMatchObject({ details: { id: id("v", 4), reason: "already_listed" } });
+    expect(postgres[10]).toMatchObject({ ventures: { inserted: 0, updated: 1, skipped: 0 } });
+    expect(
+      postgres[11].map((venture) => [venture.id, venture.name, Boolean(venture.deletedAt)]),
+    ).toEqual([
+      [id("v", 1), "cafe labs", true],
+      [id("v", 2), "cafe labs", false],
     ]);
   });
 });

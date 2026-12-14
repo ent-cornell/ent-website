@@ -39,7 +39,16 @@ const UNIQUE_FIELDS = {
   people_email_key: "email",
   people_netid_key: "netid",
   pledge_classes_name_key: "name",
+  ventures_name_key: "name",
 };
+
+// A live venture already has a name with the same key (ventureNameKey in lib/schema.js).
+export function ventureNameTaken() {
+  return new StoreError("conflict", "A venture with that name is already listed.", {
+    field: "name",
+    reason: "already_listed",
+  });
+}
 
 function camelCase(snake) {
   return snake.replace(/_([a-z])/g, (_, letter) => letter.toUpperCase());
@@ -67,6 +76,7 @@ export function toStoreError(error) {
   if (error instanceof StoreError || typeof error?.code !== "string") return error;
   switch (error.code) {
     case "23505": {
+      if (error.constraint === "ventures_name_key") return ventureNameTaken();
       const field = uniqueField(error);
       return new StoreError("conflict", "That value is already used by another record.", {
         field,

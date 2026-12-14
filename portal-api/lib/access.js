@@ -3,7 +3,9 @@
 //   password          reads everything except hidden people and members-only fields; no writes
 //   pending account   only its own session, /me and its approval request
 //   active member     reads everything, creates anything, edits any record except other
-//                     people; never deletes, restores or sets adminOnly fields
+//                     people and ventures founded by others; shows a venture on
+//                     entcornell.com only as one of its founders; never deletes, restores or
+//                     sets adminOnly fields
 //   admin             everything (an admin account, or the admin password)
 import { forbidden, pendingApproval, signInRequired, unauthenticated } from "./http/errors.js";
 
@@ -43,6 +45,27 @@ export function canEditRecord(principal, collection, record) {
   if (!canWrite(principal)) return false;
   if (isAdmin(principal)) return true;
   return collection !== "people" || ownsPerson(principal, record.id);
+}
+
+// Ventures belong to their founders. For everyone but admins, a venture with founders the
+// principal can see (seesPerson, from viewFor) changes only by one of them; a venture with none
+// they can see (no founders, or only hidden or deleted ones, who count as absent) by any
+// member, who may add founders to it, themselves included. GET responses carry the answer as
+// each venture's canEdit, so the site shows its Edit button from the same rule.
+export function canChangeVenture(principal, venture, seesPerson) {
+  if (!canWrite(principal)) return false;
+  if (isAdmin(principal)) return true;
+  const founders = (venture.founderIds ?? []).filter((id) => seesPerson(id));
+  return founders.length === 0 || founders.includes(principal.actorPersonId);
+}
+
+// After a write by anyone but an admin, a venture may be on show on entcornell.com only when
+// the writer's own person is among its founders: no one can publish someone else's venture,
+// and an account with no profile can't publish one. Taking it off show needs no more than
+// canChangeVenture.
+export function canShowVenture(principal, founderIds) {
+  if (isAdmin(principal)) return true;
+  return Boolean(principal.actorPersonId) && (founderIds ?? []).includes(principal.actorPersonId);
 }
 
 // Admins manage accounts, but an admin account can't demote or disable itself: the last admin

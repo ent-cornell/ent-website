@@ -1,7 +1,13 @@
 // The seven collections: GET /:collection, GET /:collection/:id, POST /:collection,
 // PATCH /:collection/:id (optional If-Match: <version>), DELETE /:collection/:id and
 // POST /:collection/:id/restore (admins; deletes are soft).
-import { canEditRecord, canSeeRecord, isAdmin } from "../access.js";
+import {
+  canChangeVenture,
+  canEditRecord,
+  canSeeRecord,
+  canShowVenture,
+  isAdmin,
+} from "../access.js";
 import { RATE_LIMITS, takeAttempt } from "../auth/rateLimit.js";
 import { forbidden, invalid, notFound } from "../http/errors.js";
 import { parseIfMatch } from "../http/request.js";
@@ -96,6 +102,22 @@ export async function memberRefusal(ctx, view, { recordId, bigId }, error) {
   return error;
 }
 
+// Ventures belong to their founders (canChangeVenture and canShowVenture in access.js). The
+// refusals never name a founder: one the writer can't see counts as absent, as everywhere.
+const VENTURE_FOUNDERS_ONLY = "Only this venture's founders or an admin can change it.";
+const VENTURE_SHOW_FOUNDERS_ONLY =
+  "Only a founder can show a venture on entcornell.com. Add yourself as a founder first.";
+
+// A venture's values after a write (values: the validated fields sent; existing: the stored
+// venture, or null for a new one) may be on show only when the writer is among its founders.
+// The founders kept because the writer can't see them are never the writer, who sees their own
+// profile, so the founders sent are enough to judge by.
+function checkVentureShow(ctx, values, existing = null) {
+  const after = (field) => (Object.hasOwn(values, field) ? values[field] : existing?.[field]);
+  if (after("showOnSite") !== true || canShowVenture(ctx.principal, after("founderIds"))) return;
+  throw forbidden(VENTURE_SHOW_FOUNDERS_ONLY, { showOnSite: "founders only" });
+}
+
 export async function listRecords(ctx) {
   const { collection } = ctx.params;
   const records = await ctx.store.list(collection);
@@ -119,6 +141,7 @@ export async function createRecord(ctx) {
     isAdmin: isAdmin(ctx.principal),
   });
   await checkPhotoLinks(ctx, collection, values);
+  if (collection === "ventures") checkVentureShow(ctx, values);
   const id = newRecordId(collection);
   const view = await ctx.view();
   const item = await ctx.store.create(collection, { ...values, id }, writer(ctx, view));
@@ -141,6 +164,14 @@ function confirmedByOwner(ctx, collection, existing, values) {
 }
 
 // Validates and applies a change; shared with PATCH /me/profile. Returns the serialized record.
+// The order of the answers: 404 for a record the principal can't see, 403 when they may not
+// change it (canEditRecord, then for a venture canChangeVenture), 400 for the body, 403 for a
+// venture left on show without the writer among its founders, then the store's checks: 409
+// version_conflict, links, and 409 conflict for a value already taken.
+//
+// A venture's founders are judged on the venture as read here, so for everyone but admins the
+// write goes through only if the venture is still at that version: a change in between (say,
+// someone claiming it) answers 409 version_conflict, If-Match or not.
 export async function patchRecord(ctx, collection, id) {
   const existing = await loadVisible(ctx, collection, id);
   if (!canEditRecord(ctx.principal, collection, existing)) {
@@ -148,16 +179,22 @@ export async function patchRecord(ctx, collection, id) {
       collection === "people" ? "You can only edit your own profile." : "You can't edit this.",
     );
   }
-  const expectedVersion = parseIfMatch(ctx.request.headers);
+  const view = await ctx.view();
+  const owned = collection === "ventures" && !view.admin;
+  if (owned && !canChangeVenture(ctx.principal, existing, view.seesPerson)) {
+    throw forbidden(VENTURE_FOUNDERS_ONLY);
+  }
+  const sentVersion = parseIfMatch(ctx.request.headers);
+  const expectedVersion = sentVersion ?? (owned ? existing.version : null);
   const values = validateRecord(collection, ctx.body, {
     mode: "patch",
     isAdmin: isAdmin(ctx.principal),
     ownProfile: collection === "people" && ctx.principal.account?.personId === existing.id,
   });
   await checkPhotoLinks(ctx, collection, values, existing);
+  if (owned) checkVentureShow(ctx, values, existing);
   const patch = confirmedByOwner(ctx, collection, existing, values);
   if (collection === "people") await limitUniqueChanges(ctx, values, existing);
-  const view = await ctx.view();
   const item = await ctx.store
     .update(collection, id, patch, { ...writer(ctx, view), expectedVersion })
     .catch(async (error) => {

@@ -6,7 +6,7 @@
 // The server owns id, timestamps, versions and the people sign-in fields; sending them is an
 // error, as is any field schema.js doesn't define. `membersOnly` only affects output; `signIn`
 // fields (email, NetID) are admin only except on the member's own profile.
-import { COLLECTIONS, LIMITS, SCHEMA } from "./schema.js";
+import { COLLECTIONS, LIMITS, SCHEMA, ventureNameKey } from "./schema.js";
 import { invalid } from "./http/errors.js";
 import { recordIdPattern } from "./ids.js";
 
@@ -23,6 +23,7 @@ const SERVER_FIELDS = new Set([
   "claimed",
   "reviewedAt",
   "enrichedFields",
+  "canEdit",
 ]);
 
 const INVALID = Symbol("invalid");
@@ -390,6 +391,13 @@ const FIELD_RULES = {
       if (typeof value !== "string") return value;
       const netid = value.toLowerCase();
       return NETID.test(netid) ? netid : fail(errors, path, "not a valid NetID");
+    },
+  },
+  // Ventures are told apart by ventureNameKey, so a name needs a letter or a digit in it.
+  ventures: {
+    name: (value, path, errors) => {
+      if (typeof value !== "string" || ventureNameKey(value) !== "") return value;
+      return fail(errors, path, "needs a letter or a digit");
     },
   },
 };

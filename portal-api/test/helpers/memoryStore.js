@@ -4,8 +4,14 @@
 // planImport), so it refuses what Postgres refuses with the same StoreError codes and details;
 // test/store/contract.test.js runs the same scenarios on both stores to keep them in step.
 // Records are copied in and out, so a handler can't change stored data by mutating what it got.
-import { COLLECTIONS, SCHEMA } from "../../lib/schema.js";
-import { StoreError, invalid, lineageCycle, versionConflict } from "../../lib/store/errors.js";
+import { COLLECTIONS, SCHEMA, ventureNameKey } from "../../lib/schema.js";
+import {
+  StoreError,
+  invalid,
+  lineageCycle,
+  ventureNameTaken,
+  versionConflict,
+} from "../../lib/store/errors.js";
 import {
   keepUnseenLinks,
   prepareWrite,
@@ -147,9 +153,22 @@ export function createMemoryStore({ now = () => new Date() } = {}) {
     if (personId) checkRefs([{ field: "personId", of: "people", ids: [personId] }]);
   };
 
-  // The partial unique indexes: one live record per email, NetID or class name, any case.
+  // ventures_name_key (migration 0007): one live venture per name key; a name without one
+  // (null, or no letter or digit) never clashes.
+  function checkVentureName(row) {
+    const key = ventureNameKey(row.name);
+    if (key === "") return;
+    const clash = [...tables.ventures.values()].some(
+      (other) => other.id !== row.id && !other.deletedAt && ventureNameKey(other.name) === key,
+    );
+    if (clash) throw ventureNameTaken();
+  }
+
+  // The partial unique indexes: one live record per email, NetID or class name, any case, and
+  // per venture name key.
   function checkUnique(collection, row) {
     if (row.deletedAt) return;
+    if (collection === "ventures") checkVentureName(row);
     for (const field of UNIQUE[collection] ?? []) {
       const value = row[field];
       if (typeof value !== "string") continue;

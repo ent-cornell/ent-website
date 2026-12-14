@@ -428,6 +428,18 @@ export function semesterForDate(date) {
   return `${season} ${match[1]}`;
 }
 
+// Two live ventures can't share a name key: the name decomposed (NFD, so "é" is "e" and a
+// combining accent), with everything but the letters a to z and the digits removed, in
+// lowercase. "Café Labs", "cafe-labs" and "CAFE LABS!" are one venture. The API refuses a name
+// whose key is empty, and the database keeps the same key (ventures.name_key, migration 0007),
+// so the site can warn about a clash before saving with this same function.
+export function ventureNameKey(name) {
+  return String(name ?? "")
+    .normalize("NFD")
+    .replace(/[^a-z0-9]/gi, "")
+    .toLowerCase();
+}
+
 export function optionLabel(options, value) {
   return options.find((option) => option.value === value)?.label ?? value ?? "";
 }

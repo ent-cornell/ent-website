@@ -50,12 +50,29 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
   `GET /api/portal/public/ventures/:id/logo` serves their uploaded logos. Both need no session and
   are cached by the CDN for five minutes. Ventures now have up to three sectors from a fixed list
   instead of one category, a status (active, acquired or closed) and the "Show on entcornell.com"
-  switch, which any member who may edit the venture can set. Migration 0005 maps each old category
+  switch, which a venture's founders and admins can turn on. Migration 0005 maps each old category
   to its closest sector, older export files import the same way, and matchmaking compares sectors.
   Migration 0006 gives a venture whose stage is acquired or closed that status, and older export
   files import the same way. `lib/schema.js` exports `VENTURE_SECTORS`, `VENTURE_STATUSES` and
   `PROGRAM_SUGGESTIONS` for the site's forms. Migrations 0003 to 0006 must run before the code that
   needs them is deployed.
+- Founders own their ventures in the portal API. Admins aside, a venture with founders a member
+  can see changes only by one of those founders (`403` "Only this venture's founders or an admin
+  can change it."), and one with none they can see by any member, who may claim it by adding
+  founders. A write may leave a venture shown on entcornell.com only when the writer's own
+  profile is among its founders (`403` with `{ "showOnSite": "founders only" }`), so an account
+  with no profile can't show one; anyone who may change a venture can take it off. Hidden and
+  deleted founders count as absent, so no answer gives them away. Every venture the API sends
+  carries `canEdit`, the same rule for the viewer, for the site's Edit button. A member's change
+  is judged on the venture as read and goes through only if it is still at that version, so a
+  claim in between answers `409 version_conflict`.
+- Unique venture names. Two live ventures can't share a name key (`ventureNameKey` in
+  `lib/schema.js`: the name decomposed, with everything but the letters a to z and digits
+  removed, in lowercase), and a name needs a letter or a digit. Migration 0007 adds the key as a
+  generated column with a unique index on live ventures, so of two saves at the same moment one
+  wins. A clash on create, rename, restore or import answers `409 conflict` with
+  `{ "name": "already listed" }` (in an import, `400` naming the record). Migration 0007 must run
+  before the code that needs it is deployed.
 - Durability for the portal API. A daily Vercel Cron calls `GET /api/portal/cron/backup`, which
   needs `Authorization: Bearer <CRON_SECRET>` (refused while the new `CRON_SECRET` is unset) and
   writes the same JSON as the admin export to the private Blob store under `backups/`, keeping the

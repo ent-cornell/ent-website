@@ -162,16 +162,21 @@ describe("GET /public/ventures", () => {
     }
   });
 
-  it("lists a venture once a member ticks showOnSite, and drops it when they untick it", async () => {
+  it("lists a venture once a founder ticks showOnSite, and drops it when they untick it", async () => {
     const { app, unlisted } = await portal();
-    const { cookie } = await app.member();
+    const { cookie, person } = await app.member();
     const names = async () =>
       (await visit(app, "public/ventures")).json.ventures.map((venture) => venture.name);
     expect(await names()).toEqual(["another venture", "Shown Labs"]);
 
     const shown = await app.call("PATCH", `ventures/${unlisted.id}`, {
       cookie,
-      body: { showOnSite: true, sectors: ["consumer apps"], status: "acquired" },
+      body: {
+        showOnSite: true,
+        founderIds: [person.id],
+        sectors: ["consumer apps"],
+        status: "acquired",
+      },
     });
     expect(shown.status).toBe(200);
     expect(shown.json.item).toMatchObject({

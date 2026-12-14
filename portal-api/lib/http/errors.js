@@ -21,8 +21,8 @@ export const unauthenticated = (message = "Sign in to continue.") =>
 
 export const badPassword = () => new HttpError(401, "bad_password", "That password isn't right.");
 
-export const forbidden = (message = "You can't do that.") =>
-  new HttpError(403, "forbidden", message);
+export const forbidden = (message = "You can't do that.", fields = null) =>
+  new HttpError(403, "forbidden", message, { fields });
 
 export const signInRequired = () =>
   new HttpError(
@@ -95,6 +95,7 @@ const REASON_MESSAGES = {
   invalid_ref: "unknown or deleted record",
   lineage_cycle: "would make a loop",
   conflict: "already used",
+  already_listed: "already listed",
 };
 
 function fieldNames(details) {
@@ -125,6 +126,11 @@ export function fromStoreError(error) {
     case "version_conflict":
       return versionConflict();
     case "conflict":
+      if (details.reason === "already_listed") {
+        return conflict("A venture with that name is already listed.", {
+          [field ?? "name"]: "already listed",
+        });
+      }
       return conflict(
         "That value is already used by another record.",
         field ? { [field]: "already used" } : null,
