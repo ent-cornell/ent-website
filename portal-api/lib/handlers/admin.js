@@ -108,7 +108,10 @@ export async function exportAll(ctx) {
 // database. A record it inserts keeps its createdAt, createdBy and reviewedAt; the admin who
 // imports is the author of everything else, as for any write.
 export async function importAll(ctx) {
-  const extra = Object.keys(ctx.body).filter((key) => key !== "collections");
+  // exportedAt comes with an export file; it is not imported.
+  const extra = Object.keys(ctx.body).filter(
+    (key) => key !== "collections" && key !== "exportedAt",
+  );
   if (extra.length > 0) {
     throw invalid(
       "Send only { collections }.",

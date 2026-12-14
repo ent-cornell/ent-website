@@ -481,10 +481,8 @@ describe("admin data tools", () => {
     const venture = await app.addRecord("ventures", { name: "Acme" });
     const exported = await app.call("GET", "admin/export", { cookie });
     await app.store.softDelete("ventures", venture.id, { actor: "Admin" });
-    const imported = await app.call("POST", "admin/import", {
-      cookie,
-      body: { collections: exported.json.collections },
-    });
+    const imported = await app.call("POST", "admin/import", { cookie, body: exported.json });
+    expect(exported.json.exportedAt).toBeTruthy();
     expect(imported.status).toBe(200);
     expect(imported.json.imported.ventures).toEqual({ inserted: 0, updated: 0 });
     expect(imported.json.skipped).toEqual({ ventures: 1 });

@@ -499,6 +499,8 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
   the `/studentVentures` cards drop their caption when the box already shows the name, keep a
   logo shown whole above the caption, and wrap a long name in the caption to two lines instead
   of running it past the card's edge.
+- `POST /api/portal/admin/import` takes a file from `GET /admin/export` as it is. It refused the
+  file's `exportedAt` field, so only `{ collections }` worked.
 - One brother's photo crop on `/brothers` read `center 30`, which browsers ignore; it is now
   `center 30%`, as the portal feed already had it.
 - Admin, Accounts no longer offers Remove admin or Disable on the admin's own row, which the
