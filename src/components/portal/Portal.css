@@ -153,6 +153,46 @@
 .portal-signin .portal-button {
   width: 100%;
 }
+.portal-signin textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid #bfa9a4;
+  border-radius: var(--ent-radius-card);
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 400;
+  resize: vertical;
+}
+.portal-signin .portal-notice,
+.portal-signin .portal-invite {
+  margin: 0 0 18px;
+  padding: 12px 14px;
+  border-radius: var(--ent-radius-card);
+  background: #f3e6e2;
+  color: #111;
+  font-size: 0.92rem;
+  line-height: 1.4;
+}
+.portal-google {
+  display: flex;
+  justify-content: center;
+  min-height: 44px;
+}
+.portal-signin .portal-or {
+  margin: 18px 0;
+  color: #666;
+  font-size: 0.88rem;
+  text-align: center;
+}
+.portal-signin .portal-signout {
+  display: block;
+  margin: 16px auto 0;
+}
+.portal-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
 
 /* Page header */
 .portal-title {
@@ -689,18 +729,23 @@ html:has(.portal-dialog[open]) {
   .portal-frame {
     display: block;
   }
+  /* One row that scrolls sideways: the portal has more pages than a phone is wide. */
   .portal-nav {
     flex-direction: row;
     gap: 2px;
     padding: 12px 10px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
     border-right: 0;
     border-bottom: 1px solid var(--line);
   }
   .portal-nav a {
-    flex: auto;
-    padding: 12px 4px;
+    flex: none;
+    padding: 12px 14px;
     font-size: 0.9rem;
     text-align: center;
+    white-space: nowrap;
   }
   .portal-main {
     padding: 30px 16px 64px;
@@ -745,6 +790,11 @@ html:has(.portal-dialog[open]) {
   .portal-positions > div {
     grid-template-columns: 1fr;
     gap: 2px;
+  }
+}
+@media (max-width: 480px) {
+  .portal-signin form {
+    padding: 32px 20px;
   }
 }
 @media (hover: none) {

@@ -8,6 +8,10 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 
 ### Added
 
+- The member portal signs in through the portal API: Google sign-in for members, with invite
+  links and a waiting screen for new accounts, and the brother password for reading. New pages
+  for ventures, professionals, lineage, matches, resources and admins, and a nav that scrolls
+  sideways on phones. The old password check in the browser is gone.
 - The brothers portal backend in `portal-api/`: an API on Vercel Functions over Postgres (a
   Docker container locally, hosted in production). Members sign in with Google, verified
   against the roster or an invite link, and edit their own profiles; the shared brother

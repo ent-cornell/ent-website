@@ -34,9 +34,12 @@ export default function PersonDetails({ person }) {
           </div>
         ))}
       </dl>
-      <a className="portal-button" href={`mailto:${person.email}`}>
-        Email {person.name.split(" ")[0]}
-      </a>
+      {/* The brother password doesn't see emails. */}
+      {person.email && (
+        <a className="portal-button" href={`mailto:${person.email}`}>
+          Email {person.name.split(" ")[0]}
+        </a>
+      )}
     </div>
   );
 }

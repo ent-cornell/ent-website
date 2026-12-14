@@ -2,7 +2,8 @@ import { useEffect, useRef } from "react";
 import { inCommonWith } from "./people";
 import PersonDetails, { Avatar } from "./PersonDetails";
 
-export default function PersonDialog({ person, onOpen, onClose }) {
+// `matches` replaces the directory's own "Most in common" for people from the portal API.
+export default function PersonDialog({ person, matches: given, onOpen, onClose }) {
   const ref = useRef(null);
   useEffect(() => {
     const dialog = ref.current;
@@ -14,12 +15,12 @@ export default function PersonDialog({ person, onOpen, onClose }) {
     dialog.addEventListener("click", onClick);
     return () => dialog.removeEventListener("click", onClick);
   }, [onClose]);
-  const matches = inCommonWith(person);
+  const matches = given ?? inCommonWith(person);
 
   return (
     <dialog ref={ref} className="portal-dialog" aria-labelledby="portal-person" onClose={onClose}>
       {/* Keyed, so choosing someone from "Most in common" starts again from the top. */}
-      <div key={person.email} className="portal-dialog-body">
+      <div key={person.id ?? person.email} className="portal-dialog-body">
         <button type="button" className="portal-close" aria-label="Close" onClick={onClose}>
           &times;
         </button>
@@ -37,7 +38,7 @@ export default function PersonDialog({ person, onOpen, onClose }) {
             <h3 id="portal-common">Most in common with</h3>
             <ul>
               {matches.map(({ person: match, shared }) => (
-                <li key={match.email}>
+                <li key={match.id ?? match.email}>
                   <button type="button" onClick={() => onOpen(match)}>
                     <Avatar person={match} />
                     <span>

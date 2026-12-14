@@ -1,31 +1,25 @@
 import { useState } from "react";
-import { useOutletContext } from "react-router-dom";
 import PageTitle from "./PageTitle";
 import { people } from "./people";
 import PersonDetails, { Avatar } from "./PersonDetails";
-import { savedProfile, saveProfile } from "./portalAccess";
+import { usePortal } from "./PortalContext";
 
 const mailTo = (subject, body) =>
   `mailto:ent.cornell@gmail.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 
-// There are no personal accounts: everyone shares one password. Choosing your name only
-// saves it in this browser, to show your own profile here.
+// Choosing your name shows your own profile here. A member signed in with Google starts on
+// their own.
 export default function Account() {
-  const { onSignOut } = useOutletContext();
-  const [name, setName] = useState(savedProfile);
+  const { me, signOut } = usePortal();
+  const [name, setName] = useState(me?.name ?? "");
   const person = people.find((p) => p.name === name);
-
-  const choose = (next) => {
-    setName(next);
-    saveProfile(next);
-  };
 
   return (
     <>
       <PageTitle>Account</PageTitle>
       <label className="portal-field">
         Who are you?
-        <select value={person ? name : ""} onChange={(e) => choose(e.target.value)}>
+        <select value={person ? name : ""} onChange={(e) => setName(e.target.value)}>
           <option value="">Choose your name</option>
           {people.map((p) => (
             <option key={p.email}>{p.name}</option>
@@ -57,7 +51,7 @@ export default function Account() {
         .
       </p>
 
-      <button type="button" className="portal-button is-outline" onClick={onSignOut}>
+      <button type="button" className="portal-button is-outline" onClick={signOut}>
         Sign out
       </button>
     </>
