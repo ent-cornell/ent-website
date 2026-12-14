@@ -49,12 +49,14 @@ export async function testEnv(overrides = {}) {
   return Object.fromEntries(Object.entries(env).filter(([, value]) => value !== undefined));
 }
 
-// `store` shares another test app's store, as two deployments share one database.
+// `store` shares another test app's store, as two deployments share one database. `blob` is
+// the backups' blob client (test/helpers/blob.js).
 export async function createTestApp({
   env = {},
   getStore,
   store: shared,
   now: start = START,
+  blob,
 } = {}) {
   const clock = { now: new Date(start) };
   const now = () => new Date(clock.now);
@@ -66,6 +68,7 @@ export async function createTestApp({
     getConfig: () => config,
     now,
     google: { jwks: google.jwks, issuer: google.issuer },
+    getBlob: async () => blob,
   });
 
   const { call, login } = createCaller(handle);

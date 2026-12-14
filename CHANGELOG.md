@@ -41,6 +41,15 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 - Deployment checks for the portal API: `GET /api/portal/health` answers `503` unless the
   configuration is complete and Postgres answers with the newest migration applied, and the
   deployment serves no static file but `robots.txt`, so the function's source is never served.
+- Durability for the portal API. A daily Vercel Cron calls `GET /api/portal/cron/backup`, which
+  needs `Authorization: Bearer <CRON_SECRET>` (refused while the new `CRON_SECRET` is unset) and
+  writes the same JSON as the admin export to the private Blob store under `backups/`, keeping
+  the newest 35. A git deploy of the API skips when nothing under `portal-api/` changed. A daily
+  GitHub workflow checks `/api/portal/health` and opens, updates and closes a `portal-down`
+  issue. Dependabot opens one pull request a month with the API's minor and patch updates. The
+  API's README has a "Keeping it running" section: who owns each piece, how to deploy, how to
+  move hosting, the database and the Google client to the club, what to do when the health check
+  fails, and a yearly checklist.
 - The site's dev server proxies `/api/portal` to the portal API on port 3001.
 - A `portal-api` CI job that runs its tests against a Postgres 18 service container, the same
   major version as the hosted production database.

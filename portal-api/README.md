@@ -23,6 +23,7 @@ current.
 - [API](#api)
 - [Data model](#data-model)
 - [Operations](#operations)
+- [Keeping it running](#keeping-it-running)
 
 ## Architecture
 
@@ -56,6 +57,7 @@ volume `ent-portal-pgdata-18`), the same major version as the hosted production 
 | `lib/schema.js`                                        | The data contract, also imported by the site's forms             |
 | `lib/validate.js`, `lib/access.js`, `lib/serialize.js` | Input checks, who may do what, what each viewer sees             |
 | `lib/match.js`, `lib/lineage.js`                       | Matchmaking scores and the lineage tree, pure functions          |
+| `lib/backup.js`, `lib/blob.js`                         | The daily backup to the private Blob store, and its blob client  |
 | `db/migrations/`                                       | SQL migrations, applied in filename order                        |
 | `public/robots.txt`                                    | The only static file, so Vercel serves no source as files        |
 | `scripts/`                                             | The `db:*` scripts and `hash-password`                           |
@@ -127,6 +129,8 @@ lints, formats and dead-code-checks this folder but leaves its tests to that job
 | `GOOGLE_CLIENT_ID`           | for Google sign-in | The OAuth web client id ([setup](#set-up-google-sign-in)). Without it, `POST /auth/google` answers `503 google_not_configured`.                                                                                            |
 | `PORTAL_ALLOWED_ORIGINS`     | optional           | Comma-separated origins allowed to write. Default `https://www.entcornell.com` and `https://entcornell.com`, plus `http://localhost:3000` and `http://127.0.0.1:3000` outside Vercel.                                      |
 | `PORTAL_PUBLIC_URL`          | optional           | The site's address, used in invite links. Default `https://www.entcornell.com`.                                                                                                                                            |
+| `CRON_SECRET`                | for backups        | At least 16 random letters and digits (`openssl rand -hex 32`). Vercel Cron sends it to `GET /cron/backup`, which refuses every request while it is unset or shorter.                                                      |
+| `BLOB_READ_WRITE_TOKEN`      | for backups        | Set by Vercel when the private Blob store `ent-portal` is connected to the project. On Vercel the SDK signs in with the project's OIDC token first and falls back to this token.                                           |
 | `PORT`, `HOST`               | local only         | Where `npm run dev` listens. Default `3001` on `127.0.0.1`.                                                                                                                                                                |
 | `TEST_DATABASE_URL`          | tests only         | Where the tests run. The database name must end in `_test`.                                                                                                                                                                |
 
@@ -153,7 +157,7 @@ from the admin page is stored in the database and wins over the environment vari
 | Guessing             | Password logins: 10 failures per 15 minutes per address and 300 overall, and 30 attempts per address right or wrong, then `429` with `Retry-After`. A browser that signed in before with the current password skips the overall limit for that password (an admin browser for both), so a flood of guesses from many addresses can't lock out the people who know it. Google sign-ins that don't end in an active session: 30 per 15 minutes per address. Invite checks: 30 per 15 minutes per address. New approval notes: 5 a day per account. A member's changes to their own email or NetID: 5 a day. Photo uploads: 20 and 10 MB a day per member. An IPv6 address counts by its /64. Addresses are stored only as an HMAC.                                                                                                                             |
 | Google tokens        | Verified against Google's keys: issuer, audience (`GOOGLE_CLIENT_ID`), RS256, expiry and `email_verified`. The roster trusts an email only when Google hosts it: Gmail, or a Google Workspace domain (the `hd` claim) such as cornell.edu. Only the first rejected token of each 15 minutes is audited; the rest are counted.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | Invite links         | 32 random bytes, shown once; only their SHA-256 is stored. They expire (1 to 60 days), have a use limit (1 to 500), can be revoked, and are used up atomically. An admin invite names its person, works once and lasts at most 2 days, and an admin account's open invites are revoked when it stops being an admin.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| Forged requests      | Every request except `GET /health` and `GET /photos/:id` must send `X-ENT-Portal: 1`, which a cross-site page cannot. Writes also check `Origin` against the allowed list. No CORS headers: same origin only.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Forged requests      | Every request except `GET /health`, `GET /photos/:id` and `GET /cron/backup` (which needs the cron secret instead) must send `X-ENT-Portal: 1`, which a cross-site page cannot. Writes also check `Origin` against the allowed list. No CORS headers: same origin only.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | Bad input            | Every write is checked against [`lib/schema.js`](lib/schema.js): unknown fields are refused, lengths capped (a value far over its limit is refused before it is cleaned), links `http(s)` only. Photos are identified by their bytes, never by the declared type.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | Mistakes             | Deletes are soft and admins can restore them. `If-Match` versions stop two editors from overwriting each other. The audit log records who changed which fields, never the values, and a member whose name starts with "Admin" is marked "(member)". Records keep who created and last changed them: the name and, for a Google account, the account and the person it is linked to. To everyone but admins, an author they can't see (hidden or deleted) shows as "A member", however long ago they wrote, and by name again once shown. A name with no account or person behind it shows as written: the admin password's, `db:seed`'s, and an import file's `createdBy` when the file carries no `createdByPersonId` (migration 0004 gave older rows the account the audit log names for them, or the one person with their name).                         |
 | Logs                 | Only method, route, status, duration and an error code. Never headers, bodies or values.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
@@ -176,7 +180,7 @@ from the admin page is stored in the database and wins over the environment vari
 | Accounts, invites, audit log, deleted records, export, import, passwords                       |                                              |                 |                                            | ✓                     |
 
 Signed-out visitors reach only `GET /health` and the `/auth/*` endpoints (session, login, Google
-sign-in, logout and invite checks). A pending account also reaches `GET /me` and
+sign-in, logout and invite checks); `GET /cron/backup` answers only Vercel Cron's secret. A pending account also reaches `GET /me` and
 `PATCH /me/request`; anything else is `403 pending_approval`. A disabled account counts as signed
 out, and signing in again gets `403 account_disabled`. A write with the brother password gets
 `403 sign_in_required`. An admin account can't remove its own admin role or disable itself.
@@ -231,7 +235,8 @@ audit log, without token contents.
 ## API
 
 Base path `/api/portal`. JSON in and out: JSON bodies need `Content-Type: application/json`.
-Every request except `GET /health` and `GET /photos/:id` sends `X-ENT-Portal: 1`. Admin-password
+Every request except `GET /health`, `GET /photos/:id` and `GET /cron/backup` sends
+`X-ENT-Portal: 1`. Admin-password
 sessions may send `X-Portal-Actor: <name>` to sign their changes (at most 80 characters); other
 sessions are named after the member.
 
@@ -310,6 +315,12 @@ through someone the viewer can't see.
 | `GET /admin/export`                 |                                                                                                                                     | `{ exportedAt, collections }`: every record, deleted ones included, no secrets                                                   |
 | `POST /admin/import`                | `{ collections: { people: [...], ... } }` (at most 4 MB)                                                                            | `{ imported: { people: { inserted, updated }, ... }, skipped }`; `skipped` counts records deleted in the file or in the database |
 
+### Scheduled
+
+| Method and path    | Who                                                     | Response                                                                                                                                             |
+| ------------------ | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /cron/backup` | Vercel Cron, with `Authorization: Bearer <CRON_SECRET>` | `{ ok, backup, deleted }`: the backup's pathname and how many old ones went; `401` without the secret, `500 backup_failed` (see [Backups](#backups)) |
+
 ### Errors
 
 Errors are `{ error: { code, message, fields? } }`. `fields` maps a field to what is wrong with
@@ -327,7 +338,7 @@ name the record too (`people.3.email`, or `people.p_k3x9m2q7wd.bigId` for databa
 | 413    | `too_large` (JSON over 256 KB, import over 4 MB, photo over 1.5 MB)                |
 | 415    | `unsupported_media_type` (not JSON, or a photo that isn't WebP, JPEG or PNG)       |
 | 429    | `rate_limited`, with `Retry-After`                                                 |
-| 500    | `server_error` (also a configuration error)                                        |
+| 500    | `server_error` (also a configuration error), `backup_failed`                       |
 | 503    | `google_not_configured`                                                            |
 
 `OPTIONS` on a known route answers `204` with an `Allow` header.
@@ -465,8 +476,59 @@ the emergency switch if a cookie leaks.
   the database is left alone, whatever the file says, and counted in `skipped`: restore it first
   if it should come back. The API skips records marked deleted in the file, while `db:seed` keeps
   them deleted, so `db:seed` is the way to restore a full backup into an empty database.
-- Backups: take an export before every import and at the start of each semester, and keep the
-  hosted provider's point-in-time restore turned on.
+- Take an export before every import, and keep the hosted provider's point-in-time restore turned
+  on: it is the only copy of what [backups](#backups) leave out.
+
+### Backups
+
+Once a day, Vercel Cron (`crons` in [`vercel.json`](vercel.json), at 08:00 UTC; on the Hobby plan
+any time in that hour) calls `GET /api/portal/cron/backup` with `Authorization: Bearer
+<CRON_SECRET>`. The endpoint writes the same JSON as `GET /admin/export` to the project's Blob
+store `ent-portal` with private access, as `backups/ent-portal-<UTC date and time>.json` (for
+example `backups/ent-portal-2026-12-13T080512Z.json`), then deletes all but the newest 35 files
+named that way. Other files in the store are never touched, and nothing is deleted unless the new
+backup was saved. A failure answers `500 backup_failed` and logs one line with the stage and an
+error code, such as `portal: backup failed (put:BlobStoreNotFoundError)`; Vercel does not retry,
+so the next try is the next day. The run shows under the project's Cron Jobs tab (View Logs).
+Vercel calls cron jobs a legacy feature that will move to Schedules; when it does, point a daily
+schedule at the same path with the same secret.
+
+Backups are only ever written with access `private`. If the store refuses that, the run fails: a
+backup holds member data and must never sit in a public store.
+
+A backup is the same as an export: every record, deleted ones included, and no accounts, invites,
+settings, audit log or photo bytes. After restoring one into a new database, members sign in with
+Google again and are matched to their profiles through the roster, admins are promoted again with
+the break-glass admin password, and photos that were uploaded (`upload:…`) are missing until
+someone uploads them again. Neon's point-in-time restore brings back everything, within its
+retention window.
+
+To download a backup, from this folder with the project linked (`npx vercel link`):
+
+```sh
+npx vercel blob list --prefix backups/ --limit 50
+npx vercel blob get backups/ent-portal-2026-12-13T080512Z.json --access private \
+  --output ~/ent-portal-backup.json
+```
+
+The Vercel dashboard does the same: the project's Storage tab, the `ent-portal` store, the
+`backups/` folder. The file holds member data: keep it outside any git working tree, readable only
+by you, and delete it when you are done.
+
+To restore it:
+
+- **Into an empty database** (a new one, or after a loss): migrate it, then seed it with the file.
+  `db:seed` keeps deleted records deleted, so the database ends up as it was.
+
+  ```sh
+  DATABASE_URL='<unpooled connection string>' npm run db:migrate
+  DATABASE_URL='<unpooled connection string>' npm run db:seed -- ~/ent-portal-backup.json
+  ```
+
+- **Into the live database** (to undo a bad edit): `POST /admin/import` or the admin page's
+  import, with the file. Records are upserted by id; records deleted in the file or in the
+  database are skipped, so restore a deleted record from the admin page first if it should come
+  back. Take an export first.
 
 ### Enrich profiles from public sources
 
@@ -498,3 +560,109 @@ checked by an admin. Leave them out of enrichment batches. The member confirms t
 `POST /me/review`, or edits a field with `PATCH /me/profile`, which takes that field off the list.
 Collect only what members would expect to see, from sources whose terms allow it (LinkedIn's
 user agreement forbids scraping).
+
+## Keeping it running
+
+The portal has to outlive the brother who built it. Today every hosted piece sits in that
+brother's personal accounts; this section says what each piece is, where it should move and what
+to do once a year, so the chapter can keep it alive without them.
+
+### Every piece
+
+| Piece                      | Where it lives                                                                                                                                                                                                       | Owned today by                | Should move to                                                                             |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- | ------------------------------------------------------------------------------------------ |
+| Code                       | `portal-api/` in the public repo `entcornell/ent-website`                                                                                                                                                            | ENT's GitHub organization     | Stays                                                                                      |
+| Hosting                    | Vercel project `ent-portal-api` (Hobby plan, Node 24), deployed by hand with the Vercel CLI                                                                                                                          | The builder's personal Vercel | ENT's Vercel team (the one that serves www.entcornell.com), with git deploys from `main`   |
+| Database                   | Neon Postgres attached to the project through the Vercel Marketplace                                                                                                                                                 | The builder's personal Vercel | A Neon database installed in ENT's Vercel team                                             |
+| Google sign-in client      | An OAuth web client in a Google Cloud project ([setup](#set-up-google-sign-in))                                                                                                                                      | The builder's Google account  | A Google Cloud project owned by a club Google account, with a club address as its contacts |
+| Environment variables      | The project's settings on Vercel: `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `PORTAL_SESSION_SECRET`, `PORTAL_PASSWORD_HASH`, `PORTAL_ADMIN_PASSWORD_HASH`, `GOOGLE_CLIENT_ID`, `BLOB_READ_WRITE_TOKEN`, `CRON_SECRET` | The builder's personal Vercel | Move with the project                                                                      |
+| Admin break-glass password | Its hash in `PORTAL_ADMIN_PASSWORD_HASH`, or in the database once changed from the admin page; the password itself with whoever set it                                                                               | The builder                   | The exec board's shared password manager, never a chat or a doc                            |
+| Backups                    | The private Blob store `ent-portal`, `backups/`, the newest 35 days ([Backups](#backups))                                                                                                                            | The builder's personal Vercel | A private Blob store in ENT's Vercel team                                                  |
+| Health alerts              | [`.github/workflows/portal-health.yml`](../.github/workflows/portal-health.yml): issues labeled `portal-down`                                                                                                        | ENT's GitHub organization     | Stays; the exec board watches the repo's issues                                            |
+| Dependency updates         | [`.github/dependabot.yml`](../.github/dependabot.yml): one pull request a month with the minor and patch updates of `portal-api/`                                                                                    | ENT's GitHub organization     | Stays; whoever owns the repo merges them once CI is green                                  |
+
+### Deploy
+
+**Now** (the builder's account, no git connection), from this folder:
+
+```sh
+npx vercel deploy --prod
+```
+
+Run `npm run db:migrate` against the unpooled connection string first when the deploy brings a new
+migration ([Set up production](#set-up-production)), then check
+`https://www.entcornell.com/api/portal/health`.
+
+**After the move** to ENT's Vercel team, connect the project to the GitHub repo
+`entcornell/ent-website` with `portal-api` as its root directory and `main` as its production
+branch. Every merge to `main` then deploys, and pull requests get preview deployments. The
+`ignoreCommand` in [`vercel.json`](vercel.json) skips a git deploy when nothing under
+`portal-api/` changed since the last deployed commit (`VERCEL_GIT_PREVIOUS_SHA`, or the commit
+before when there is none); a CLI deploy uploads no `.git` folder, so the command fails and the
+deploy builds as before. Migrations still run by hand, before merging the code that needs them.
+
+### Move hosting and the database to the club
+
+1. Someone with an ENT Vercel team account (a club address, two owners at least) accepts the
+   transfer. In the project's Settings, General, Transfer, move `ent-portal-api` to ENT's team.
+   Domains, deployments, environment variables, cron jobs and the git link move with it, with no
+   downtime. Marketplace integrations (Neon) and Blob stores do not.
+2. **The database**, one of two ways:
+   - Transfer the Neon integration's installation to ENT's team (Vercel's "Transferring an
+     Integration"), or install Neon again in ENT's team and connect the existing database to the
+     project. Check that `DATABASE_URL` and `DATABASE_URL_UNPOOLED` point at it.
+   - Or create a new Neon database in ENT's team, connect it to the project, run
+     `npm run db:migrate` against it, and seed it with the latest backup
+     ([restore](#backups)). Members sign in again; promote the admins again with the break-glass
+     password.
+3. **The Blob store**: transfer `ent-portal` to ENT's team (Vercel's storage transfer), or create a
+   new private Blob store there and connect it to the project. Old backups stay in the old store
+   until it is deleted; download the newest one first.
+4. Set `CRON_SECRET` if it did not come along, redeploy, and check that the next backup lands
+   (the Cron Jobs tab, View Logs) and that health answers `{"ok":true,"db":true}`.
+5. Move the Google client: create a Google Cloud project under a club Google account, set the
+   consent screen up as in [Set up Google sign-in](#set-up-google-sign-in), create a new web
+   client, set its id as `GOOGLE_CLIENT_ID` and redeploy. Accounts are keyed by the Google
+   account, not the client, so members keep their accounts.
+
+### Google's rules that matter
+
+- Google deletes OAuth clients that go unused for six months, after warning the project's owners
+  and contacts by email. The client is used at every sign-in, so this only bites when nobody
+  signs in for a semester and more. The project's owners and its consent screen's contact
+  addresses must be club addresses someone reads, so the warning reaches the chapter.
+- The consent screen must be **published** (In production): while it is in Testing, only the
+  listed test users can sign in. Publishing asks for a privacy policy link, which needs a
+  `/privacy` page on www.entcornell.com. The portal's scopes (`openid`, `email`, `profile`) need
+  no Google review.
+
+### When the health check fails
+
+The daily workflow opens an issue labeled `portal-down` (and comments on it while the check keeps
+failing; it closes it once healthy). Open `https://www.entcornell.com/api/portal/health` and go by
+what it answers:
+
+| Answer                         | Meaning                                                                                    | What to do                                                                                                                                                                                                     |
+| ------------------------------ | ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `503 {"ok":true,"db":false}`   | The API runs, but Postgres is down, slow, or behind the code (a migration that hasn't run) | Check the Neon dashboard (suspended for its plan's limits, deleted, password changed). Run `npm run db:migrate` with the unpooled string if a deploy brought a migration. Check `DATABASE_URL` on Vercel.      |
+| `503 {"ok":false,"db":false}`  | A required variable is missing or malformed                                                | The function logs on Vercel name the variable (never its value). Fix it in the project's settings and redeploy.                                                                                                |
+| `500`                          | The function crashes before it answers, or Vercel itself fails                             | Read the function's logs on Vercel. A wrong Node version (`engines` in `package.json` against the project's setting) or a failed build shows here. Roll back to the previous deployment from the dashboard.    |
+| `404`, or the site's HTML page | The request never reaches the API through the site's rewrite of `/api/portal/*`            | Check that the root `vercel.json` still has the external rewrite to the API's production address, that the address is right after a move, and that the `ent-portal-api` project still exists and has a deploy. |
+
+### Once a year
+
+- [ ] Node: the version in `package.json` `engines` and the project's Node setting on Vercel are
+      still supported (Vercel announces deprecations months ahead). Raise both, and `.nvmrc`
+      at the repo root, together.
+- [ ] Google client: it has been used in the last six months (members sign in every semester),
+      and the Cloud project's owners and contacts are current club addresses.
+- [ ] Rotate the brother password from the admin page ([Rotate passwords](#rotate-passwords)).
+- [ ] A backup exists from the last two days, and it restores: download it and seed it into a
+      scratch database (`npm run db:up`, then `db:migrate` and `db:seed` with
+      `DATABASE_URL` pointing at a database you create for the check, dropped afterwards).
+- [ ] At least two active admin accounts held by current brothers (`GET /admin/accounts`), and the
+      break-glass password is in the exec board's password manager.
+- [ ] The health workflow still runs: GitHub pauses scheduled workflows in a public repository
+      after 60 days without activity, so re-enable it from the Actions tab when it shows as
+      disabled.
+- [ ] Dependabot pull requests are merged, not left open.

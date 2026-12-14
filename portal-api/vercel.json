@@ -1,5 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "ignoreCommand": "git diff --quiet \"${VERCEL_GIT_PREVIOUS_SHA:-HEAD^}\" HEAD -- . || exit 1",
+  "crons": [{ "path": "/api/portal/cron/backup", "schedule": "0 8 * * *" }],
   "rewrites": [
     { "source": "/api/portal/:path*", "destination": "/api/router?__route=:path*" },
     { "source": "/api/portal/", "destination": "/api/router?__route=" }

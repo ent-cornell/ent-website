@@ -50,6 +50,13 @@ describe("loadConfig", () => {
     ]);
   });
 
+  it("reads CRON_SECRET only when it has at least 16 characters", () => {
+    expect(loadConfig({}).cronSecret).toBeNull();
+    expect(loadConfig({ CRON_SECRET: "fifteen-chars-x" }).cronSecret).toBeNull();
+    expect(loadConfig({ CRON_SECRET: " sixteen-chars-xx " }).cronSecret).toBe("sixteen-chars-xx");
+    expect(loadConfig({ VERCEL: "1" }).errors).not.toContain("CRON_SECRET");
+  });
+
   it("requires the database, session secret and brother password on Vercel", () => {
     const config = loadConfig({ VERCEL: "1" });
     expect(config.errors).toEqual([

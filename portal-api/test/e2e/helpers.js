@@ -16,12 +16,14 @@ export function e2eDatabase() {
   return db;
 }
 
-// A portal on the test database; `env` adds or replaces environment variables.
-export async function createPortal(env = {}) {
+// A portal on the test database; `env` adds or replaces environment variables and `blob` is
+// the backups' blob client (test/helpers/blob.js).
+export async function createPortal(env = {}, { blob } = {}) {
   const google = await createGoogle({ audience: GOOGLE_CLIENT_ID, now: () => new Date() });
   const handle = createPortalHandler({
     env: await testEnv({ DATABASE_URL: process.env.DATABASE_URL, ...env }),
     google: { jwks: google.jwks, issuer: google.issuer },
+    getBlob: async () => blob,
   });
   const caller = createCaller(handle);
 
