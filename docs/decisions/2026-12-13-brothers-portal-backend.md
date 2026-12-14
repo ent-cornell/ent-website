@@ -33,8 +33,8 @@ and references between collections, and queries such as the lineage tree.
 
 Option 4.
 
-- Postgres 17 runs in a Docker container for development and tests (`portal-api/compose.yaml`)
-  and as a hosted database in production, reached through `DATABASE_URL`. Migrations are plain
+- Postgres 18 runs in a Docker container for development and tests (`portal-api/compose.yaml`)
+  and as a hosted database (Neon, also 18) in production, reached through `DATABASE_URL`. Migrations are plain
   SQL files in `portal-api/db/migrations/`.
 - The API is a separate Vercel project (`portal-api/`, Vercel Functions on Node 24). The site
   forwards `/api/portal/*` to it with an external rewrite, so the session cookie stays

@@ -4,7 +4,8 @@ name: ent-portal
 
 services:
   db:
-    image: postgres:17-alpine
+    # Postgres 18 matches the hosted production database (Neon).
+    image: postgres:18-alpine
     container_name: ent-portal-db
     restart: unless-stopped
     ports:
@@ -15,7 +16,9 @@ services:
       POSTGRES_PASSWORD: ent
       POSTGRES_DB: ent_portal
     volumes:
-      - ent-portal-pgdata:/var/lib/postgresql/data
+      # The 18 images keep their data in /var/lib/postgresql/18/docker, so the volume mounts
+      # the parent folder (an 18 image refuses a volume at the old .../data path).
+      - ent-portal-pgdata-18:/var/lib/postgresql
     healthcheck:
       # Over TCP: the image's first-boot init server only listens on the socket, so this
       # stays unhealthy until the real server is up.
@@ -25,5 +28,5 @@ services:
       retries: 30
 
 volumes:
-  ent-portal-pgdata:
-    name: ent-portal-pgdata
+  ent-portal-pgdata-18:
+    name: ent-portal-pgdata-18

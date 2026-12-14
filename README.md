@@ -362,7 +362,7 @@ port 3001:
 ```sh
 cd portal-api
 npm ci
-npm run db:up        # Postgres 17 in Docker
+npm run db:up        # Postgres 18 in Docker
 npm run db:migrate
 npm run dev          # http://localhost:3001/api/portal
 # in another terminal, from the repo root: npm run dev

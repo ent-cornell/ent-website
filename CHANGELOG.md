@@ -26,7 +26,8 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
   records deleted since the export alone. Old sign-in audit entries, rate-limit rows and unused
   uploads are cleaned up, and migrations refuse a pooled connection.
 - The site's dev server proxies `/api/portal` to the portal API on port 3001.
-- A `portal-api` CI job that runs its tests against a Postgres service container.
+- A `portal-api` CI job that runs its tests against a Postgres 18 service container, the same
+  major version as the hosted production database.
 - A decision record for the portal backend in `docs/decisions/`.
 
 ### Removed

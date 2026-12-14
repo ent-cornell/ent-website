@@ -41,9 +41,9 @@ external rewrite (added to the root `vercel.json` at launch), so the browser onl
 reached through `DATABASE_URL`.
 
 Locally, [`server.js`](server.js) serves the same handler on `http://localhost:3001/api/portal`,
-the site's Vite dev server proxies `/api/portal` to it, and Postgres 17 runs in Docker
+the site's Vite dev server proxies `/api/portal` to it, and Postgres 18 runs in Docker
 ([`compose.yaml`](compose.yaml): container `ent-portal-db` on `127.0.0.1:5433`, data in the
-volume `ent-portal-pgdata`).
+volume `ent-portal-pgdata-18`), the same major version as the hosted production database.
 
 | Path                                                   | What it holds                                                    |
 | ------------------------------------------------------ | ---------------------------------------------------------------- |
@@ -67,7 +67,7 @@ You need Node 24 and Docker (Docker Desktop or colima).
 ```sh
 cd portal-api
 npm ci
-npm run db:up                # Postgres 17 in Docker; waits until it accepts connections
+npm run db:up                # Postgres 18 in Docker; waits until it accepts connections
 npm run db:migrate           # creates the tables in the dev database ent_portal
 cp .env.example .env.local   # then fill in what you need (Configuration, below)
 npm run dev                  # http://localhost:3001/api/portal, restarts on save
@@ -111,7 +111,7 @@ password twice and prints `scrypt:…`) and set the result as `PORTAL_PASSWORD_H
 and requires identical results, refusals included, so the fast tests can't drift from the
 database.
 
-`TEST_DATABASE_URL` points the tests at another server. CI does that with a `postgres:17-alpine`
+`TEST_DATABASE_URL` points the tests at another server. CI does that with a `postgres:18-alpine`
 service container (job `portal-api` in `.github/workflows/ci.yml`). The root `npm run check`
 lints, formats and dead-code-checks this folder but leaves its tests to that job.
 
