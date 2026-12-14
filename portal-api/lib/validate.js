@@ -398,16 +398,20 @@ const FIELD_RULES = {
       return NETID.test(netid) ? netid : fail(errors, path, "not a valid NetID");
     },
   },
-  // Ventures are told apart by ventureNameKey, so a name needs a letter or a digit in it. It
-  // has no control, format (zero-width) or line and paragraph separator characters either:
-  // they change how the public page shows the name while approvalNameKey reads them as spacing
-  // or not at all.
+  // Ventures are told apart by ventureNameKey, so a name needs a letter or a digit in it. The
+  // name and the other founders' names, which the public page shows too, have no control,
+  // format (zero-width) or line and paragraph separator characters either: they change how the
+  // page shows the text without a reader seeing what changed.
   ventures: {
     name: (value, path, errors) => {
       if (typeof value !== "string") return value;
       if (HIDDEN_CHARACTERS.test(value)) return fail(errors, path, "has a hidden character");
       if (ventureNameKey(value) !== "") return value;
       return fail(errors, path, "needs a letter or a digit");
+    },
+    otherFounders: (value, path, errors) => {
+      if (typeof value !== "string") return value;
+      return HIDDEN_CHARACTERS.test(value) ? fail(errors, path, "has a hidden character") : value;
     },
   },
 };

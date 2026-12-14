@@ -8,6 +8,15 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 
 ### Added
 
+- Second follow-up to the approval for entcornell.com. Everyone but admins may link only a
+  photo they uploaded themselves, in a person's photo as in a venture's logo, so a member can no
+  longer set their profile photo to another venture's uploaded logo and take that logo off the
+  public page. A photo sent back unchanged still stays. Other founders' names with zero-width
+  or line separator characters are refused, as venture names are. `approvalNameKey` now treats
+  only ASCII spaces and tabs as spacing, so a change to a no-break, ideographic or other
+  Unicode space, or to an invisible character, in the name or the other founders takes the
+  approval away; a change of letter case or ASCII spacing still keeps it.
+
 - Follow-up to the approval for entcornell.com. A member's change to an approved venture's
   logo, or to its other founders beyond case and spacing, now sends it back to an admin too,
   and the form warns before saving. A member can only use a logo they uploaded, and the public

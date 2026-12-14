@@ -456,16 +456,18 @@ export function ventureNameKey(name) {
 }
 
 // What a rename must keep for a venture to stay approved for entcornell.com (siteApproved): the
-// name in NFC, trimmed, with each run of whitespace made one space, in lowercase. Only a change
-// of letter case or spacing keeps it. Punctuation, symbols, emoji, accents and styled letters
-// (full-width, mathematical) all change what the public page shows, so they count, even though
-// ventureNameKey, which only keeps names apart, ignores them.
+// name in NFC, in lowercase, with ASCII spaces and tabs trimmed and each run of them made one
+// space. Only a change of letter case or of that spacing keeps it. Punctuation, symbols, emoji,
+// accents and styled letters (full-width, mathematical) all change what the public page shows,
+// so they count, even though ventureNameKey, which only keeps names apart, ignores them. So does
+// any other space or invisible character (no-break, ideographic, line and paragraph
+// separators, byte order mark), which JavaScript's \s would read as spacing.
 export function approvalNameKey(name) {
   return String(name ?? "")
     .normalize("NFC")
-    .trim()
-    .replace(/\s+/g, " ")
-    .toLowerCase();
+    .toLowerCase()
+    .replace(/^[ \t]+|[ \t]+$/g, "")
+    .replace(/[ \t]+/g, " ");
 }
 
 export function optionLabel(options, value) {

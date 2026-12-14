@@ -241,19 +241,26 @@ describe("linking an uploaded photo", () => {
     expect(listed.json.ventures).toEqual([]);
   });
 
-  it("lets a member link their own upload, a photo they may see, or send back one unchanged", async () => {
-    const { app, admin, member, ids } = await hiddenPhotos();
+  it("lets a member link their own upload, not a photo they may only see, and send back one unchanged", async () => {
+    const { app, admin, member, ids, status } = await hiddenPhotos();
     const own = await app.call("POST", "photos", { cookie: member.cookie, raw: JPEG });
     const created = await app.call("POST", "ventures", {
       cookie: member.cookie,
       body: { name: "Mo Labs", logo: own.json.photo },
     });
     expect(created.status).toBe(201);
+    const profile = await app.call("PATCH", "me/profile", {
+      cookie: member.cookie,
+      body: { photo: own.json.photo },
+    });
+    expect(profile.status).toBe(200);
+    // Vic's photo loads for the member, but it isn't theirs to link.
+    expect(await status(member.cookie, ids.vic)).toBe(200);
     const reused = await app.call("PATCH", "me/profile", {
       cookie: member.cookie,
       body: { photo: `upload:${ids.vic}` },
     });
-    expect(reused.status).toBe(200);
+    expect([reused.status, reused.json.error?.fields]).toEqual([400, { photo: "unknown photo" }]);
     // An admin linked Hal's photo; the member edits the venture and sends the logo back.
     await app.call("PATCH", `ventures/${created.json.item.id}`, {
       cookie: admin.cookie,
@@ -264,6 +271,74 @@ describe("linking an uploaded photo", () => {
       body: { name: "Mo Labs Inc", logo: `upload:${ids.hal}` },
     });
     expect(kept.status).toBe(200);
+  });
+
+  it("is refused for another venture's logo as a profile photo, so that logo stays on the public page", async () => {
+    const app = await createTestApp();
+    const admin = await app.adminAccount({ person: { name: "Ada Admin" } });
+    const gus = await app.member({ person: { name: "Gus Grower" } });
+    const fran = await app.member({ person: { name: "Fran Founder" } });
+    const upload = async (who) =>
+      (await app.call("POST", "photos", { cookie: who.cookie, raw: PNG })).json.photo;
+    const gusLogo = await upload(gus);
+    const venture = await app.call("POST", "ventures", {
+      cookie: gus.cookie,
+      body: { name: "Gus Labs", founderIds: [gus.person.id], logo: gusLogo, showOnSite: true },
+    });
+    expect(venture.status).toBe(201);
+    const id = venture.json.item.id;
+    const approved = await app.call("PATCH", `ventures/${id}`, {
+      cookie: admin.cookie,
+      body: { siteApproved: true },
+    });
+    expect(approved.status).toBe(200);
+    const publicLogo = async () =>
+      (
+        await app.call("GET", `public/ventures/${id}/logo`, {
+          headers: { "X-ENT-Portal": null },
+        })
+      ).status;
+    expect(await publicLogo()).toBe(200);
+
+    // Fran may load Gus's logo in the portal, but may not make it her profile photo.
+    const loaded = await app.call("GET", `photos/${gusLogo.slice("upload:".length)}`, {
+      cookie: fran.cookie,
+    });
+    expect(loaded.status).toBe(200);
+    for (const [method, path, body] of [
+      ["PATCH", "me/profile", { photo: gusLogo }],
+      ["PATCH", `people/${fran.person.id}`, { photo: gusLogo }],
+      ["POST", "people", { name: "Nora New", status: "active", photo: gusLogo }],
+    ]) {
+      const result = await app.call(method, path, { cookie: fran.cookie, body });
+      expect([path, result.status, result.json.error?.fields]).toEqual([
+        path,
+        400,
+        { photo: "unknown photo" },
+      ]);
+    }
+    expect((await app.store.get("people", fran.person.id)).photo ?? null).toBeNull();
+    expect(await publicLogo()).toBe(200);
+
+    // Her own upload links.
+    const own = await upload(fran);
+    const mine = await app.call("PATCH", "me/profile", {
+      cookie: fran.cookie,
+      body: { photo: own },
+    });
+    expect(mine.status).toBe(200);
+
+    // An admin may link any photo; Fran sending it back unchanged keeps it.
+    const byAdmin = await app.call("PATCH", `people/${fran.person.id}`, {
+      cookie: admin.cookie,
+      body: { photo: gusLogo },
+    });
+    expect(byAdmin.status).toBe(200);
+    const same = await app.call("PATCH", "me/profile", {
+      cookie: fran.cookie,
+      body: { photo: gusLogo, location: "Ithaca" },
+    });
+    expect([same.status, same.json.person.photo]).toEqual([200, gusLogo]);
   });
 
   it("is up to admins for any photo, and a photo a hidden or deleted person has stays a 404", async () => {

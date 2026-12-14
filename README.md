@@ -147,7 +147,8 @@ Every call goes through `src/components/portal/api.js`, and `PortalContext.jsx` 
 session and the portal's data once for every page.
 
 Members edit professionals, interactions and resources from the pages that list them, and set
-their own photo on the Account page. An edit sends only the fields that changed, with the
+their own photo on the Account page from a picture they upload there (the API links only a
+member's own uploads). An edit sends only the fields that changed, with the
 record's version in `If-Match`: when someone else saved first, the page loads the newest
 version, keeps what was typed and saves only those changes again. Admins also see a Delete
 button under each edit form, the venture form included, and on each person's profile
@@ -178,7 +179,7 @@ README, "Ventures"). The shaded panel says where the venture stands (showing on 
 waiting for an admin to check it, or not shown) and that an admin checks a venture before it
 first shows and again after its name, founders or logo change. When a member's unsaved edit would
 change an approved venture's founders, its logo, or its name or other founders in any way but
-case and spacing (`approvalNameKey`), the panel says it goes
+case and ASCII spacing (`approvalNameKey`), the panel says it goes
 back to an admin once saved (`siteApproval.js` judges it as the API does). Admins get an
 "Approved for entcornell.com" box in the same panel, sent only when they change it. Founders
 and admins see "On entcornell.com" or "Waiting for approval" on the venture's card. The Admin

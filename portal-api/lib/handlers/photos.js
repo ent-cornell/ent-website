@@ -70,12 +70,13 @@ function photoViewer(principal) {
 
 const UPLOAD_PREFIX = "upload:";
 
-// Everyone but admins links an uploaded photo (in a create, or a change to a photo field) only
-// when they may load it now, as GET /photos/:id decides: one they uploaded, or one a record
-// they may see shows. Anything else is refused exactly like an unknown id, so the old photo id
-// of a member who was hidden or deleted since can't be put back on show, on the portal or
-// through the public logo route. A venture's logo, which the public page shows, must be one
-// they uploaded themselves, never another record's photo. A value sent back unchanged stays.
+// Everyone but admins links an uploaded photo (in a create, or a change to a photo field: a
+// person's photo or a venture's logo) only when they uploaded it themselves. Anything else is
+// refused exactly like an unknown id, even a photo another record shows that they may load:
+// the old photo id of a member who was hidden or deleted since can't be put back on show, a
+// member's headshot can't become a public logo, and another venture's logo can't become
+// someone's photo, which would take it off the public page (the public logo route never
+// serves a person's photo). A value sent back unchanged stays.
 export async function checkPhotoLinks(ctx, collection, values, existing = null) {
   const viewer = photoViewer(ctx.principal);
   if (!viewer) return;
@@ -84,8 +85,10 @@ export async function checkPhotoLinks(ctx, collection, values, existing = null) 
     const value = values[field];
     if (spec.type !== "photo" || typeof value !== "string") continue;
     if (!value.startsWith(UPLOAD_PREFIX) || value === existing?.[field]) continue;
-    const rule = collection === "ventures" ? { ...viewer, uploaded: true } : viewer;
-    const photo = await ctx.store.photos.get(value.slice(UPLOAD_PREFIX.length), rule);
+    const photo = await ctx.store.photos.get(value.slice(UPLOAD_PREFIX.length), {
+      ...viewer,
+      uploaded: true,
+    });
     if (!photo) fields[field] = "unknown photo";
   }
   if (Object.keys(fields).length > 0) throw invalid("That photo doesn't exist.", fields);

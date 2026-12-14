@@ -493,6 +493,15 @@ describe("venture names", () => {
     }
     // The same text composed or decomposed is one name.
     expect(approvalNameKey("Fra\u0301n")).toBe(approvalNameKey("Fr\u00E1n"));
+    // Only ASCII spaces and tabs count as spacing: any other space or invisible character, in
+    // the middle or at either end, is a change.
+    expect(approvalNameKey("\tFran \t Labs\t")).toBe(approvalNameKey("Fran Labs"));
+    for (const char of ["\u00A0", "\u3000", "\u2028", "\u2029", "\uFEFF"]) {
+      for (const name of [`Fran${char}Labs`, `Fran Labs${char}`, `${char}Fran Labs`]) {
+        const key = JSON.stringify(name);
+        expect([key, approvalNameKey(name) === approvalNameKey("Fran Labs")]).toEqual([key, false]);
+      }
+    }
   });
 
   it("fold full-width, mathematical, ligature, Roman numeral and circled forms", async () => {
@@ -543,6 +552,22 @@ describe("venture names", () => {
     }
     const spaced = await patch(w, w.fran.cookie, w.franLabs, { name: "Fran\u00A0Labs" });
     expect(spaced.status).toBe(200);
+    // The other founders' names, which the public page shows too, follow the same rule.
+    for (const otherFounders of ["Ann\uFEFFRoe", "Ann\u2028Roe", "Ann\u2029Roe", "Ann\u200BRoe"]) {
+      const result = await patch(w, w.fran.cookie, w.franLabs, { otherFounders });
+      expect([JSON.stringify(otherFounders), result.status, result.json.error.fields]).toEqual([
+        JSON.stringify(otherFounders),
+        400,
+        { otherFounders: "has a hidden character" },
+      ]);
+    }
+    const created = await w.app.call("POST", "ventures", {
+      cookie: w.gus.cookie,
+      body: { name: "Gus Co", otherFounders: "Ann\u200DRoe" },
+    });
+    expect(created.json.error.fields).toEqual({ otherFounders: "has a hidden character" });
+    const friend = await patch(w, w.fran.cookie, w.franLabs, { otherFounders: "Ann\u00A0Roe" });
+    expect(friend.status).toBe(200);
   });
 
   it("need a letter or a digit", async () => {
@@ -693,15 +718,21 @@ describe("approval for entcornell.com", () => {
       [w.fran, w.franLabs, { name: "Fran Labs \u{1F680}" }],
       [w.fran, w.franLabs, { name: "Frán Labs" }],
       [w.fran, w.franLabs, { name: "\uFF26\uFF52\uFF41\uFF4E Labs" }],
+      // A space that isn't an ASCII space or tab is a change, not spacing.
+      [w.fran, w.franLabs, { name: "Fran\u00A0Labs" }],
+      [w.fran, w.franLabs, { name: "Fran\u3000Labs" }],
       // The founders the public page names that aren't in the portal.
       [w.fran, w.franLabs, { otherFounders: "Gus Member" }],
+      [w.fran, w.franLabs, { otherFounders: "Ann\u00A0Roe" }],
+      [w.fran, w.franLabs, { otherFounders: "Ann\u3000Roe" }],
       // Claims: a venture with no founders, and one whose only founder Gus can't see.
       [w.gus, w.orphan, { founderIds: [w.gus.person.id] }],
       [w.fran, w.quiet, { founderIds: [w.fran.person.id] }],
     ];
     for (const [member, venture, body] of cases) {
-      // Each rename starts from "Fran Labs" (an admin's rename keeps the approval anyway).
+      // Each rename starts from "Fran Labs" and "Ann Roe" (an admin's write keeps the approval).
       if (body.name) await patch(w, w.admin.cookie, venture, { name: "Fran Labs" });
+      if (body.otherFounders) await patch(w, w.admin.cookie, venture, { otherFounders: "Ann Roe" });
       await approve(w, venture);
       const result = await patch(w, member.cookie, venture, body);
       expect([body, result.status, result.json.item.siteApproved]).toEqual([body, 200, false]);
@@ -729,6 +760,8 @@ describe("approval for entcornell.com", () => {
       { name: "FRAN labs" },
       { name: "  Fran   LABS " },
       { otherFounders: "a   FRIEND" },
+      { otherFounders: "A\tfriend" },
+      { name: "Fran\t Labs" },
     ]) {
       const result = await patch(w, w.fran.cookie, w.franLabs, body);
       expect([body, result.status, result.json.item.siteApproved]).toEqual([body, 200, true]);

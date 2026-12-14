@@ -182,12 +182,13 @@ member always sees their own profile. No big, founder, owner, team member, autho
 to them (an author shows as "A member", a photo is a 404), and family names pass down only
 through people the reader can see. A member can't link a record to them either: the answer is
 the same as for an id that doesn't exist, even when an admin hides them while the write is
-under way. Nor to an uploaded photo they can't load: a new value in a photo field must be their
-own upload or a photo a record they see shows, else it is refused as an unknown photo
-(`{ "logo": "unknown photo" }`), so the photo id of someone hidden or deleted since can't be put
-back on show. A venture's logo, which the public page shows, must be the member's own upload:
-another record's photo, a member's headshot included, is refused the same way. A photo field
-sent back unchanged is kept. Editing a list, a big or a competition's placements keeps the links the member can't
+under way. Nor to an uploaded photo they didn't upload: a new value in any photo field (a
+person's `photo`, a venture's `logo`) must be their own upload, else it is refused as an
+unknown photo (`{ "logo": "unknown photo" }`), even when a record they see shows it. So the
+photo id of someone hidden or deleted since can't be put back on show, a member's headshot
+can't become a public logo, and another venture's logo can't become someone's photo (which
+would take it off the public page, since the logo route never serves a person's photo). A photo
+field sent back unchanged is kept. Editing a list, a big or a competition's placements keeps the links the member can't
 see. A list keeps them next to what was sent, so it can end up longer than a member may send;
 admins can still save and import it. A big stays unless the member names another person. Each
 placement sent is paired with a stored one: the row the member saw, sent back unchanged; else
@@ -239,11 +240,13 @@ they approve one before it shows there. For everyone else ([`lib/access.js`](lib
   (`"set by the server"`). A write by anyone but an admin that changes the venture's founders
   (adds or removes anyone, a claim included, the founders they can't see counted as kept), its
   name or its other founders (`otherFounders`, the names the public page adds to the founders)
-  in any way but letter case and spacing, or its logo takes the approval away in the same write,
-  so it goes back to an admin before it shows again. A venture name can't hold control, format
-  (zero-width) or line and paragraph separator characters (`400 { "name": "has a hidden
-character" }`). Names are compared by `approvalNameKey` in
-  `lib/schema.js` (NFC, trimmed, each run of whitespace one space, lowercase), not by
+  in any way but letter case and ASCII spacing, or its logo takes the approval away in the same write,
+  so it goes back to an admin before it shows again. A venture's name and other founders can't
+  hold control, format (zero-width) or line and paragraph separator characters (`400 { "name":
+"has a hidden character" }`, the same for `otherFounders`). Names are compared by
+  `approvalNameKey` in `lib/schema.js` (NFC, lowercase, ASCII spaces and tabs trimmed and each
+  run of them one space; any other space, such as a no-break or ideographic one, counts as a
+  change), not by
   `ventureNameKey`, which ignores punctuation, symbols, emoji, accents and styled letters
   (full-width, mathematical) that the public page still shows: "Clarke" to "Clark·e" goes back
   to an admin. The founders' other changes keep it and show at once, a rename that only changes
