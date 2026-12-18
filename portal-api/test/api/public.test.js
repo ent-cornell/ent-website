@@ -1,6 +1,6 @@
 // GET /public/ventures and GET /public/ventures/:id/logo: the feed of the public Student Ventures
-// page, which lists the live ventures with showOnSite that an admin approved. All names here are
-// made up.
+// page, which lists the live ventures with showOnSite as soon as their founders tick it, whether
+// or not an admin has checked them since. All names here are made up.
 import { describe, expect, it } from "vitest";
 import { SESSION_COOKIE } from "../../lib/auth/session.js";
 import { createTestApp } from "../helpers/app.js";
@@ -52,9 +52,9 @@ async function portal() {
     showOnSite: true,
     siteApproved: true,
   });
-  // Shown by its founders, but no admin has checked it yet.
-  const waiting = await app.addRecord("ventures", {
-    name: "Waiting Co",
+  // Shown by its founders, and no admin has checked it yet: it shows all the same.
+  const unchecked = await app.addRecord("ventures", {
+    name: "Unchecked Co",
     logo: `upload:${LOGO}`,
     showOnSite: true,
   });
@@ -69,12 +69,12 @@ async function portal() {
     siteApproved: true,
   });
   await app.store.softDelete("ventures", gone.id, { actor: "Admin" });
-  return { app, ada, hal, shown, sitePath, waiting, unlisted, gone };
+  return { app, ada, hal, shown, sitePath, unchecked, unlisted, gone };
 }
 
 describe("GET /public/ventures", () => {
-  it("lists the live ventures shown on the site, by name, with their public fields", async () => {
-    const { app, shown, sitePath } = await portal();
+  it("lists the live ventures shown on the site, by name, with their public fields, checked or not", async () => {
+    const { app, shown, sitePath, unchecked } = await portal();
     const result = await visit(app, "public/ventures");
     expect(result.status).toBe(200);
     expect(result.json).toEqual({
@@ -116,6 +116,25 @@ describe("GET /public/ventures", () => {
           logoUrl: `/api/portal/public/ventures/${shown.id}/logo`,
           founders: ["Ada Example"],
           otherFounders: "A friend from home",
+        },
+        {
+          id: unchecked.id,
+          name: "Unchecked Co",
+          tagline: null,
+          description: null,
+          sectors: [],
+          status: null,
+          foundedYear: null,
+          location: null,
+          website: null,
+          instagram: null,
+          linkedin: null,
+          programs: [],
+          awards: [],
+          hiring: false,
+          logoUrl: `/api/portal/public/ventures/${unchecked.id}/logo`,
+          founders: [],
+          otherFounders: null,
         },
       ],
     });
@@ -173,13 +192,14 @@ describe("GET /public/ventures", () => {
     }
   });
 
-  it("lists a venture once a founder ticks showOnSite and an admin approves it, and drops it when they untick it", async () => {
+  it("lists a venture as soon as a founder ticks showOnSite, and drops it when they untick it", async () => {
     const { app, unlisted } = await portal();
     const { cookie, person } = await app.member();
     const admin = await app.adminAccount();
     const names = async () =>
       (await visit(app, "public/ventures")).json.ventures.map((venture) => venture.name);
-    expect(await names()).toEqual(["another venture", "Shown Labs"]);
+    const before = ["another venture", "Shown Labs", "Unchecked Co"];
+    expect(await names()).toEqual(before);
 
     const shown = await app.call("PATCH", `ventures/${unlisted.id}`, {
       cookie,
@@ -197,17 +217,18 @@ describe("GET /public/ventures", () => {
       status: "acquired",
       siteApproved: false,
     });
-    expect(await names()).toEqual(["another venture", "Shown Labs"]);
+    expect(await names()).toEqual([...before, "Unlisted Co"]);
 
-    const approved = await app.call("PATCH", `ventures/${unlisted.id}`, {
+    // An admin's check later changes nothing on the page.
+    const checked = await app.call("PATCH", `ventures/${unlisted.id}`, {
       cookie: admin.cookie,
       body: { siteApproved: true },
     });
-    expect(approved.json.item).toMatchObject({ siteApproved: true });
-    expect(await names()).toEqual(["another venture", "Shown Labs", "Unlisted Co"]);
+    expect(checked.json.item).toMatchObject({ siteApproved: true });
+    expect(await names()).toEqual([...before, "Unlisted Co"]);
 
     await app.call("PATCH", `ventures/${unlisted.id}`, { cookie, body: { showOnSite: false } });
-    expect(await names()).toEqual(["another venture", "Shown Labs"]);
+    expect(await names()).toEqual(before);
   });
 
   it("lists no logo for a stored site path outside the site's image folders", async () => {
@@ -247,29 +268,23 @@ describe("GET /public/ventures", () => {
 });
 
 describe("GET /public/ventures/:id/logo", () => {
-  it("serves the uploaded logo of a venture the feed lists", async () => {
-    const { app, shown } = await portal();
-    const result = await visit(app, `public/ventures/${shown.id}/logo`);
-    expect(result.status).toBe(200);
-    expect(result.bytes.equals(PNG)).toBe(true);
-    expect(result.headers.get("content-type")).toBe("image/png");
-    expect(result.headers.get("cache-control")).toBe(PUBLIC_CACHE);
-    expect(result.headers.get("x-content-type-options")).toBe("nosniff");
-    expect(result.headers.get("cross-origin-resource-policy")).toBe("same-origin");
-    expect(result.headers.getSetCookie()).toEqual([]);
+  it("serves the uploaded logo of a venture the feed lists, checked by an admin or not", async () => {
+    const { app, shown, unchecked } = await portal();
+    for (const venture of [shown, unchecked]) {
+      const result = await visit(app, `public/ventures/${venture.id}/logo`);
+      expect(result.status).toBe(200);
+      expect(result.bytes.equals(PNG)).toBe(true);
+      expect(result.headers.get("content-type")).toBe("image/png");
+      expect(result.headers.get("cache-control")).toBe(PUBLIC_CACHE);
+      expect(result.headers.get("x-content-type-options")).toBe("nosniff");
+      expect(result.headers.get("cross-origin-resource-policy")).toBe("same-origin");
+      expect(result.headers.getSetCookie()).toEqual([]);
+    }
   });
 
-  it("is a 404 for a venture not shown, not approved, deleted, without an uploaded logo or unknown", async () => {
-    const { app, unlisted, waiting, gone, sitePath } = await portal();
-    const ids = [
-      unlisted.id,
-      waiting.id,
-      gone.id,
-      sitePath.id,
-      "v_unknown000",
-      "p_abcdefghij",
-      "x",
-    ];
+  it("is a 404 for a venture not shown, deleted, without an uploaded logo or unknown", async () => {
+    const { app, unlisted, gone, sitePath } = await portal();
+    const ids = [unlisted.id, gone.id, sitePath.id, "v_unknown000", "p_abcdefghij", "x"];
     for (const id of ids) {
       const result = await visit(app, `public/ventures/${id}/logo`);
       expect(result.status).toBe(404);
@@ -289,11 +304,9 @@ describe("GET /public/ventures/:id/logo", () => {
     expect((await visit(app, `public/ventures/${shown.id}/logo`)).status).toBe(404);
   });
 
-  it("stops serving the logo once the venture leaves the site or loses its approval", async () => {
+  it("stops serving the logo once the venture leaves the site, and never because of a check", async () => {
     const { app, shown } = await portal();
     await app.store.update("ventures", shown.id, { siteApproved: false }, { actor: "Admin" });
-    expect((await visit(app, `public/ventures/${shown.id}/logo`)).status).toBe(404);
-    await app.store.update("ventures", shown.id, { siteApproved: true }, { actor: "Admin" });
     expect((await visit(app, `public/ventures/${shown.id}/logo`)).status).toBe(200);
     await app.store.update("ventures", shown.id, { showOnSite: false }, { actor: "Admin" });
     expect((await visit(app, `public/ventures/${shown.id}/logo`)).status).toBe(404);

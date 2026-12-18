@@ -78,9 +78,9 @@ export function stripMembersOnly(collection, record, schema = SCHEMA) {
 // without links to people they can't see, with "A member" for an author they can't see, and
 // without the authors' person ids. A view is required, so a response can't skip the filter.
 // A venture also carries canEdit: whether this viewer may change it (canChangeVenture), so the
-// site shows its Edit button by the API's own rule, hidden founders included, and its approval
-// for entcornell.com: siteApproved and siteApprovedAt. A person carries the same approval, for
-// their card on the Brothers page. Who approved (siteApprovedBy) only reaches admins.
+// site shows its Edit button by the API's own rule, hidden founders included, and an admin's
+// check of it on entcornell.com: siteApproved and siteApprovedAt. A person carries the same
+// check, for their card on the Brothers page. Who checked (siteApprovedBy) only reaches admins.
 export function serializeRecord(collection, record, view) {
   if (!record) return null;
   if (typeof view?.seesPerson !== "function") {

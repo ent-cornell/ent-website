@@ -1,7 +1,9 @@
 import { useEffect, useRef } from "react";
+import { Link } from "react-router-dom";
 import AdminSiteRole from "./AdminSiteRole";
 import DeleteRecord from "./DeleteRecord";
 import PersonDetails, { Avatar } from "./PersonDetails";
+import { usePortal } from "./PortalContext";
 import { useModalDialog } from "./useModalDialog";
 
 // What deleting a profile does beyond hiding it (portal-api: DELETE /people/:id is a soft delete,
@@ -14,6 +16,7 @@ const DELETE_NOTE =
 
 // `matches` are the people with the most in common: [{ person, shared }].
 export default function PersonDialog({ person, matches = [], onOpen, onClose }) {
+  const { me } = usePortal();
   const ref = useRef(null);
   useModalDialog(ref);
   useEffect(() => {
@@ -42,6 +45,16 @@ export default function PersonDialog({ person, matches = [], onOpen, onClose }) 
           </div>
         </div>
         <PersonDetails person={person} />
+        {/* A member's own card: profiles are edited on Account, which a phone's nav can hide. */}
+        {me && me.id === person.id && (
+          <Link
+            to="/portal/account"
+            className="portal-button is-outline portal-edit-own"
+            onClick={onClose}
+          >
+            Edit your profile
+          </Link>
+        )}
         {matches.length > 0 && (
           <section className="portal-common" aria-labelledby="portal-common">
             <h3 id="portal-common">Most in common with</h3>

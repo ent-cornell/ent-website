@@ -1,7 +1,7 @@
 // The ventures founded by ENT members that the site lists by hand: the wall of ventures on the
 // home page, and the Ventures page's fallback. That page shows the portal's public feed, where a
-// venture's founders choose to show it, an admin approves it before it first shows, and
-// unticking takes it off within a few minutes; this
+// venture's founders choose to show it, it shows within a few minutes, and unticking takes it
+// off just as fast; this
 // list shows there only while the feed loads or when the portal can't be reached or lists none.
 // Its order also sets the page's: feed ventures named here come first, in this order (see
 // studentVenturesFeed.js). Join founders with " & ", written as in BrothersData.js. `link` and

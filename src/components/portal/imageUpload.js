@@ -3,7 +3,7 @@
 // WebP (or JPEG where the browser can't make WebP) before it goes to the API, which takes WebP,
 // JPEG and PNG up to 1.5 MB. A JPEG is saved again however small it is, which leaves out what
 // the camera wrote into it, such as where the photo was taken: the API keeps the bytes it gets,
-// and an approved card's photo is public. It is told by its first bytes, since the browser takes
+// and a shown card's photo is public. It is told by its first bytes, since the browser takes
 // a file's type from its name and a camera photo can be named .png. Small WebP and PNG files (logos, screenshots) go as
 // they are, which keeps a logo's transparency in browsers that can only make JPEG.
 const MAX_UPLOAD_BYTES = 1_500_000;

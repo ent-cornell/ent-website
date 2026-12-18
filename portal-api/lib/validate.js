@@ -387,6 +387,15 @@ function normalizeFields(fields, input, options) {
 // joiner (U+034F, outside the class: a combining mark there reads as part of a sequence).
 const HIDDEN_CHARACTERS =
   /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Variation_Selector}\u115F\u1160\u3164\uFFA0\u2800]|\u034F/u;
+// Names the public pages show go live as soon as they are saved, so none may hold a hidden
+// character (HIDDEN_CHARACTERS): it changes how the page shows the text without a reader, or an
+// admin looking at the change, seeing what changed. That covers a person's name and pledge class
+// (a card and the class heading it sits under on the Brothers page) and a venture's name and
+// other founders.
+const noHiddenCharacters = (value, path, errors) =>
+  typeof value === "string" && HIDDEN_CHARACTERS.test(value)
+    ? fail(errors, path, "has a hidden character")
+    : value;
 const FIELD_RULES = {
   people: {
     netid: (value, path, errors) => {
@@ -394,22 +403,17 @@ const FIELD_RULES = {
       const netid = value.toLowerCase();
       return NETID.test(netid) ? netid : fail(errors, path, "not a valid NetID");
     },
+    name: noHiddenCharacters,
+    pledgeClass: noHiddenCharacters,
   },
-  // Ventures are told apart by ventureNameKey, so a name needs a letter or a digit in it. The
-  // name and the other founders' names, which the public page shows too, have no hidden
-  // character (HIDDEN_CHARACTERS) either: it changes how the page shows the text without a
-  // reader, or an admin approving the change, seeing what changed.
+  // Ventures are told apart by ventureNameKey, so a name needs a letter or a digit in it.
   ventures: {
     name: (value, path, errors) => {
-      if (typeof value !== "string") return value;
-      if (HIDDEN_CHARACTERS.test(value)) return fail(errors, path, "has a hidden character");
-      if (ventureNameKey(value) !== "") return value;
+      if (noHiddenCharacters(value, path, errors) === INVALID) return INVALID;
+      if (typeof value !== "string" || ventureNameKey(value) !== "") return value;
       return fail(errors, path, "needs a letter or a digit");
     },
-    otherFounders: (value, path, errors) => {
-      if (typeof value !== "string") return value;
-      return HIDDEN_CHARACTERS.test(value) ? fail(errors, path, "has a hidden character") : value;
-    },
+    otherFounders: noHiddenCharacters,
   },
 };
 
@@ -483,8 +487,9 @@ export function validateBody(fields, input, { mode = "create", isAdmin = false }
 // created (the name, and the member's person with it) and, for people, when the profile was
 // last reviewed; the store never applies them to a record that already exists, so an old file
 // can't undo a newer review. deletedAt is kept only by db:seed (keepDeleted), which restores a
-// backup's deletions too. A venture's or person's approval for entcornell.com (siteApprovedAt,
-// and siteApprovedBy with it) is kept on every record the file carries, so a restore keeps it.
+// backup's deletions too. An admin's check of a venture or a person on entcornell.com
+// (siteApprovedAt, and siteApprovedBy with it) is kept on every record the file carries, so a
+// restore keeps it.
 const HISTORY_FIELDS = {
   createdAt: { type: "timestamp" },
   createdBy: { type: "string", max: MAX_ACTOR },
@@ -543,10 +548,10 @@ function importHistory(collection, record, prefix, errors, keepDeleted) {
   if (history.createdBy === undefined || history.createdByPersonId === null) {
     delete history.createdByPersonId;
   }
-  // Who approved only comes with when.
+  // Who checked only comes with when.
   if (history.siteApprovedAt === undefined) delete history.siteApprovedBy;
-  // With an approval, when the record last changed comes along too: the store only reads it to
-  // tell an approval still current from one changed since (approvalCurrent in transfer.js).
+  // With a check, when the record last changed comes along too: the store only reads it to
+  // tell a check still current from one changed since (approvalCurrent in transfer.js).
   if (history.siteApprovedAt && record.updatedAt !== undefined && record.updatedAt !== null) {
     const { updatedAt } = normalizeFields(
       { updatedAt: { type: "timestamp" } },

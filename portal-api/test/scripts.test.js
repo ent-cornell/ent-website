@@ -129,7 +129,7 @@ describe("db:seed and db:export", () => {
     expect(await db.store.list("people")).toEqual([]);
   });
 
-  it("keep a venture's approval for entcornell.com, from an export or as siteApproved", async () => {
+  it("keep an admin's check of a venture, from an export or as siteApproved", async () => {
     const exported = minimal("ventures", {
       name: "Approved Example",
       showOnSite: true,
@@ -137,13 +137,13 @@ describe("db:seed and db:export", () => {
       siteApprovedBy: "migration 0009",
     });
     const ticked = minimal("ventures", { name: "Ticked Example", siteApproved: true });
-    const waiting = minimal("ventures", { name: "Waiting Example", showOnSite: true });
+    const unchecked = minimal("ventures", { name: "Unchecked Example", showOnSite: true });
     const seed = join(folder, "seed.json");
-    const ventures = [exported, ticked, waiting];
+    const ventures = [exported, ticked, unchecked];
     await writeFile(seed, JSON.stringify({ collections: { ventures } }));
 
     expect(await script("import.mjs", [seed])).toMatchObject({ code: 0, stderr: "" });
-    // Unchanged since approval in the file, it stays so: the approval time moves up to the
+    // Unchanged since the check in the file, it stays so: the check's time moves up to the
     // import's write, which gives the venture a new updatedAt.
     const imported = await db.store.get("ventures", exported.id);
     expect(imported.siteApprovedBy).toBe("migration 0009");
@@ -152,7 +152,7 @@ describe("db:seed and db:export", () => {
       siteApprovedAt: expect.any(String),
       siteApprovedBy: "db:seed",
     });
-    expect(await db.store.get("ventures", waiting.id)).toMatchObject({
+    expect(await db.store.get("ventures", unchecked.id)).toMatchObject({
       siteApprovedAt: null,
       siteApprovedBy: null,
     });
@@ -268,16 +268,16 @@ describe("db:brothers-page", () => {
     expect(first.stdout).toContain("entries on the page: 5");
     expect(first.stdout).toContain("people matched: 3");
     expect(first.stdout).toContain("changed: 3");
-    expect(first.stdout).toContain("approved: 2");
+    expect(first.stdout).toContain("checked: 2");
     expect(first.stdout).toContain("not matched: 1\n    Nobody Here");
     // Ada was matched by NetID and her portal email is another one, and Cy by name with none:
     // their emails stay private.
     expect(first.stdout).toContain(
       "email left off (the portal's email is not the page's): 2\n    Ada Example\n    Cy Example",
     );
-    // Bo's portal photo is not the page's: an admin looks first.
+    // Bo's portal photo is not the page's: his card shows, and an admin checks it later.
     expect(first.stdout).toContain(
-      "waiting for an admin (the portal differs from the page): 1\n    Bo Example",
+      "for an admin to check (the portal differs from the page): 1\n    Bo Example",
     );
     // Names from the database never print: only the file's entries do.
     expect(first.stdout).not.toContain("Dee Other");
@@ -348,7 +348,7 @@ describe("db:brothers-page", () => {
     );
     const run = await script("brothers-page.mjs", ["--data", data]);
     expect(run).toMatchObject({ code: 0, stderr: "" });
-    expect(run.stdout).toContain("approved: 2");
+    expect(run.stdout).toContain("checked: 2");
     expect(await db.store.get("people", zed.id)).toMatchObject({
       siteNote: "Currently Away",
       siteOrder: 1,
@@ -361,7 +361,7 @@ describe("db:brothers-page", () => {
     });
   });
 
-  it("approves a card that differs only in spacing or a page N/A, or shows one of a person's two entries", async () => {
+  it("checks a card that differs only in spacing or a page N/A, or shows one of a person's two entries", async () => {
     const data = join(folder, "BrothersData.js");
     await writeFile(
       data,
@@ -400,8 +400,8 @@ describe("db:brothers-page", () => {
 
     const run = await script("brothers-page.mjs", ["--data", data]);
     expect(run).toMatchObject({ code: 0, stderr: "" });
-    expect(run.stdout).toContain("approved: 3");
-    expect(run.stdout).toContain("waiting for an admin (the portal differs from the page): 0");
+    expect(run.stdout).toContain("checked: 3");
+    expect(run.stdout).toContain("for an admin to check (the portal differs from the page): 0");
     for (const id of [eve.id, fay.id, gus.id]) {
       expect(await db.store.get("people", id)).toMatchObject({
         showOnSite: true,
@@ -414,7 +414,7 @@ describe("db:brothers-page", () => {
     });
   });
 
-  it("leaves waiting a card whose text matches none of the person's entries", async () => {
+  it("leaves unchecked a card whose text matches none of the person's entries", async () => {
     const data = join(folder, "BrothersData.js");
     await writeFile(
       data,
@@ -442,9 +442,9 @@ describe("db:brothers-page", () => {
     );
 
     const run = await script("brothers-page.mjs", ["--data", data]);
-    expect(run.stdout).toContain("approved: 0");
+    expect(run.stdout).toContain("checked: 0");
     expect(run.stdout).toContain(
-      "waiting for an admin (the portal differs from the page): 1\n    Hal Example",
+      "for an admin to check (the portal differs from the page): 1\n    Hal Example",
     );
     expect(await db.store.get("people", hal.id)).toMatchObject({
       showOnSite: true,
@@ -464,13 +464,13 @@ describe("db:brothers-page", () => {
       minimal("people", { name: "Cy Example", email: "cy@cornell.edu", pledgeClass: "Xi" }),
     );
     const first = await script("brothers-page.mjs", ["--data", data]);
-    expect(first.stdout).toContain("approved: 2");
+    expect(first.stdout).toContain("checked: 2");
     // Cy turns the card and the email off; an admin edits Ada's role and takes her off.
     await db.store.update(
       "people",
       cy.id,
       { showOnSite: false, showEmailOnSite: false },
-      { actor: "Cy Example", resetsSiteApproval: true },
+      { actor: "Cy Example" },
     );
     await db.store.update(
       "people",
@@ -492,7 +492,7 @@ describe("db:brothers-page", () => {
     });
   });
 
-  it("takes its own approval off a card changed since, as an API that keeps approvals would", async () => {
+  it("leaves its own check on a card changed since: the Admin page lists it instead", async () => {
     const data = join(folder, "BrothersData.js");
     await writeFile(data, PAGE);
     const ada = await db.store.create(
@@ -504,9 +504,8 @@ describe("db:brothers-page", () => {
       minimal("people", { name: "Cy Example", email: "cy@cornell.edu", pledgeClass: "Xi" }),
     );
     const first = await script("brothers-page.mjs", ["--data", data]);
-    expect(first.stdout).toContain("approved: 2");
-    // The API from before migration 0011 serves while the import runs: a member's rename and
-    // another's new photo keep the approval, since that code knows nothing of it.
+    expect(first.stdout).toContain("checked: 2");
+    // A member's rename and another's new photo keep the check, as every member's change does.
     await db.store.update("people", ada.id, { name: "Ada Renamed" }, { actor: "Ada Example" });
     await db.store.update(
       "people",
@@ -514,99 +513,56 @@ describe("db:brothers-page", () => {
       { photo: "/headshots-fall2026/other.webp" },
       { actor: "Cy Example" },
     );
-    const dry = await script("brothers-page.mjs", ["--dry-run", "--data", data]);
-    expect(dry.stdout).toContain(
-      "approval to take off (changed since the import): 2\n    Ada Example\n    Cy Example",
-    );
-    expect((await db.store.get("people", cy.id)).siteApprovedBy).toBe("brothers page");
-
+    const versions = (await db.store.list("people")).map((person) => person.version);
     const again = await script("brothers-page.mjs", ["--data", data]);
     expect(again).toMatchObject({ code: 0, stderr: "" });
     expect(again.stdout).toContain("changed: 0");
-    // Names print from the file, never the database: Ada's new name stays out.
-    expect(again.stdout).toContain(
-      "approval taken off (changed since the import): 2\n    Ada Example\n    Cy Example",
-    );
     expect(again.stdout).not.toContain("Ada Renamed");
+    expect((await db.store.list("people")).map((person) => person.version)).toEqual(versions);
     for (const id of [ada.id, cy.id]) {
       expect(await db.store.get("people", id)).toMatchObject({
         showOnSite: true,
-        siteApprovedAt: null,
-      });
-    }
-    // A card an admin approved again stays approved.
-    await db.store.update("people", cy.id, { siteApproved: true }, { actor: "Admin" });
-    const third = await script("brothers-page.mjs", ["--data", data]);
-    expect(third.stdout).toContain("approval taken off (changed since the import): 0");
-    expect((await db.store.get("people", cy.id)).siteApprovedBy).toBe("Admin");
-  });
-
-  it("keeps its approval on a card whose member changed only what the API lets them change", async () => {
-    const data = join(folder, "BrothersData.js");
-    await writeFile(data, PAGE);
-    const cy = await db.store.create(
-      "people",
-      minimal("people", { name: "Cy Example", email: "cy@cornell.edu", pledgeClass: "Xi" }),
-    );
-    const first = await script("brothers-page.mjs", ["--data", data]);
-    expect(first.stdout).toContain("approved: 1");
-    // Through the API: new majors and hobbies, and the name in other letter case, keep it.
-    await db.store.update(
-      "people",
-      cy.id,
-      { majors: "History", hobbies: "Rowing", name: "cy example" },
-      { actor: "Cy Example", resetsSiteApproval: true },
-    );
-    expect((await db.store.get("people", cy.id)).siteApprovedBy).toBe("brothers page");
-
-    const again = await script("brothers-page.mjs", ["--data", data]);
-    expect(again).toMatchObject({ code: 0, stderr: "" });
-    expect(again.stdout).toContain("approval taken off (changed since the import): 0");
-    expect(again.stdout).toContain("approval taken off (no longer matches an entry): 0");
-    expect(await db.store.get("people", cy.id)).toMatchObject({
-      siteApprovedBy: "brothers page",
-      majors: "History",
-    });
-  });
-
-  it("takes its own approval off a board member's new class and a new email the card shows", async () => {
-    const data = join(folder, "BrothersData.js");
-    await writeFile(data, PAGE);
-    // Ada is on the e-board and in the Xi Class; the page shows Cy's email.
-    const ada = await db.store.create(
-      "people",
-      minimal("people", { name: "Ada Example", email: "ae123@cornell.edu", pledgeClass: "Xi" }),
-    );
-    const cy = await db.store.create(
-      "people",
-      minimal("people", { name: "Cy Example", email: "cy@cornell.edu", pledgeClass: "Xi" }),
-    );
-    const first = await script("brothers-page.mjs", ["--data", data]);
-    expect(first.stdout).toContain("approved: 2");
-    expect(await db.store.get("people", cy.id)).toMatchObject({ showEmailOnSite: true });
-    // Through the API from before migration 0011, which knows nothing of approvals.
-    await db.store.update("people", ada.id, { pledgeClass: "Omega" }, { actor: "Ada Example" });
-    await db.store.update(
-      "people",
-      cy.id,
-      { email: "cy.personal@example.com" },
-      { actor: "Cy Example" },
-    );
-    const again = await script("brothers-page.mjs", ["--data", data]);
-    expect(again).toMatchObject({ code: 0, stderr: "" });
-    expect(again.stdout).toContain(
-      "approval taken off (changed since the import): 2\n    Ada Example\n    Cy Example",
-    );
-    expect(again.stdout).not.toContain("cy.personal");
-    for (const id of [ada.id, cy.id]) {
-      expect(await db.store.get("people", id)).toMatchObject({
-        showOnSite: true,
-        siteApprovedAt: null,
+        siteApprovedBy: "brothers page",
       });
     }
   });
 
-  it("takes its own approval off an email turned on that the page shows two ways", async () => {
+  it("never turns back on a card a member turned off or an admin took off", async () => {
+    const data = join(folder, "BrothersData.js");
+    await writeFile(data, PAGE);
+    // Neither was on the page's first run; since then Cy turned the card on and off again, and
+    // an admin took Bo's off. Both records look untouched now, as a card never shown would.
+    const cy = await db.store.create(
+      "people",
+      minimal("people", { name: "Cy Example", email: "cy@cornell.edu", pledgeClass: "Xi" }),
+    );
+    const bo = await db.store.create(
+      "people",
+      minimal("people", { name: "Bo Example", email: "bo@example.com" }),
+    );
+    for (const [person, changed] of [
+      [cy, ["showOnSite"]],
+      [cy, ["showOnSite"]],
+      [bo, ["siteApproved", "showOnSite"]],
+    ]) {
+      await db.store.audit.append({
+        actor: person.name,
+        action: "record.update",
+        collection: "people",
+        recordId: person.id,
+        details: { changed },
+      });
+    }
+    const run = await script("brothers-page.mjs", ["--data", data]);
+    expect(run).toMatchObject({ code: 0, stderr: "" });
+    expect(run.stdout).toContain("changed: 0");
+    expect(run.stdout).toContain("left as they are (brought in before, or chose already): 2");
+    for (const id of [cy.id, bo.id]) {
+      expect((await db.store.get("people", id)).showOnSite).toBe(false);
+    }
+  });
+
+  it("leaves off an email the page shows two ways, and matches a class written with extra spaces", async () => {
     const data = join(folder, "BrothersData.js");
     // Dee's e-board card and class card show different addresses, so the import leaves the
     // email off.
@@ -634,24 +590,18 @@ describe("db:brothers-page", () => {
         pledgeClass: "Alpha  Beta",
       }),
     );
-    const first = await script("brothers-page.mjs", ["--data", data]);
-    expect(first.stdout).toContain("approved: 1");
-    expect(first.stdout).toContain("email left off (the portal's email is not the page's): 1");
+    const run = await script("brothers-page.mjs", ["--data", data]);
+    expect(run).toMatchObject({ code: 0, stderr: "" });
+    expect(run.stdout).toContain("checked: 1");
+    expect(run.stdout).toContain("email left off (the portal's email is not the page's): 1");
     expect(await db.store.get("people", dee.id)).toMatchObject({
+      showOnSite: true,
       showEmailOnSite: false,
       siteApprovedBy: "brothers page",
     });
-    // Through the API from before migration 0011, Dee turns the email on.
-    await db.store.update("people", dee.id, { showEmailOnSite: true }, { actor: "Dee Example" });
-    const again = await script("brothers-page.mjs", ["--data", data]);
-    expect(again).toMatchObject({ code: 0, stderr: "" });
-    expect(again.stdout).toContain(
-      "approval taken off (changed since the import): 1\n    Dee Example",
-    );
-    expect((await db.store.get("people", dee.id)).siteApprovedAt).toBeNull();
   });
 
-  it("leaves waiting a board member whose class isn't the one the page lists them under", async () => {
+  it("leaves unchecked a board member whose class isn't the one the page lists them under", async () => {
     const data = join(folder, "BrothersData.js");
     await writeFile(data, PAGE);
     // Her e-board entry names no class and matches her card; her class entry says Xi.
@@ -661,48 +611,15 @@ describe("db:brothers-page", () => {
     );
     const run = await script("brothers-page.mjs", ["--data", data]);
     expect(run).toMatchObject({ code: 0, stderr: "" });
-    expect(run.stdout).toContain("approved: 0");
-    expect(run.stdout).toContain("waiting for an admin (the portal differs from the page): 1");
+    expect(run.stdout).toContain("checked: 0");
+    expect(run.stdout).toContain("for an admin to check (the portal differs from the page): 1");
     expect(await db.store.get("people", ada.id)).toMatchObject({
       showOnSite: true,
       siteApprovedAt: null,
     });
   });
 
-  it("takes its own approval off a card that no longer matches any entry on the page", async () => {
-    const data = join(folder, "BrothersData.js");
-    await writeFile(data, PAGE);
-    const cy = await db.store.create(
-      "people",
-      minimal("people", { name: "Cy Example", email: "cy@cornell.edu", pledgeClass: "Xi" }),
-    );
-    const first = await script("brothers-page.mjs", ["--data", data]);
-    expect(first.stdout).toContain("approved: 1");
-    // Through the API from before migration 0011, a new name and email keep the approval, and
-    // the card then matches nothing on the page.
-    await db.store.update(
-      "people",
-      cy.id,
-      { name: "Cyrus Renamed", email: "cyrus@example.com" },
-      { actor: "Cy Example" },
-    );
-    const dry = await script("brothers-page.mjs", ["--dry-run", "--data", data]);
-    expect(dry.stdout).toContain("approval to take off (no longer matches an entry): 1");
-    expect((await db.store.get("people", cy.id)).siteApprovedAt).not.toBeNull();
-
-    const again = await script("brothers-page.mjs", ["--data", data]);
-    expect(again).toMatchObject({ code: 0, stderr: "" });
-    expect(again.stdout).toContain("approval taken off (no longer matches an entry): 1");
-    expect(again.stdout).not.toContain("Cyrus Renamed");
-    expect(await db.store.get("people", cy.id)).toMatchObject({
-      showOnSite: true,
-      siteApprovedAt: null,
-    });
-    const third = await script("brothers-page.mjs", ["--data", data]);
-    expect(third.stdout).toContain("approval taken off (no longer matches an entry): 0");
-  });
-
-  it("keeps a portal email that differs private, sends changed cards to an admin and skips alumni", async () => {
+  it("keeps a portal email that differs private, leaves changed cards for an admin to check and skips alumni", async () => {
     const data = join(folder, "BrothersData.js");
     await writeFile(
       data,
@@ -750,7 +667,7 @@ describe("db:brothers-page", () => {
       "email left off (the portal's email is not the page's): 1\n    Robin Sample",
     );
     expect(run.stdout).toContain(
-      "waiting for an admin (the portal differs from the page): 1\n    Sam Sample",
+      "for an admin to check (the portal differs from the page): 1\n    Sam Sample",
     );
     expect(run.stdout).toContain("not current members, left off: 1\n    Kai Sample");
     expect(await db.store.get("people", robin.id)).toMatchObject({

@@ -1,59 +1,63 @@
 import { describe, expect, it } from "vitest";
-import { needsApprovalAgain } from "./siteApproval";
+import {
+  changedSinceCheck,
+  isNewOnSite,
+  personSiteStatus,
+  siteStatus,
+  toLookAtCount,
+} from "./siteApproval";
 
-// What the venture form warns about before a save, judged as the API judges it. Made-up names.
-const APPROVED = {
-  name: "Fran Labs",
-  otherFounders: "Ann Roe",
-  founderIds: ["p_fran0001"],
-  logo: "upload:FranFranFranFranFran1",
-};
+// A "Looks fine" stamps siteApprovedAt with the same moment as the write's new updatedAt.
+const CHECKED = "2026-12-18T23:00:00.000Z";
+const LATER = "2026-12-18T23:05:00.000Z";
+const checked = (extra = {}) => ({
+  showOnSite: true,
+  siteApprovedAt: CHECKED,
+  updatedAt: CHECKED,
+  ...extra,
+});
 
-describe("needsApprovalAgain", () => {
-  it("is false for a change of letter case or ASCII spacing", () => {
-    for (const change of [
-      { name: "FRAN labs" },
-      { name: "  Fran   Labs\t" },
-      { name: "Fran\tLabs" },
-      { otherFounders: "ann   ROE" },
-      { otherFounders: "\tAnn Roe " },
-    ]) {
-      expect([change, needsApprovalAgain(APPROVED, { ...APPROVED, ...change })]).toEqual([
-        change,
-        false,
-      ]);
-    }
+describe("siteApproval", () => {
+  it("puts a record on entcornell.com as soon as it is turned on, checked or not", () => {
+    expect(siteStatus({ showOnSite: true })).toBe("shown");
+    expect(siteStatus({ showOnSite: false, siteApprovedAt: CHECKED })).toBe("off");
+    expect(personSiteStatus({ showOnSite: true, status: "new_member" })).toBe("shown");
   });
 
-  it("is true for any other space or invisible character inside the name or the other founders", () => {
-    for (const char of ["\u00A0", "\u3000", "\u2028", "\u2029", "\uFEFF"]) {
-      for (const change of [{ name: `Fran${char}Labs` }, { otherFounders: `Ann${char}Roe` }]) {
-        const label = JSON.stringify(change);
-        expect([label, needsApprovalAgain(APPROVED, { ...APPROVED, ...change })]).toEqual([
-          label,
-          true,
-        ]);
-      }
-    }
+  it("holds the card of a hidden person or an alum", () => {
+    expect(personSiteStatus({ showOnSite: true, status: "alumni" })).toBe("held");
+    expect(personSiteStatus({ showOnSite: true, status: "active", hidden: true })).toBe("held");
+    expect(personSiteStatus({ showOnSite: false, status: "alumni" })).toBe("off");
   });
 
-  it("is false for what the form and the API trim or strip before saving", () => {
-    for (const char of ["\u00A0", "\u3000", "\u2028", "\u2029", "\uFEFF", "\n", "\u0007"]) {
-      for (const change of [
-        { name: `Fran Labs${char}` },
-        { name: `${char}Fran Labs` },
-        { otherFounders: `Ann Roe${char}` },
-        { otherFounders: `${char}Ann Roe` },
-      ]) {
-        const label = JSON.stringify(change);
-        expect([label, needsApprovalAgain(APPROVED, { ...APPROVED, ...change })]).toEqual([
-          label,
-          false,
-        ]);
-      }
-    }
-    // A control character inside is stripped too, and a line break becomes a space.
-    expect(needsApprovalAgain(APPROVED, { ...APPROVED, name: "Fran\u0007 Labs" })).toBe(false);
-    expect(needsApprovalAgain(APPROVED, { ...APPROVED, name: "Fran\nLabs" })).toBe(false);
+  it("calls a shown record no admin has checked new", () => {
+    expect(isNewOnSite({ showOnSite: true })).toBe(true);
+    expect(isNewOnSite(checked())).toBe(false);
+    expect(isNewOnSite({ showOnSite: false })).toBe(false);
+  });
+
+  it("keeps a record just marked Looks fine out of the changed list", () => {
+    expect(changedSinceCheck(checked())).toBe(false);
+  });
+
+  it("lists a shown record changed after its check, and nothing else", () => {
+    expect(changedSinceCheck(checked({ updatedAt: LATER }))).toBe(true);
+    expect(changedSinceCheck(checked({ updatedAt: LATER, showOnSite: false }))).toBe(false);
+    expect(changedSinceCheck(checked({ updatedAt: undefined }))).toBe(false);
+    expect(changedSinceCheck({ showOnSite: true, updatedAt: LATER })).toBe(false);
+  });
+
+  it("counts what an admin has left to look at, leaving out cards the page holds", () => {
+    const data = {
+      ventures: [{ showOnSite: true }, checked(), checked({ updatedAt: LATER }), {}],
+      people: [
+        { showOnSite: true, status: "active" },
+        checked({ status: "new_member", updatedAt: LATER }),
+        checked({ status: "active" }),
+        { showOnSite: true, status: "alumni" },
+        { showOnSite: true, status: "active", hidden: true },
+      ],
+    };
+    expect(toLookAtCount(data)).toBe(4);
   });
 });

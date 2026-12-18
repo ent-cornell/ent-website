@@ -1,7 +1,6 @@
-// A venture's approval for entcornell.com on both stores (bothStores.js): an admin's
-// siteApproved approves or withdraws it, a member's change to its founders or its name (in any
-// way but case and spacing) takes it away, their other changes keep it, and imports keep it as the file records it. All
-// names here are made up.
+// An admin's check of a venture or a person on entcornell.com, on both stores (bothStores.js):
+// an admin's siteApproved sets or clears it, a member's change never touches it, imports keep it
+// as the file records it, and deleting a person clears it. All names here are made up.
 import { describe, expect, it } from "vitest";
 import { bothStores, id } from "./bothStores.js";
 import { testDatabase } from "./helpers.js";
@@ -10,7 +9,7 @@ const db = testDatabase();
 const onBothStores = bothStores(db);
 
 describe("both stores", () => {
-  it("approve ventures for entcornell.com, and take approvals away, the same way", async () => {
+  it("check ventures for entcornell.com, and clear a check, the same way", async () => {
     const { memory, postgres } = await onBothStores(async (store, step) => {
       const [ada, bo, hal] = [1, 2, 3].map((n) => id("p", n));
       const [labs, orphan, filed, fresh] = [1, 2, 3, 4].map((n) => id("v", n));
@@ -27,7 +26,6 @@ describe("both stores", () => {
         actor: "Bo Example",
         actorPersonId: bo,
         seesPerson: (person) => person !== hal,
-        resetsSiteApproval: true,
       };
       await step(() =>
         store.create(
@@ -42,21 +40,17 @@ describe("both stores", () => {
           admin,
         ),
       );
-      // Other edits, the founders sent back as the member sees them and a rename of case and
-      // spacing keep it.
+      // A member's changes keep it: other edits, the founders sent back as the member sees
+      // them, any rename, a founder added or removed, and taking the venture off.
       await step(() => store.update("ventures", labs, { tagline: "Kept" }, member));
       await step(() => store.update("ventures", labs, { founderIds: [ada] }, member));
       await step(() => store.update("ventures", labs, { name: "approval   LABS" }, member));
+      await step(() => store.update("ventures", labs, { name: "Approval-Labs" }, member));
+      await step(() => store.update("ventures", labs, { founderIds: [ada, bo] }, member));
+      await step(() => store.update("ventures", labs, { founderIds: [bo] }, member));
       await step(() => store.update("ventures", labs, { showOnSite: false }, member));
       await step(() => store.get("ventures", labs));
-      // Any other rename takes it away, punctuation alone included (same ventureNameKey).
-      await step(() => store.update("ventures", labs, { name: "Approval-Labs" }, member));
-      await step(() => store.update("ventures", labs, { siteApproved: true }, admin));
-      // So does adding a founder, or removing one.
-      await step(() => store.update("ventures", labs, { founderIds: [ada, bo] }, member));
-      await step(() => store.update("ventures", labs, { siteApproved: true }, admin));
-      await step(() => store.update("ventures", labs, { founderIds: [bo] }, member));
-      // An admin's own changes keep it, unless they send siteApproved.
+      // An admin's own changes keep it too, unless they send siteApproved.
       await step(() =>
         store.update("ventures", labs, { founderIds: [ada], siteApproved: true }, admin),
       );
@@ -65,12 +59,12 @@ describe("both stores", () => {
       );
       await step(() => store.update("ventures", labs, { siteApproved: false }, admin));
       await step(() => store.update("ventures", labs, { siteApproved: "yes" }, admin));
-      // A claim of an approved venture with no founders takes it away too.
+      // A member's claim of a checked venture with no founders keeps it.
       await step(() =>
         store.create("ventures", { id: orphan, name: "Orphan Co", siteApproved: true }, admin),
       );
       await step(() => store.update("ventures", orphan, { founderIds: [bo] }, member));
-      // Imports keep an approval as the file records it, or approve now by whoever imports.
+      // Imports keep a check as the file records it, or check now by whoever imports.
       await step(() =>
         store.importCollections(
           {
@@ -98,25 +92,18 @@ describe("both stores", () => {
     });
     expect(memory).toEqual(postgres);
     const bo = id("p", 2);
-    // Each venture step's approval: who approved, or null once taken away.
-    const approvedBy = memory
-      .slice(3, 20)
+    // Each venture step's check: who checked, or null once cleared.
+    const checkedBy = memory
+      .slice(3, 18)
       .map((step) => (step.error ? step.error : step.siteApprovedBy));
-    expect(approvedBy).toEqual([
-      ...Array(6).fill("Ada Admin"),
-      null,
-      "Ada Admin",
-      null,
-      "Ada Admin",
-      null,
-      "Ada Admin",
-      "Ada Admin",
+    expect(checkedBy).toEqual([
+      ...Array(11).fill("Ada Admin"),
       null,
       "invalid",
       "Ada Admin",
-      null,
+      "Ada Admin",
     ]);
-    expect(memory[19]).toMatchObject({ founderIds: [bo], siteApprovedAt: null });
+    expect(memory[17]).toMatchObject({ founderIds: [bo], siteApprovedBy: "Ada Admin" });
     expect(postgres.at(-2).map((venture) => [venture.name, venture.siteApprovedBy])).toEqual([
       ["Admin Renamed", null],
       ["Orphan Co", null],
@@ -125,7 +112,7 @@ describe("both stores", () => {
     ]);
   });
 
-  it("take it away on a member's change to the logo or the other founders, and keep an imported approval current", async () => {
+  it("keep it through a member's change to the logo or the other founders, and keep an imported check current", async () => {
     const { memory, postgres } = await onBothStores(async (store, step) => {
       const ada = id("p", 1);
       const [labs, filed, changed] = [1, 2, 3].map((n) => id("v", n));
@@ -155,8 +142,8 @@ describe("both stores", () => {
         }),
       );
       const admin = { actor: "Ada Admin" };
-      const member = { actor: "Bo Example", resetsSiteApproval: true };
-      await step(() =>
+      const member = { actor: "Bo Example" };
+      const created = await step(() =>
         store.create(
           "ventures",
           {
@@ -169,14 +156,15 @@ describe("both stores", () => {
           admin,
         ),
       );
-      const approved = async () => Boolean((await store.get("ventures", labs)).siteApprovedAt);
+      // The check keeps its time: a member's change never stamps or clears it.
+      const kept = async () =>
+        (await store.get("ventures", labs)).siteApprovedAt === created.siteApprovedAt;
       await step(() => store.update("ventures", labs, { otherFounders: "a  FRIEND" }, member));
-      await step(approved);
+      await step(kept);
       await step(() => store.update("ventures", labs, { otherFounders: "Someone Else" }, member));
-      await step(approved);
-      await step(() => store.update("ventures", labs, { siteApproved: true }, admin));
+      await step(kept);
       await step(() => store.update("ventures", labs, { logo: `upload:${mine}` }, member));
-      await step(approved);
+      await step(kept);
       // The photo rules: only one's own upload with `uploaded`; never a person's with
       // notPersonPhoto.
       const loads = async (photo, viewer) => Boolean(await store.photos.get(photo, viewer));
@@ -198,7 +186,7 @@ describe("both stores", () => {
       );
       await step(() => loads(mine, { ...uploader, uploaded: true, unlinked: true }));
       await step(() => loads(spare, { ...uploader, uploaded: true, unlinked: true }));
-      // An import keeps an approval current unless the file shows a change after it.
+      // An import keeps a check current unless the file shows a change after it.
       const record = (venture, name, updatedAt) => ({
         id: venture,
         name,
@@ -227,27 +215,28 @@ describe("both stores", () => {
     });
     expect(memory).toEqual(postgres);
     expect(memory.slice(4, 10)).toEqual([
-      expect.objectContaining({ otherFounders: "a  FRIEND" }),
+      expect.objectContaining({ otherFounders: "a  FRIEND", siteApprovedBy: "Ada Admin" }),
       true,
-      expect.objectContaining({ otherFounders: "Someone Else" }),
-      false,
-      expect.objectContaining({ siteApprovedBy: "Ada Admin" }),
-      expect.objectContaining({ logo: "upload:MMMMMMMMMMMMMMMMMMMMMM" }),
+      expect.objectContaining({ otherFounders: "Someone Else", siteApprovedBy: "Ada Admin" }),
+      true,
+      expect.objectContaining({
+        logo: "upload:MMMMMMMMMMMMMMMMMMMMMM",
+        siteApprovedBy: "Ada Admin",
+      }),
+      true,
     ]);
-    expect(memory.slice(10, 16)).toEqual([false, true, true, false, false, true]);
-    expect(memory.slice(17, 19)).toEqual([false, true]);
+    expect(memory.slice(10, 15)).toEqual([true, true, false, false, true]);
+    expect(memory.slice(16, 18)).toEqual([false, true]);
     expect(memory.slice(-2)).toEqual([true, false]);
   });
 
-  it("approve people for the Brothers page, and take a member's approval away on a change to the card", async () => {
+  it("check people for the Brothers page, and keep the check through a member's change to the card", async () => {
     const { memory, postgres } = await onBothStores(async (store, step) => {
       const [ada, bo] = [1, 2].map((n) => id("p", n));
       const admin = { actor: "Ada Admin" };
-      const member = { actor: "Bo Example", actorPersonId: bo, resetsSiteApproval: true };
-      const approved = async () => Boolean((await store.get("people", bo)).siteApprovedAt);
-      const approve = () => store.update("people", bo, { siteApproved: true }, admin);
+      const member = { actor: "Bo Example", actorPersonId: bo };
       await step(() => store.create("people", { id: ada, name: "Ada Example", status: "active" }));
-      await step(() =>
+      const created = await step(() =>
         store.create(
           "people",
           {
@@ -263,31 +252,24 @@ describe("both stores", () => {
           admin,
         ),
       );
-      // Other changes, and a rename of case and spacing, keep it. So does turning it off.
+      // The check keeps its time: a member's change never stamps or clears it.
+      const kept = async () =>
+        (await store.get("people", bo)).siteApprovedAt === created.siteApprovedAt;
+      // A member's changes keep it: other text, a new name, a new photo, the email turned on
+      // or changed while on, and turning the card off.
       await step(() => store.update("people", bo, { hobbies: "Chess", photoFocus: 40 }, member));
       await step(() => store.update("people", bo, { name: "bo   EXAMPLE" }, member));
-      await step(() => store.update("people", bo, { showOnSite: false }, member));
-      await step(approved);
-      // A new name, a new photo or turning the email on each take it away.
       await step(() => store.update("people", bo, { name: "Bo Changed" }, member));
-      await step(approved);
-      await step(approve);
       await step(() => store.update("people", bo, { photo: "/headshots/bo.webp" }, member));
-      await step(approved);
-      await step(approve);
       await step(() => store.update("people", bo, { showEmailOnSite: true }, member));
-      await step(approved);
-      await step(approve);
-      // With the email on, a new email does too; turning it off does not.
       await step(() => store.update("people", bo, { email: "bo2@example.com" }, member));
-      await step(approved);
-      await step(approve);
       await step(() => store.update("people", bo, { showEmailOnSite: false }, member));
-      await step(approved);
+      await step(() => store.update("people", bo, { showOnSite: false }, member));
+      await step(kept);
       // An admin's own changes keep it.
       await step(() => store.update("people", bo, { name: "Admin Renamed" }, admin));
-      await step(approved);
-      // An export carries the approval, and an import keeps it.
+      await step(kept);
+      // An export carries the check, and an import keeps it.
       await step(() =>
         store.importCollections(
           {
@@ -303,19 +285,17 @@ describe("both stores", () => {
         ),
       );
       await step(async () => (await store.get("people", ada)).siteApprovedBy);
-      // A member moving from alumni back to a listed status takes it away; between listed
-      // statuses keeps it.
+      // A change of status keeps it, a move from alumni back to a listed one included.
       await step(() => store.update("people", bo, { status: "alumni" }, admin));
-      await step(approved);
+      await step(kept);
       await step(() => store.update("people", bo, { status: "active" }, member));
-      await step(approved);
-      await step(approve);
+      await step(kept);
       await step(() => store.update("people", bo, { status: "away" }, member));
-      await step(approved);
-      // Deleting takes it away, so a restore doesn't show the card at once.
+      await step(kept);
+      // Deleting clears it, so a restored card comes back to the Admin page as new.
       await step(() => store.softDelete("people", bo, admin));
       await step(() => store.restore("people", bo, admin));
-      await step(approved);
+      await step(async () => (await store.get("people", bo)).siteApprovedAt);
       await step(() => store.exportAll());
     });
     expect(memory).toEqual(postgres);
@@ -325,17 +305,11 @@ describe("both stores", () => {
       siteRoleOrder: 1,
       showOnSite: true,
     });
-    const checks = [5, 7, 10, 13, 16, 19, 21];
-    expect(checks.map((index) => memory[index])).toEqual([
-      true,
-      false,
-      false,
-      false,
-      false,
-      true,
-      true,
-    ]);
-    expect(memory[23]).toBe("brothers page");
-    expect([25, 27, 30, 33].map((index) => memory[index])).toEqual([true, false, true, false]);
+    expect(memory.slice(2, 10).map((person) => person.siteApprovedBy)).toEqual(
+      Array(8).fill("Ada Admin"),
+    );
+    expect([10, 12, 16, 18, 20].map((index) => memory[index])).toEqual(Array(5).fill(true));
+    expect(memory[14]).toBe("brothers page");
+    expect(memory[23]).toBeNull();
   });
 });

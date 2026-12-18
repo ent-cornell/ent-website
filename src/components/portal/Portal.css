@@ -57,7 +57,7 @@
   background: #6e1010;
   color: #fff;
 }
-/* How many ventures wait for an admin, next to Admin. */
+/* How many ventures and brothers' cards an admin has to look at, next to Admin. */
 .portal-nav-count {
   display: inline-block;
   min-width: 1.4em;
@@ -845,6 +845,9 @@ html:has(.portal-dialog[open]) {
 /* Edit profile, under the profile's buttons: the same gap as between them. */
 .portal-edit-profile {
   margin-top: 10px;
+}
+.portal-edit-own {
+  margin-top: 18px;
 }
 .portal-box {
   display: block;

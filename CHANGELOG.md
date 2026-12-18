@@ -8,6 +8,10 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 
 ### Added
 
+- A member who opens their own card in the portal (from the directory or anywhere else) gets an
+  "Edit your profile" button that takes them to Account. Members asked how to edit after signing
+  in: on a phone the portal's menu scrolls sideways, and Account, its last tab, starts out of
+  view.
 - Every brother on `/brothers` has their own page, `/brothers/<name>` (such as
   `/brothers/abe-zinn-lippard`), opened by a click on their card: their photo, e-board role and
   note, pledge class and graduation year, majors and minors, involvements, hobbies, and their
@@ -295,6 +299,30 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 
 ### Changed
 
+- Brothers' cards and ventures show on entcornell.com as soon as members turn them on, with no
+  admin approval first, and a member's later change (a new photo, name, pledge class or email,
+  or a venture's founders, name or logo) keeps them there instead of sending them back to an
+  admin. Cards an edit had taken off come back on their own. The Admin page's entcornell.com
+  section now reviews what is already live: it lists what is new on entcornell.com and what
+  changed since an admin checked it, each with "Looks fine", "Take off" and "Open", and the
+  count next to Admin is what is left to look at. The venture form loses its approval box and
+  warnings, and the Account page asks a member whose card is live to add campus involvement or
+  hobbies when either is missing. The check stays in the database as "Checked by an admin" and
+  no longer decides what shows. No migration. `npm run db:brothers-page` no longer takes its own
+  check off changed cards, and since a card it turns on now shows at once, it also leaves alone
+  anyone whose card a member or an admin ever turned on or off, checked or took off (from the
+  audit log), so a second run never puts back a card that was turned off.
+- Finn Clancy's portrait in the recruitment section only smiles now. The characters around the
+  pointer (or a tap) still ripple and settle, but he no longer turns red and angry, which
+  brothers found unprofessional on the home page. `finn-angry.txt` is gone, and the way into the
+  portal is unchanged.
+- Mahin Hardaway's photo is a solo headshot from the Fall 2026 shoot in place of the crop of a
+  group picture, under the same file name (`MahinHardaway-Headshot.webp`), so the portal's
+  record of it stays as it is.
+- Majors on the Brothers page's built-in list read the same way for everyone: full names
+  ("Applied Economics and Management", not "AEM" or "Dyson"), commas between subjects, and "and"
+  for "&". Asa Miller's major is Environment and Sustainability. The portal's people got the
+  same names in the database.
 - The headshots of Christine Zhou, Olivia Buvanova, Jad Alsouss, Lester Larbie and Raghav
   Singhal stand in the same stone archway as the Xi class's now, made from their earlier photos
   with the same image edit and kept under the same file names. Christine's and Raghav's cards had
@@ -457,6 +485,13 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 
 ### Security
 
+- A member puts only a photo they uploaded themselves on their card or a venture's logo. A path
+  to an image the site already shows, such as another brother's headshot, is refused as an
+  unknown photo unless it is the one already there, since cards and ventures now go public as
+  soon as they are saved. Admins still link any image in the site's folders.
+- A person's name and pledge class can't hold hidden characters (control, zero-width, line or
+  paragraph separators, or characters that show as blank), as a venture's name already couldn't:
+  the Brothers page shows them as soon as they are saved.
 - Only admins add or rename a pledge class. People belong to a class by its name, so a member's
   rename could move a whole class to another class's semester, which decides when its new
   members turn active. Members still edit a class's notes and order.

@@ -457,6 +457,27 @@ describe("a venture's name and other founders", () => {
   });
 });
 
+describe("a person's name and pledge class", () => {
+  it("refuse hidden characters, since the Brothers page shows them as soon as they are saved", () => {
+    for (const char of ["\u202E", "\u200B", "\u2028", "\u3164", "\uFE0F"]) {
+      for (const [field, value] of [
+        ["name", `Pat${char}Example`],
+        ["pledgeClass", `X${char}i`],
+      ]) {
+        const fields = problems(() =>
+          validateRecord("people", { [field]: value }, { mode: "patch" }),
+        );
+        expect([JSON.stringify(value), fields]).toEqual([
+          JSON.stringify(value),
+          { [field]: "has a hidden character" },
+        ]);
+      }
+    }
+    const fine = { name: "Jos\u00E9 N\u00FA\u00F1ez", pledgeClass: "Xi" };
+    expect(problems(() => validateRecord("people", fine, { mode: "patch" }))).toBeNull();
+  });
+});
+
 describe("validateBody", () => {
   const fields = {
     password: { type: "secret", required: true, min: 8, max: 20 },

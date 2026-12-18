@@ -3,7 +3,7 @@ import { api, photoUrl } from "./api";
 import DeleteRecord from "./DeleteRecord";
 import VentureImage from "../VentureImage";
 import { usePortal } from "./PortalContext";
-import { needsApprovalAgain, siteStatus } from "./siteApproval";
+import { siteStatus } from "./siteApproval";
 import { programName, sectorsOf, statusOf } from "./ventureFilters";
 import { ventureNameKey } from "../../../portal-api/lib/schema.js";
 import {
@@ -43,8 +43,6 @@ function initialValues(venture, me) {
     status: venture ? (statusOf(venture) ?? "") : "active",
     stage: STAGE_OPTIONS.some(({ value }) => value === venture?.stage) ? venture.stage : "",
     showOnSite: Boolean(venture?.showOnSite),
-    // Only an admin's form shows this box, so only an admin's change to it is ever sent.
-    siteApproved: Boolean(venture?.siteApproved),
     foundedYear: venture?.foundedYear ? String(venture.foundedYear) : "",
     founderIds: venture ? (venture.founderIds ?? []) : me ? [me.id] : [],
     programs: venture?.programs ?? [],
@@ -71,7 +69,6 @@ function toBody(values) {
   body.status = values.status || null;
   body.stage = values.stage || null;
   body.showOnSite = values.showOnSite;
-  body.siteApproved = values.siteApproved;
   body.foundedYear = values.foundedYear ? Number(values.foundedYear) : null;
   body.founderIds = values.founderIds;
   body.programs = values.programs;
@@ -326,15 +323,13 @@ const FIELD_LABELS = {
   linkedin: "LinkedIn",
   deckUrl: "Pitch deck",
   showOnSite: "Show on entcornell.com",
-  siteApproved: "Approved for entcornell.com",
 };
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 /**
  * The form moved onto a newer saved venture: fields the writer hadn't touched take the saved
- * values, the ones they changed keep theirs. An admin's approval never carries over, so it is
- * only given to the venture as it is now. Returns the new values and the fields someone else
+ * values, the ones they changed keep theirs. Returns the new values and the fields someone else
  * changed.
  */
 function rebaseValues(values, original, next) {
@@ -342,21 +337,17 @@ function rebaseValues(values, original, next) {
   const changed = [];
   for (const key of Object.keys(next)) {
     if (!same(original[key], next[key])) changed.push(key);
-    rebased[key] =
-      key !== "siteApproved" && !same(values[key], original[key]) ? values[key] : next[key];
+    rebased[key] = !same(values[key], original[key]) ? values[key] : next[key];
   }
   return { values: rebased, changed };
 }
 
-function rebaseMessage(changed, { droppedApproval }) {
+function rebaseMessage(changed) {
   const names = changed.map((key) => FIELD_LABELS[key] ?? key).join(", ");
   const what = names
     ? `Someone saved this venture while you were editing and changed: ${names}. The form now shows their version of the fields you hadn't changed, and keeps yours.`
     : "Someone saved this venture while you were editing. The form now shows the saved venture, with your changes kept.";
-  const tick = droppedApproval
-    ? " Check it as it is now and set Approved for entcornell.com again before you save."
-    : " Check it and save again.";
-  return what + tick;
+  return `${what} Check it and save again.`;
 }
 const NO_LONGER_YOURS =
   "You can't change this venture any more: only its founders or an admin can. Close the form to see it as it is now.";
@@ -368,11 +359,8 @@ const TAKEN_OFF =
 // Where the saved venture stands on entcornell.com (siteStatus).
 const SITE_STATUS = {
   shown: "Showing on entcornell.com.",
-  waiting: "Waiting for an admin to check it before it shows on entcornell.com.",
   off: "Not shown on entcornell.com.",
 };
-const BACK_TO_ADMIN =
-  "This changes the name, the founders or the logo, so once saved it goes back to an admin, who checks it before it shows on entcornell.com again.";
 
 // The API's word for each field problem the venture rules add (portal-api/README.md, Ventures).
 function ventureFieldError(field, problem) {
@@ -440,9 +428,8 @@ export default function VentureForm({ venture, onClose, onDeleted = onClose }) {
   const onInput = (key) => (e) => set(key)(e.target.value);
 
   // The saved venture changed under the form (a refused save reloads it, as can anything else
-  // that reloads the portal): move the form onto it, so what is sent, and what an admin
-  // approves, is what the form shows. Done while rendering, as React suggests for state that
-  // follows a prop.
+  // that reloads the portal): move the form onto it, so what is sent is what the form shows.
+  // Done while rendering, as React suggests for state that follows a prop.
   const lost = Boolean(venture) && venture.canEdit === false;
   if (venture && !closing && venture.version !== baseVersion) {
     setBaseVersion(venture.version);
@@ -451,11 +438,7 @@ export default function VentureForm({ venture, onClose, onDeleted = onClose }) {
     setOriginal(next);
     setValues(rebased.values);
     setHandingOver(false);
-    if (!lost) {
-      // An admin's unsaved change to the approval, either way, waits for them to make it again.
-      const droppedApproval = values.siteApproved !== original.siteApproved;
-      setMessage(rebaseMessage(rebased.changed, { droppedApproval }));
-    }
+    if (!lost) setMessage(rebaseMessage(rebased.changed));
   }
 
   useModalDialog(ref);
@@ -470,11 +453,6 @@ export default function VentureForm({ venture, onClose, onDeleted = onClose }) {
   // them, include their own profile (canShowVenture in portal-api/lib/access.js).
   const mayShow = (founderIds) => isAdmin || Boolean(me && founderIds.includes(me.id));
   const canShow = mayShow(values.founderIds);
-  // A member's change to an approved venture's founders, name or other founders (but for case
-  // and spacing) or logo takes its approval away (portal-api/README.md, Ventures): say so
-  // before they save.
-  const backToAdmin =
-    !isAdmin && Boolean(venture?.siteApproved) && needsApprovalAgain(original, values);
 
   const setFounders = (founderIds) => {
     set("founderIds")(founderIds);
@@ -798,34 +776,13 @@ export default function VentureForm({ venture, onClose, onDeleted = onClose }) {
           </label>
           <span id="portal-venture-on-site" className="portal-form-hint">
             Anyone can then see it on the public Student Ventures page: its name, description,
-            links, logo and the names of its founders. An admin checks a venture before it first
-            shows there, and again after its name, founders or logo change. Other changes, and
-            unticking it, show there within a few minutes.
+            links, logo and the names of its founders. It shows there within a few minutes of
+            saving, and so do later changes and unticking it.
           </span>
           <output id="portal-venture-on-site-why" className="portal-form-hint">
             {takenOff ? TAKEN_OFF : !canShow && !errors.showOnSite ? ADD_YOURSELF : ""}
           </output>
           <FieldError id="portal-venture-on-site-error" error={errors.showOnSite} />
-          <output className="portal-form-hint portal-form-onsite-review">
-            {backToAdmin ? BACK_TO_ADMIN : ""}
-          </output>
-          {isAdmin && (
-            <>
-              <label className="portal-check">
-                <input
-                  type="checkbox"
-                  checked={values.siteApproved}
-                  aria-describedby="portal-venture-approved"
-                  onChange={(e) => set("siteApproved")(e.target.checked)}
-                />
-                Approved for entcornell.com
-              </label>
-              <span id="portal-venture-approved" className="portal-form-hint">
-                Admins only. Ticked, the venture shows on entcornell.com for as long as "Show on
-                entcornell.com" stays ticked. Unticked, it waits for an admin again.
-              </span>
-            </>
-          )}
         </div>
 
         <p className="portal-error" role="alert">

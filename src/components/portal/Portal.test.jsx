@@ -1,5 +1,6 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "../../App";
 import { pastEboards } from "./historyData";
@@ -442,14 +443,19 @@ describe("usePortal", () => {
       </>
     );
   }
+  // Inside a router, as in the site: a member's own profile links to Account.
+  const renderProbe = () =>
+    render(
+      <MemoryRouter initialEntries={["/portal"]}>
+        <PortalProvider>
+          <Probe />
+        </PortalProvider>
+      </MemoryRouter>,
+    );
 
   it("tells the pages who is signed in and opens people from the API", async () => {
     mockApi({ "GET auth/session": MEMBER, "GET bootstrap": BOOTSTRAP });
-    render(
-      <PortalProvider>
-        <Probe />
-      </PortalProvider>,
-    );
+    renderProbe();
     expect(await screen.findByText("write true, admin false, me Pat Example")).toBeInTheDocument();
     await userEvent.setup().click(screen.getByRole("button", { name: "Open" }));
     const dialog = await screen.findByRole("dialog", { name: "Pat Example" });
@@ -470,11 +476,7 @@ describe("usePortal", () => {
       },
     });
     const user = userEvent.setup();
-    render(
-      <PortalProvider>
-        <Probe />
-      </PortalProvider>,
-    );
+    renderProbe();
     await screen.findByText("write true, admin true, me none");
     await user.click(screen.getByRole("button", { name: "Open" }));
     const dialog = await screen.findByRole("dialog", { name: "Pat Example" });
@@ -494,11 +496,7 @@ describe("usePortal", () => {
 
   it("shows no Delete on a profile to members", async () => {
     mockApi({ "GET auth/session": MEMBER, "GET bootstrap": BOOTSTRAP });
-    render(
-      <PortalProvider>
-        <Probe />
-      </PortalProvider>,
-    );
+    renderProbe();
     await screen.findByText("write true, admin false, me Pat Example");
     await userEvent.setup().click(screen.getByRole("button", { name: "Open" }));
     const dialog = await screen.findByRole("dialog", { name: "Pat Example" });
@@ -507,11 +505,7 @@ describe("usePortal", () => {
 
   it("only reads with the brother password", async () => {
     mockApi({ "GET auth/session": READER, "GET bootstrap": BOOTSTRAP });
-    render(
-      <PortalProvider>
-        <Probe />
-      </PortalProvider>,
-    );
+    renderProbe();
     expect(await screen.findByText("write false, admin false, me none")).toBeInTheDocument();
   });
 });

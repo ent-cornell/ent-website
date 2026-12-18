@@ -1,6 +1,7 @@
 // GET /public/people and GET /public/people/:id/photo: the feed of the public Brothers page, which
-// lists the current members who chose to show their card and an admin approved, and the rules a
-// member's own changes follow. All names here are made up.
+// lists the current members who chose to show their card as soon as they choose it, whether or
+// not an admin has checked it since, and the rules a member's own changes follow. All names here
+// are made up.
 import { describe, expect, it } from "vitest";
 import { SESSION_COOKIE } from "../../lib/auth/session.js";
 import { ADMIN_PASSWORD, BROTHER_PASSWORD, createTestApp } from "../helpers/app.js";
@@ -13,6 +14,7 @@ const PUBLIC_CACHE = "public, max-age=60, s-maxage=300";
 const visit = (app, route, options = {}) =>
   app.call("GET", route, { ...options, headers: { "X-ENT-Portal": null, ...options.headers } });
 
+// Shown, and checked by an admin. The check changes nothing about what the page shows.
 const SHOWN = { showOnSite: true, siteApproved: true };
 
 async function portal() {
@@ -49,23 +51,24 @@ async function portal() {
     ...SHOWN,
   });
   const cy = await app.addPerson({ name: "Cy Away", status: "away", ...SHOWN });
-  // Left out: not shown, waiting, alumni, hidden, deleted.
-  const off = await app.addPerson({ name: "Off Example", photo: `upload:${OTHER}` });
-  const waiting = await app.addPerson({
-    name: "Wai Ting",
+  // Shown by the member and never checked by an admin: on the page all the same.
+  const unchecked = await app.addPerson({
+    name: "Una Example",
     showOnSite: true,
     photo: `upload:${OTHER}`,
   });
+  // Left out: not shown, alumni, hidden, deleted.
+  const off = await app.addPerson({ name: "Off Example", photo: `upload:${OTHER}` });
   const alum = await app.addPerson({ name: "Al Alum", status: "alumni", ...SHOWN });
   const hidden = await app.addPerson({ name: "Hal Hidden", hidden: true, ...SHOWN });
   const gone = await app.addPerson({ name: "Dee Deleted", ...SHOWN });
   await app.store.softDelete("people", gone.id, { actor: "Admin" });
-  return { app, ada, bo, cy, off, waiting, alum, hidden, gone };
+  return { app, ada, bo, cy, unchecked, off, alum, hidden, gone };
 }
 
 describe("GET /public/people", () => {
-  it("lists the current members shown and approved, by name, with only their card", async () => {
-    const { app, ada, bo, cy } = await portal();
+  it("lists the current members shown, checked by an admin or not, by name, with only their card", async () => {
+    const { app, ada, bo, cy, unchecked } = await portal();
     const result = await visit(app, "public/people");
     expect(result.status).toBe(200);
     expect(result.json).toEqual({
@@ -95,6 +98,11 @@ describe("GET /public/people", () => {
           siteRole: null,
         }),
         expect.objectContaining({ id: cy.id, name: "Cy Away", photoUrl: null }),
+        expect.objectContaining({
+          id: unchecked.id,
+          name: "Una Example",
+          photoUrl: `/api/portal/public/people/${unchecked.id}/photo`,
+        }),
       ],
     });
     expect(result.headers.get("cache-control")).toBe(PUBLIC_CACHE);
@@ -106,7 +114,6 @@ describe("GET /public/people", () => {
     const text = (await visit(app, "public/people")).bytes.toString("utf8");
     for (const absent of [
       "Off Example",
-      "Wai Ting",
       "Al Alum",
       "Hal Hidden",
       "Dee Deleted",
@@ -149,30 +156,23 @@ describe("GET /public/people", () => {
 });
 
 describe("GET /public/people/:id/photo", () => {
-  it("serves the uploaded photo of a person the feed lists", async () => {
-    const { app, ada } = await portal();
-    const result = await visit(app, `public/people/${ada.id}/photo`);
-    expect(result.status).toBe(200);
-    expect(result.bytes.equals(PNG)).toBe(true);
-    expect(result.headers.get("content-type")).toBe("image/png");
-    expect(result.headers.get("cache-control")).toBe(PUBLIC_CACHE);
-    expect(result.headers.get("cross-origin-resource-policy")).toBe("same-origin");
+  it("serves the uploaded photo of a person the feed lists, checked by an admin or not", async () => {
+    const { app, ada, unchecked } = await portal();
+    for (const person of [ada, unchecked]) {
+      const result = await visit(app, `public/people/${person.id}/photo`);
+      expect(result.status).toBe(200);
+      expect(result.bytes.equals(PNG)).toBe(true);
+      expect(result.headers.get("content-type")).toBe("image/png");
+      expect(result.headers.get("cache-control")).toBe(PUBLIC_CACHE);
+      expect(result.headers.get("cross-origin-resource-policy")).toBe("same-origin");
+    }
   });
 
   it("answers 404 for anyone the feed leaves out, a site path, a bad id or an unknown one", async () => {
-    const { app, bo, off, waiting, alum, hidden, gone } = await portal();
+    const { app, bo, off, alum, hidden, gone } = await portal();
     await app.store.update("people", alum.id, { photo: `upload:${OTHER}` }, { actor: "Admin" });
     await app.store.update("people", hidden.id, { photo: `upload:${OTHER}` }, { actor: "Admin" });
-    for (const id of [
-      bo.id,
-      off.id,
-      waiting.id,
-      alum.id,
-      hidden.id,
-      gone.id,
-      "p_unknown000",
-      "x",
-    ]) {
+    for (const id of [bo.id, off.id, alum.id, hidden.id, gone.id, "p_unknown000", "x"]) {
       expect([id, (await visit(app, `public/people/${id}/photo`)).status]).toEqual([id, 404]);
     }
   });
@@ -185,12 +185,13 @@ describe("GET /public/people/:id/photo", () => {
 });
 
 describe("a member's own card", () => {
-  it("shows once they turn it on and an admin approves it, and leaves at once when they turn it off", async () => {
+  const names = async (app) =>
+    (await visit(app, "public/people")).json.people.map((item) => item.name);
+
+  it("shows as soon as they turn it on, and leaves at once when they turn it off", async () => {
     const app = await createTestApp();
     const { cookie, person } = await app.member({ person: { name: "Mo Member" } });
     const admin = await app.adminAccount();
-    const names = async () =>
-      (await visit(app, "public/people")).json.people.map((item) => item.name);
 
     const on = await app.call("PATCH", "me/profile", {
       cookie,
@@ -198,49 +199,56 @@ describe("a member's own card", () => {
     });
     expect(on.status).toBe(200);
     expect(on.json.person).toMatchObject({ showOnSite: true, photoFocus: 20, siteApproved: false });
-    expect(await names()).toEqual([]);
+    expect(await names(app)).toEqual(["Mo Member"]);
 
-    const approved = await app.call("PATCH", `people/${person.id}`, {
+    // An admin's check and role change nothing about whether it shows.
+    const checked = await app.call("PATCH", `people/${person.id}`, {
       cookie: admin.cookie,
       body: { siteApproved: true, siteRole: "Treasurer", siteRoleOrder: 3 },
     });
-    expect(approved.json.item).toMatchObject({ siteApproved: true, siteRole: "Treasurer" });
-    expect(await names()).toEqual(["Mo Member"]);
+    expect(checked.json.item).toMatchObject({ siteApproved: true, siteRole: "Treasurer" });
+    expect(await names(app)).toEqual(["Mo Member"]);
 
-    // Other changes keep the approval.
     await app.call("PATCH", "me/profile", { cookie, body: { hobbies: "Sailing", photoFocus: 60 } });
-    expect(await names()).toEqual(["Mo Member"]);
-
+    expect(await names(app)).toEqual(["Mo Member"]);
     await app.call("PATCH", "me/profile", { cookie, body: { showOnSite: false } });
-    expect(await names()).toEqual([]);
+    expect(await names(app)).toEqual([]);
     await app.call("PATCH", "me/profile", { cookie, body: { showOnSite: true } });
-    expect(await names()).toEqual(["Mo Member"]);
+    expect(await names(app)).toEqual(["Mo Member"]);
   });
 
-  it("goes back to an admin after a new name, a new photo, a new pledge class or turning the email on", async () => {
+  it("stays on the page and keeps an admin's check through a new name, photo, pledge class or email", async () => {
     const app = await createTestApp();
     const { cookie, person } = await app.member({
       person: { name: "Mo Member", email: "mo@example.com", ...SHOWN },
     });
-    const admin = await app.adminAccount();
-    const approve = () =>
-      app.call("PATCH", `people/${person.id}`, {
-        cookie: admin.cookie,
-        body: { siteApproved: true },
-      });
+    const { siteApprovedAt } = await app.store.get("people", person.id);
+    expect(siteApprovedAt).not.toBeNull();
+    const upload = (await app.call("POST", "photos", { cookie, raw: PNG })).json.photo;
     for (const body of [
       { name: "Mo Renamed" },
-      { photo: "/headshots-fall2026/mo.webp" },
+      { photo: upload },
       { pledgeClass: "Visit example.com today" },
       { showEmailOnSite: true },
+      { email: "mo.new@example.com" },
     ]) {
+      app.advance(60);
       const changed = await app.call("PATCH", "me/profile", { cookie, body });
-      expect([body, changed.json.person.siteApproved]).toEqual([body, false]);
+      expect([body, changed.status, changed.json.person.siteApproved]).toEqual([body, 200, true]);
+      expect(changed.json.person.siteApprovedAt).toBe(siteApprovedAt);
+      // The audit log names only what the member sent.
       const log = await app.store.audit.list({ limit: 1 });
-      expect(log[0].details.changed).toContain("siteApproved");
-      await approve();
+      expect(log[0].details.changed).toEqual(Object.keys(body));
+      expect(await names(app)).toEqual(["Mo Renamed"]);
     }
-    // An admin's change keeps it.
+    const [card] = (await visit(app, "public/people")).json.people;
+    expect(card).toMatchObject({
+      pledgeClass: "Visit example.com today",
+      photoUrl: `/api/portal/public/people/${person.id}/photo`,
+      email: "mo.new@example.com",
+    });
+    // An admin's change keeps it too.
+    const admin = await app.adminAccount();
     const renamed = await app.call("PATCH", `people/${person.id}`, {
       cookie: admin.cookie,
       body: { name: "Mo Admin Renamed" },
@@ -248,36 +256,29 @@ describe("a member's own card", () => {
     expect(renamed.json.item.siteApproved).toBe(true);
   });
 
-  it("goes back to an admin when a member moves their own status back to a shown one", async () => {
+  it("shows again at once when a member moves their own status back to a shown one", async () => {
     const app = await createTestApp();
-    const { cookie, person } = await app.member({
+    const { cookie } = await app.member({
       person: { name: "Al Alum", status: "alumni", email: "al@example.com", ...SHOWN },
     });
-    const names = async () =>
-      (await visit(app, "public/people")).json.people.map((item) => item.name);
-    expect(await names()).toEqual([]);
+    expect(await names(app)).toEqual([]);
     const back = await app.call("PATCH", "me/profile", { cookie, body: { status: "active" } });
     expect(back.status).toBe(200);
-    expect(back.json.person.siteApproved).toBe(false);
-    expect(await names()).toEqual([]);
-    // Moving between shown statuses keeps it.
-    const admin = await app.adminAccount();
-    await app.call("PATCH", `people/${person.id}`, {
-      cookie: admin.cookie,
-      body: { siteApproved: true },
-    });
+    expect(back.json.person.siteApproved).toBe(true);
+    expect(await names(app)).toEqual(["Al Alum"]);
     const away = await app.call("PATCH", "me/profile", { cookie, body: { status: "away" } });
     expect(away.json.person.siteApproved).toBe(true);
-    expect(await names()).toEqual(["Al Alum"]);
+    expect(await names(app)).toEqual(["Al Alum"]);
   });
 
-  it("sends a deleted card back to an admin, so a restore doesn't show it at once", async () => {
+  it("loses an admin's check when deleted, and a restored card shows at once", async () => {
     const app = await createTestApp();
     const ada = await app.addPerson({ name: "Ada Example", status: "active", ...SHOWN });
     await app.store.softDelete("people", ada.id, { actor: "Admin" });
+    expect(await names(app)).toEqual([]);
     const restored = await app.store.restore("people", ada.id, { actor: "Admin" });
     expect(restored.siteApprovedAt).toBe(null);
-    expect((await visit(app, "public/people")).json.people).toEqual([]);
+    expect(await names(app)).toEqual(["Ada Example"]);
   });
 
   it("is the member's own choice: nobody else but an admin sets it, and only admins set the role", async () => {
@@ -316,11 +317,17 @@ describe("a member's own card", () => {
 });
 
 describe("a card's note and class order in the portal", () => {
-  it("reach brothers only for cards on the site, the member's own card and admins", async () => {
+  it("reach brothers only for cards on the site, checked or not, the member's own card and admins", async () => {
     const { app, ada } = await portal();
     const note = { siteNote: "An internal remark", siteOrder: 3 };
     const off = await app.addPerson({ name: "Off Noted", ...note });
-    const waiting = await app.addPerson({ name: "Wai Noted", showOnSite: true, ...note });
+    const alum = await app.addPerson({
+      name: "Al Noted",
+      status: "alumni",
+      showOnSite: true,
+      ...note,
+    });
+    const unchecked = await app.addPerson({ name: "Una Noted", showOnSite: true, ...note });
     const own = await app.member({ person: { name: "Own Noted", ...note } });
     const people = async (cookie) => {
       const result = await app.call("GET", "people", { cookie });
@@ -330,11 +337,12 @@ describe("a card's note and class order in the portal", () => {
 
     for (const cookie of [await app.login(BROTHER_PASSWORD), own.cookie]) {
       const seen = await people(cookie);
-      for (const id of [off.id, waiting.id]) {
+      for (const id of [off.id, alum.id]) {
         expect(seen.get(id)).not.toHaveProperty("siteNote");
         expect(seen.get(id)).not.toHaveProperty("siteOrder");
       }
       expect(seen.get(ada.id)).toMatchObject({ siteNote: "Director of Examples", siteOrder: 2 });
+      expect(seen.get(unchecked.id)).toMatchObject(note);
     }
     expect((await people(own.cookie)).get(own.person.id)).toMatchObject(note);
     const admin = await people(await app.login(ADMIN_PASSWORD));

@@ -12,7 +12,6 @@ import { RATE_LIMITS, takeAttempt } from "../auth/rateLimit.js";
 import { forbidden, invalid, notFound, versionConflict } from "../http/errors.js";
 import { parseIfMatch } from "../http/request.js";
 import { newRecordId, recordIdPattern } from "../ids.js";
-import { SITE_APPROVAL } from "../schema.js";
 import { serializeRecord, viewFor, visibleRecords } from "../serialize.js";
 import { validateRecord } from "../validate.js";
 import { checkPhotoLinks } from "./photos.js";
@@ -135,17 +134,6 @@ export async function getRecord(ctx) {
 
 // A member creating a person never sets its email or NetID (admin only): the roster matches
 // sign-ins against them. A member's own profile comes from POST /me/profile instead.
-// The fields a write changed for the audit log, with siteApproved when a member's change took a
-// venture's or a person's approval for entcornell.com away (siteApprovalChange in
-// lib/store/records.js), so the log shows that the way it shows an admin approving or
-// withdrawing it.
-function changedFields(collection, sent, before, after) {
-  const changed = Object.keys(sent);
-  const reset =
-    SITE_APPROVAL.has(collection) && Boolean(before?.siteApprovedAt) && !after.siteApprovedAt;
-  return reset && !changed.includes("siteApproved") ? [...changed, "siteApproved"] : changed;
-}
-
 export async function createRecord(ctx) {
   const { collection } = ctx.params;
   const values = validateRecord(collection, ctx.body, {
@@ -213,15 +201,8 @@ export async function patchRecord(ctx, collection, id) {
   if (owned && sentVersion !== undefined && sentVersion !== existing.version) {
     throw versionConflict();
   }
-  // A member's change to a venture's founders, name, other founders or logo, or to their own
-  // name, photo or shown email, sends it back to an admin before it shows on entcornell.com
-  // again; an admin's never does (siteApproved decides).
   const item = await ctx.store
-    .update(collection, id, patch, {
-      ...writer(ctx, view),
-      expectedVersion,
-      resetsSiteApproval: !view.admin && SITE_APPROVAL.has(collection),
-    })
+    .update(collection, id, patch, { ...writer(ctx, view), expectedVersion })
     .catch(async (error) => {
       if (collection !== "people") throw error;
       throw await memberRefusal(ctx, view, { recordId: id, bigId: patch.bigId }, error);
@@ -229,7 +210,7 @@ export async function patchRecord(ctx, collection, id) {
   await ctx.audit("record.update", {
     collection,
     recordId: id,
-    details: { changed: changedFields(collection, values, existing, item) },
+    details: { changed: Object.keys(values) },
   });
   return serializeRecord(collection, item, view);
 }

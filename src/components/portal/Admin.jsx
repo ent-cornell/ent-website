@@ -10,7 +10,7 @@ import AdminSite from "./AdminSite";
 import PageTitle from "./PageTitle";
 import PasswordInput from "./PasswordInput";
 import { usePortal } from "./PortalContext";
-import { waitingCount } from "./siteApproval";
+import { toLookAtCount } from "./siteApproval";
 import { errorText } from "./useLoad";
 import "./Admin.css";
 
@@ -170,9 +170,9 @@ export default function Admin() {
   const { data } = usePortal();
   // The open section lives in the address, so a reload stays on it.
   const [params, setParams] = useSearchParams();
-  // Ventures and people waiting for an admin before they show on entcornell.com, counted on
-  // their section.
-  const waiting = waitingCount(data);
+  // The ventures and brothers' cards on entcornell.com new there or changed since an admin
+  // checked them, counted on their section.
+  const toLook = toLookAtCount(data);
   const current = SECTIONS.find((s) => s.id === params.get("section")) ?? SECTIONS[0];
   const { Page } = current;
 
@@ -194,7 +194,7 @@ export default function Admin() {
               onClick={() => setParams({ section: section.id }, { replace: true })}
             >
               {section.label}
-              {section.id === "site" && waiting > 0 && ` (${waiting})`}
+              {section.id === "site" && toLook > 0 && ` (${toLook})`}
             </button>
           ))}
         </fieldset>

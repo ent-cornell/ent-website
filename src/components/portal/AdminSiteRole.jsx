@@ -6,8 +6,7 @@ import { errorText } from "./useLoad";
 
 const STATUS_TEXT = {
   shown: "On entcornell.com/brothers.",
-  held: "Approved, but not shown while hidden or alumni.",
-  waiting: "Waiting for approval to show on entcornell.com/brothers.",
+  held: "Turned on, but not shown while hidden or alumni.",
   off: "Not on entcornell.com: the member hasn't turned their card on.",
 };
 

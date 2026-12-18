@@ -6,7 +6,7 @@ with Vite and deployed by Vercel.
 **It is not:** an application system. The public pages are static: their content lives in
 `src/components/**/*Data.js` and `recruitmentEvents.js`, except `/studentVentures` and
 `/brothers`, which show the portal's public feeds (ventures their founders chose to show, and
-current members who chose to show their card, once an admin approved them) and fall back to
+current members who chose to show their card, as soon as they turn it on) and fall back to
 their static lists when the portal can't be reached or lists none (`/studentVentures` also
 while loading; `/brothers` shows no cards while loading). Each card on `/brothers` opens that
 brother's page, `/brothers/<name>`, from the same list. `/portal` is the

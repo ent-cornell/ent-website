@@ -1,8 +1,9 @@
 // The semester update on Postgres (rules in lib/semester.js): one transaction a day. The row
 // settings.semester_last_run holds the last day the rules ran; locking it and then updating it
 // only while it still holds the day just read decides which of several instances runs, so a
-// day's dates apply once. Moves change status alone (with the author and, for alumni, the
-// approval for entcornell.com), so a person an admin changed since keeps that change.
+// day's dates apply once. Moves change status alone (with the author and, for alumni, an
+// admin's check of the card on entcornell.com), so a person an admin changed since keeps that
+// change.
 import {
   CURRENT_STATUSES,
   SEMESTER_ACTOR,
@@ -15,8 +16,8 @@ import {
 const AUTHOR = `updated_by = '${SEMESTER_ACTOR}', updated_by_person_id = null,
   updated_by_account_id = null`;
 
-// Alumni leave the Brothers page; their card's approval goes too, so a card an admin moves
-// back to a listed status waits for an admin again.
+// Alumni leave the Brothers page, and an admin's check of their card goes too, so a card an
+// admin moves back to a listed status shows again and comes back to the Admin page as new.
 const TO_ALUMNI = `update people set status = 'alumni', ${AUTHOR},
     site_approved_at = null, site_approved_by = null, site_approved_by_account_id = null
   where id = any($1::text[]) and deleted_at is null and status = any($2::text[])

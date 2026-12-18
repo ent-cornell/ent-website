@@ -166,9 +166,6 @@
 .portal-venture-site.is-shown {
   color: #2f6b3a;
 }
-.portal-venture-site.is-waiting {
-  color: #8a5a00;
-}
 .portal-venture-founders,
 .portal-venture-programs {
   color: #555;
@@ -276,14 +273,10 @@
   color: #6e5856;
   cursor: not-allowed;
 }
-/* Where the venture stands on the site, and the note that a save sends it back to an admin. */
+/* Where the venture stands on the site. */
 .portal-form .portal-form-onsite-status {
   margin: 0;
   color: #6e1010;
-}
-.portal-form-onsite .portal-form-onsite-review:not(:empty) {
-  color: #6e1010;
-  font-weight: 600;
 }
 .portal-form-row {
   display: grid;
