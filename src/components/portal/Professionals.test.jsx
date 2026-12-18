@@ -327,6 +327,30 @@ describe("Professionals", () => {
     expect(within(form).getByRole("alert")).toHaveTextContent("Check the fields marked below.");
   });
 
+  it("says under the field what is missing, instead of the browser's bubble", async () => {
+    const { fetch, user } = open(MEMBER, {
+      "POST contacts": json(
+        {
+          error: {
+            code: "invalid",
+            message: "Some fields need a fix.",
+            fields: { name: "required" },
+          },
+        },
+        400,
+      ),
+    });
+    await user.click(await screen.findByRole("button", { name: "Add a professional" }));
+    const form = screen.getByRole("dialog", { name: "Add a professional" });
+    expect(form.querySelector("form")).toHaveAttribute("novalidate");
+    await user.click(within(form).getByRole("button", { name: "Add" }));
+    expect(await within(form).findByText("This can't be empty.")).toBeInTheDocument();
+    const name = within(form).getByLabelText(/Full name/);
+    expect(name).toHaveAttribute("aria-invalid", "true");
+    expect(name).toHaveFocus();
+    expect(fetch.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(1);
+  });
+
   it("links only plain emails and http(s) links", async () => {
     const odd = {
       ...CONTACTS[2],

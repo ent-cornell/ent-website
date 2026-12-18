@@ -313,10 +313,12 @@ the pledge class and graduation year, majors and minors, involvements, hobbies, 
 with a Contact button only when the member shows it. It reads the same list as the grid, so a
 member who takes their card off the site loses their page too ("Brother not found"). Back from a
 brother's page, or its "All brothers" link after a click on a card, returns to the same spot on
-`/brothers`, and a new visit to `/brothers` opens at the top. `BrothersData.js` is the
-fallback, shown when the portal can't be reached within 8 seconds, answers something unexpected
-or lists nobody. While the feed loads the page shows no cards, so a member who turned their card
-off never shows from the static list on the way. `npm run db:brothers-page` in `portal-api/` brings that
+`/brothers`, with focus back on the card that was opened, and a new visit to `/brothers` opens
+at the top. `BrothersData.js` is the fallback, shown when the portal can't be reached within 8
+seconds, answers something unexpected or lists nobody. On the first visit after a load the
+page shows no cards while the feed loads, so a member who turned their card off never shows from the
+static list on the way. A later visit, until the tab reloads, shows the feed's last list at once
+while it reads the feed again; the static list is never kept that way. `npm run db:brothers-page` in `portal-api/` brings that
 file's people into the portal once (portal-api README, "Brothers page").
 
 Both ventures pages, `/studentVentures` and the portal's `/portal/ventures`, filter the same way
@@ -468,8 +470,9 @@ alumni included, comes from the portal API, not from this file.
 4. Set `NEXT_RECRUITMENT_SEASON` in `recruitmentEvents.js`: the season the home page shows.
 
 The popup on every page shows the **next event that hasn't happened yet**, once per visit,
-after 10 seconds or about a third of the way down the page. When every event is in the
-past it stays hidden, so an old season never advertises itself.
+after 10 seconds or about a third of the way down the page. On the home page it waits until
+the pinned hero has scrolled away, so it never covers the hero's links. Escape closes it. When
+every event is in the past it stays hidden, so an old season never advertises itself.
 
 </details>
 
@@ -708,8 +711,8 @@ Run `npm run format`, commit the result and push again.
 <summary><b>The event popup doesn't show up</b></summary>
 
 It shows once per browser session, and only while a future event exists in
-`recruitmentEvents.js`. Open the site in a private window to see it again; if the season is
-over, that is expected.
+`recruitmentEvents.js`. On the home page it waits until the hero has scrolled away. Open the
+site in a private window to see it again; if the season is over, that is expected.
 
 </details>
 

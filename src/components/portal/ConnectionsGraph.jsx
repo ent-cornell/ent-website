@@ -3,6 +3,8 @@ import { PERSON_RADIUS, layOut } from "./graphLayout";
 
 // A press that moves less than this, in pixels, is a click and not a drag.
 const CLICK_DISTANCE = 5;
+// Half the emblem's size inside a circle, which leaves it about the avatars' margin.
+const EMBLEM_HALF = PERSON_RADIUS * 0.64;
 
 /*
   The graph of who shares what. Give it a `key` for what it shows: it lays out its data once,
@@ -13,9 +15,10 @@ export default function ConnectionsGraph({ groups, alone, topic, onTopic, onPers
   const pressRef = useRef(null);
   const [, redraw] = useReducer((n) => n + 1, 0);
   const [pointed, setPointed] = useState(null);
-  // Phones get a tall drawing and everyone else a wide one, so circles stay a readable size.
+  // Phones get a tall drawing and everyone else a wide one, so circles and names stay a
+  // readable size. On a phone the drawing runs a few screens down, and the page scrolls past it.
   const [{ width, height }] = useState(() =>
-    window.innerWidth < 700 ? { width: 600, height: 1100 } : { width: 1240, height: 880 },
+    window.innerWidth < 700 ? { width: 480, height: 2000 } : { width: 1240, height: 880 },
   );
   const [graph] = useState(() => layOut({ groups, alone, width, height }));
   useEffect(() => graph.start(redraw), [graph]);
@@ -97,15 +100,26 @@ export default function ConnectionsGraph({ groups, alone, topic, onTopic, onPers
             <text dy="0.35em">{node.count}</text>
           ) : (
             <>
-              <image
-                href={node.person.image}
-                x={-PERSON_RADIUS}
-                y={-PERSON_RADIUS}
-                width={PERSON_RADIUS * 2}
-                height={PERSON_RADIUS * 2}
-                preserveAspectRatio="xMidYMid slice"
-                clipPath="url(#portal-face)"
-              />
+              {node.person.image === "/emblem.svg" ? (
+                // No photo: the club's emblem, whole and a little smaller than the circle.
+                <image
+                  href={node.person.image}
+                  x={-EMBLEM_HALF}
+                  y={-EMBLEM_HALF}
+                  width={EMBLEM_HALF * 2}
+                  height={EMBLEM_HALF * 2}
+                />
+              ) : (
+                <image
+                  href={node.person.image}
+                  x={-PERSON_RADIUS}
+                  y={-PERSON_RADIUS}
+                  width={PERSON_RADIUS * 2}
+                  height={PERSON_RADIUS * 2}
+                  preserveAspectRatio="xMidYMid slice"
+                  clipPath="url(#portal-face)"
+                />
+              )}
               <circle className="portal-graph-ring" r={PERSON_RADIUS} />
             </>
           )}

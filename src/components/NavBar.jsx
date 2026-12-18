@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useId, useRef } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import "./NavBar.css";
 
@@ -7,10 +7,37 @@ export default function Navbar() {
   const { pathname } = useLocation();
   const [pastSpotlight, setPastSpotlight] = useState(false);
   const isHome = pathname === "/";
+  const navRef = useRef(null);
+  const menuButtonRef = useRef(null);
+  const menuId = useId();
 
   const closeMenu = () => {
     setMenuOpen(false);
   };
+
+  // While the phone menu is open the page behind it holds still, and Escape or a tap outside
+  // the navbar closes it. Escape gives focus back to the menu button.
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    const { body } = document;
+    const overflow = body.style.overflow;
+    body.style.overflow = "hidden";
+    const onKey = (e) => {
+      if (e.key !== "Escape") return;
+      setMenuOpen(false);
+      menuButtonRef.current?.focus();
+    };
+    const onPointerDown = (e) => {
+      if (!navRef.current?.contains(e.target)) setMenuOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => {
+      body.style.overflow = overflow;
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onPointerDown);
+    };
+  }, [menuOpen]);
 
   // Close menus when resizing back to desktop
   useEffect(() => {
@@ -45,7 +72,7 @@ export default function Navbar() {
   if (isHome && (pastSpotlight || menuOpen)) classes.push("navbar-home-solid");
 
   return (
-    <nav className={classes.join(" ")}>
+    <nav ref={navRef} className={classes.join(" ")}>
       {/* LEFT LOGO: back to the home page, or to its top when already there. */}
       <div className="nav-left">
         <Link
@@ -62,9 +89,11 @@ export default function Navbar() {
 
       {/* HAMBURGER */}
       <button
+        ref={menuButtonRef}
         className={`hamburger ${menuOpen ? "is-open" : ""}`}
         aria-label="Toggle menu"
         aria-expanded={menuOpen}
+        aria-controls={menuId}
         onClick={() => setMenuOpen((o) => !o)}
       >
         <span className="bar" />
@@ -73,7 +102,7 @@ export default function Navbar() {
       </button>
 
       {/* NAV LINKS */}
-      <ul className={`nav-links ${menuOpen ? "open" : ""}`}>
+      <ul id={menuId} className={`nav-links ${menuOpen ? "open" : ""}`}>
         <li>
           <NavLink to="/" end onClick={closeMenu}>
             HOME

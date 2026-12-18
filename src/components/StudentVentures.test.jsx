@@ -613,6 +613,7 @@ describe("Student Ventures page", () => {
 
   it("opens a venture as a modal dialog, with focus inside, and gives focus back", async () => {
     const showModal = vi.spyOn(HTMLDialogElement.prototype, "showModal");
+    const focus = vi.spyOn(HTMLElement.prototype, "focus");
     const { user } = open(json({ ventures: [] }));
     const opener = screen.getByRole("button", { name: "Read more about Ledgerly" });
     opener.focus();
@@ -621,6 +622,9 @@ describe("Student Ventures page", () => {
     expect(showModal).toHaveBeenCalledTimes(1);
     expect(dialog).toHaveAttribute("open");
     expect(within(dialog).getByRole("button", { name: "Back" })).toHaveFocus();
+    // Back is at the bottom: on a short screen the modal opens at its top, not scrolled to it.
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    expect(dialog.scrollTop).toBe(0);
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(opener).toHaveFocus();

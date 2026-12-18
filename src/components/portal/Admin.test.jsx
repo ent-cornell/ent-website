@@ -294,7 +294,9 @@ describe("Admin tools", () => {
     await user.type(await screen.findByLabelText("New password"), "new-made-up-pass");
     await user.type(screen.getByLabelText("Type it again"), "something-else");
     await user.click(screen.getByRole("button", { name: "Change password" }));
-    expect(screen.getByText("The two passwords don't match.")).toBeInTheDocument();
+    // A mismatch is an error, said aloud and shown in red on the field typed second.
+    expect(screen.getByRole("alert")).toHaveTextContent("The two passwords don't match.");
+    expect(screen.getByLabelText("Type it again")).toHaveAttribute("aria-invalid", "true");
     expect(calls(fetch, "POST admin/password")).toHaveLength(0);
 
     await user.clear(screen.getByLabelText("Type it again"));
@@ -385,6 +387,37 @@ describe("Admin tools", () => {
     expect(screen.queryByRole("button", { name: "Show older" })).toBeNull();
   });
 
+  it("names every kind of entry in the audit log, never by its id", async () => {
+    const actions = [
+      "auth.code",
+      "account.google",
+      "account.move",
+      "record.refused",
+      "import",
+      "brothers-page",
+    ];
+    openAdmin("audit", {
+      "GET admin/audit": {
+        entries: actions.map((action, i) => ({
+          id: 20 - i,
+          at: "2026-12-12T15:00:00.000Z",
+          actor: "Alex Admin",
+          action,
+          collection: action === "record.refused" ? "people" : null,
+          recordId: action === "record.refused" ? "p_patexample" : null,
+          details: {},
+        })),
+      },
+    });
+    expect(await screen.findByText("Typed an invite code")).toBeInTheDocument();
+    expect(screen.getByText("Asked to switch to another Google account")).toBeInTheDocument();
+    expect(screen.getByText("Moved a profile to another account")).toBeInTheDocument();
+    expect(screen.getByText("Was refused a change to person Pat Example")).toBeInTheDocument();
+    expect(screen.getByText("Imported data")).toBeInTheDocument();
+    expect(screen.getByText("Imported the Brothers page")).toBeInTheDocument();
+    for (const action of actions) expect(screen.queryByText(action)).toBeNull();
+  });
+
   it("names the semester update in the audit log", async () => {
     openAdmin("audit", {
       "GET admin/audit": {
@@ -442,6 +475,22 @@ describe("Admin tools", () => {
         semester: "Fall 2026",
       }),
     );
+  });
+
+  it("lists the classes newest first, as History does", async () => {
+    const classes = ["Gamma", "Theta", "Alpha", "Beta", "Delta"].map((name, i) => ({
+      id: `k_${name.toLowerCase().padEnd(10, "0")}`,
+      name,
+      semester: "Fall 2020",
+      version: 1,
+      order: i,
+    }));
+    openAdmin("classes", { "GET bootstrap": { ...BOOTSTRAP, classes } });
+    const list = await screen.findByRole("list", { name: "Pledge classes" });
+    const names = within(list)
+      .getAllByRole("listitem")
+      .map((row) => row.querySelector("strong").textContent);
+    expect(names).toEqual(["Theta", "Delta", "Gamma", "Beta", "Alpha"]);
   });
 
   it("suggests a semester a new class can finish and flags people who won't move on their own", async () => {

@@ -106,6 +106,9 @@
   margin: 0 0 14px;
   line-height: 1.5;
 }
+.portal-admin-export {
+  margin-top: 20px;
+}
 
 /* Forms */
 .portal-admin-form,
@@ -132,6 +135,11 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
   gap: 16px;
+}
+/* A class's Save keeps a button's size, level with the bottom of the field beside it. */
+.portal-admin-class .portal-button {
+  align-self: end;
+  justify-self: start;
 }
 .portal .portal-admin-form input:disabled {
   background: #f6efed;

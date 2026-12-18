@@ -102,7 +102,8 @@ function SignIn() {
           aria-describedby="portal-error"
           onChange={(e) => {
             setPassword(e.target.value);
-            setError("");
+            // While the form waits, the message says why its button is off: typing keeps it.
+            if (!waiting) setError("");
           }}
         />
         <p id="portal-error" className="portal-error" role="alert">
@@ -153,7 +154,7 @@ function CodeForm() {
           aria-describedby="portal-code-error"
           onChange={(e) => {
             setCode(e.target.value);
-            setError("");
+            if (!waiting) setError("");
           }}
         />
       </label>
@@ -221,7 +222,7 @@ function Waiting() {
               value={note}
               onChange={(e) => {
                 setNote(e.target.value);
-                setStatus("");
+                if (!waiting) setStatus("");
               }}
             />
           </label>

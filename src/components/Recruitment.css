@@ -351,4 +351,29 @@
   .recruitment-faq {
     padding: 1.6rem 1.1rem;
   }
+
+  /* event cards: readable text and bigger tap targets */
+  .event-header {
+    min-height: 44px;
+    align-items: center;
+  }
+
+  .event-meta {
+    font-size: 0.95rem;
+  }
+
+  .event-tag {
+    display: inline-block;
+    padding: 0.5rem 0.75rem;
+  }
+
+  .event-body {
+    font-size: 0.95rem;
+    line-height: 1.5;
+  }
+
+  /* the rounds' heading clears the last event card */
+  .recruitment-rounds h2 {
+    margin-top: 1.5rem;
+  }
 }

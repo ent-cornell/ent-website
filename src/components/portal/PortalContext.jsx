@@ -123,6 +123,8 @@ export function PortalProvider({ children }) {
     }
     setData(null);
     setOpenId(null);
+    // The sign-in screen is much shorter than most portal pages: it opens at its top.
+    window.scrollTo(0, 0);
   }, []);
 
   useEffect(() => {

@@ -177,6 +177,22 @@ describe("Lineage", () => {
     expect(family).toHaveValue("");
   });
 
+  it("opens each family's map at its top, with its first line in view", async () => {
+    const { user } = openMap();
+    await screen.findByText("7 people");
+    const box = document.querySelector(".portal-lineage-box");
+    box.scrollTop = 400;
+    box.scrollLeft = 900;
+    await user.selectOptions(screen.getByLabelText("Family"), "Pine (2)");
+    const [x] = drawn("p_rootpine")
+      .getAttribute("transform")
+      .match(/[\d.]+/g)
+      .map(Number);
+    expect(box.scrollTop).toBe(0);
+    expect(box.scrollLeft).toBeCloseTo(Math.max(0, x * 0.8 - box.clientWidth / 2));
+    expect(box.scrollLeft).not.toBe(900);
+  });
+
   it("opens a person from the map and from the list", async () => {
     const { user } = openMap();
     await screen.findByText("7 people");

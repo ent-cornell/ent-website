@@ -3,7 +3,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import BrotherDetails from "./BrotherDetails";
 import BrotherProfile from "./BrotherProfile";
-import { brotherSlug } from "./brothersPage";
+import { brotherSlug, forgetBrothersPage } from "./brothersPage";
 
 // Made-up people: the repository is public. The page reads this list in place of
 // BrothersData.js when the feed fails or is empty: an e-board member who is also in their
@@ -80,7 +80,10 @@ function open(path, answer = json({ people: FEED })) {
 
 const line = (label) => screen.getByText(`${label}:`).parentElement;
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  forgetBrothersPage();
+});
 
 describe("BrotherProfile", () => {
   it("shows a brother's page from the portal's feed", async () => {

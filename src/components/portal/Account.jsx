@@ -487,7 +487,7 @@ function MemberProfile() {
           <PersonDetails person={shown} />
           <button
             type="button"
-            className="portal-button is-outline"
+            className="portal-button is-outline portal-edit-profile"
             onClick={() => {
               setNotice("");
               setEditing(true);

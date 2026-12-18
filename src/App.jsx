@@ -79,15 +79,22 @@ function NotFound({ portal = false }) {
   );
 }
 
+// The shell fills the window, so the footer of a short page sits at the bottom. One Suspense for
+// every page that loads on demand: a link to one runs as a transition, so the page on screen
+// stays until the next one is ready, and only a first load shows the empty fallback.
 function Layout() {
   return (
-    <>
+    <div className="site-shell">
       <ScrollToTop />
       <NavBar />
-      <Outlet /> {/* child pages render here */}
+      <div className="site-page">
+        <Suspense fallback={null}>
+          <Outlet /> {/* child pages render here */}
+        </Suspense>
+      </div>
       <Footer />
       <EventPopUp />
-    </>
+    </div>
   );
 }
 
@@ -103,43 +110,15 @@ export default function App() {
           <Route path="/newsletter" element={<Newsletter />} />
           <Route path="/newsletter/:id" element={<NewsletterPage />} />
           <Route path="/brothers" element={<Brothers />} />
-          <Route
-            path="/brothers/:slug"
-            element={
-              <Suspense fallback={null}>
-                <BrotherProfile />
-              </Suspense>
-            }
-          />
+          <Route path="/brothers/:slug" element={<BrotherProfile />} />
           <Route path="/members" element={<Navigate to="/brothers" replace />} />
           <Route path="/recruitment" element={<Recruitment />} />
-          <Route
-            path="/studentVentures"
-            element={
-              <Suspense fallback={null}>
-                <StudentVentures />
-              </Suspense>
-            }
-          />
+          <Route path="/studentVentures" element={<StudentVentures />} />
           <Route path="/about" element={<About />} />
           <Route path="/SBC" element={<SBC />} />
           <Route path="/Values" element={<Values />} />
-          <Route
-            path="/privacy"
-            element={
-              <Suspense fallback={null}>
-                <Privacy />
-              </Suspense>
-            }
-          />
-          <Route
-            path="/portal"
-            element={
-              <Suspense fallback={null}>
-                <Portal />
-              </Suspense>
-            }
-          >
+          <Route path="/privacy" element={<Privacy />} />
+          <Route path="/portal" element={<Portal />}>
             <Route index element={<PortalDirectory />} />
             <Route path="/portal/ventures" element={<PortalVentures />} />
             <Route path="/portal/professionals" element={<PortalProfessionals />} />

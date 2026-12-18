@@ -641,6 +641,84 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
   the way to `/portal`: the invite note and a Google button show at the top of the portal, and
   the Account page's Google sign-in sends the invite too, so the account joins instead of
   waiting for an admin.
+- The value galleries on `/values` are even grids of 4:3 photos, cropped to fill with heads
+  kept in view, instead of rows of mixed shapes with holes between them.
+- The SBC page no longer scrolls sideways by a few pixels: its hero is as wide as the page
+  instead of the window with its scrollbar. Its title keeps a margin at each side.
+- A page shorter than the window, such as Privacy or a brother's page on a tall screen, keeps
+  the footer at the bottom of the window instead of showing a white band under it.
+- Opening a page that loads on demand, such as the first brother's page opened from
+  `/brothers`, keeps the page on screen until the next one is ready, instead of showing an
+  empty page with the footer pulled up for a moment.
+- Back on a newsletter issue opened from a shared link or in a new tab goes to the list of
+  issues instead of doing nothing, and a click on the dimmed area around the full screen
+  newsletter closes it.
+- The spotlight captions on the home page are larger and sit on a light backing, so they stay
+  readable over the photos, on phones too. The home page's text links and corner links have a
+  taller tap area, and the corner links fade out as soon as the photo tiles start to gather
+  instead of staying over them.
+- The event popup closes with Escape, waits until the home page's pinned hero has scrolled away
+  so it never covers the recruitment link, scrolls inside itself on short screens, and has
+  44px buttons.
+- A mouse resting on the year strip or the founders reel on the home page holds it still, so a
+  caption can be read.
+- The two maroon section banners on `/brothers` both use capitals.
+- On phones the home hero's lower spotlight photo no longer slides over the Spring 2027
+  recruitment link, and in landscape the pinned hero and its year strip fit the screen.
+- The newsletter page's title fits a phone screen. On a phone an issue's Prev, All Issues and
+  Next buttons sit under the issue's details instead of squeezing them, and they and the
+  contents links are taller tap targets.
+- The closing banner on `/about` grows to fit its text on narrow phones instead of cutting it
+  off.
+- A venture's modal on `/studentVentures` opens at its top in landscape too, with the photo and
+  the name in view, and the search field says "Search ventures", which fits a phone, as in the
+  portal.
+- The phone menu keeps the page behind it from scrolling, closes with Escape (focus goes back
+  to the menu button) or a tap outside it, and each link fills its row as a tap target.
+- On phones, an opened event on `/recruitment` has larger text with more space between lines,
+  its header and tag are larger tap targets, and the Application Rounds heading has room
+  above it.
+- Footer links and social icons are 44px tap targets on phones.
+- On `/brothers`, All brothers and a profile's email and links are taller tap targets, links in
+  a note are maroon instead of the browser's blue, the major, role and note lines are a little
+  larger on phones and wrap a long word instead of running off the card, a class year stays on
+  the line with the major, and a card reached with Shift+Tab stays clear of the navbar.
+- Coming back to the `/brothers` grid puts focus back on the card that was opened, so the next
+  Tab carries on from there. Going from the grid to a brother's page and back, until the tab
+  reloads, shows the feed's last list at once while it reads the feed again, instead of an
+  empty grid or "Loading." first.
+- The portal's Connections graph keeps names from printing over each other and circles from
+  covering each other, in every view, and on a phone it is drawn narrower and taller, so its
+  names stay readable.
+- The portal's lineage map opens each family at its top with its first line in view, instead
+  of an empty corner on a phone, and the first family's name no longer touches the map's left
+  edge.
+- Closing a resource's form in the portal gives focus back to the Edit or Add button that
+  opened it, which also brings the list back to where it was. Tags that differ only in case,
+  such as "nme" and "NME", are one group.
+- While the portal's sign-in asks to wait after too many tries, typing keeps the message that
+  says why the button is off, and a button that is off, the red Yes, delete included, no
+  longer changes color on hover.
+  Signing out opens the sign-in screen at its top.
+- Admin lists the pledge classes newest first, as History does, with Save buttons of a normal
+  size. A password typed differently twice shows as a red error, the audit log names every
+  kind of entry instead of showing ids such as `auth.code`, and Download export has room above
+  it.
+- Members without a photo show the club's emblem whole in their circle in the portal and on
+  the Connections graph, instead of cropped, at the circle's own size.
+- Portal venture cards line up their links at the bottom of each card and the stage word with
+  the tags. The links and Edit on a venture card, and Edit on an interaction, are 44px tap
+  targets, and the Professionals search says "Name or company", which fits a phone.
+- The add and log forms on Professionals say what is missing under each field, as the venture
+  form does, instead of the browser's bubble, and a field brought into view keeps its label in
+  view.
+- On History, a semester's dates keep a gap from the arrow and stay on one line, and e-board
+  names line up with their roles. The hints under the card fields in Admin, entcornell.com are
+  plain gray text like the other forms' hints.
+- On the portal's Account page, the Contact button in the preview of a brother's page shows its
+  white label instead of an empty maroon pill, and Edit profile has the same gap above it as the
+  buttons above it have between them. The photo and logo pickers show an outline button and the
+  file's name instead of a button stuck to the top of a text box.
 
 ## 2026-11-10 (images)
 

@@ -33,12 +33,15 @@ function Passwords() {
   const [shownNew, setShownNew] = useState(false);
   const [shownAgain, setShownAgain] = useState(false);
   const [status, setStatus] = useState("");
+  // What went wrong shows in red, apart from the plain status a change leaves.
+  const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
   const submit = async (e) => {
     e.preventDefault();
+    setError("");
     if (password !== again) {
-      setStatus("The two passwords don't match.");
+      setError("The two passwords don't match.");
       return;
     }
     setBusy(true);
@@ -53,8 +56,8 @@ function Passwords() {
           ? "Changed. Share the new brother password with the chapter."
           : "Changed. Keep the new admin password with the other admins.",
       );
-    } catch (error) {
-      setStatus(errorText(error));
+    } catch (caught) {
+      setError(errorText(caught));
     }
     setBusy(false);
   };
@@ -85,6 +88,7 @@ function Passwords() {
           onChange={(e) => {
             setPassword(e.target.value);
             setStatus("");
+            setError("");
           }}
         />
         <PasswordInput
@@ -94,12 +98,17 @@ function Passwords() {
           autoComplete="new-password"
           required
           value={again}
+          aria-invalid={Boolean(error)}
           onChange={(e) => {
             setAgain(e.target.value);
             setStatus("");
+            setError("");
           }}
         />
         <p className="portal-hint">At least {LIMITS.minPasswordLength} characters.</p>
+        <p className="portal-admin-error" role="alert">
+          {error}
+        </p>
         <output className="portal-admin-status">{status}</output>
         <div>
           <button type="submit" className="portal-button" disabled={busy}>
@@ -146,10 +155,13 @@ function Export() {
         start of each semester. The file holds member data, so keep it private and never put it in
         the repo.
       </p>
-      <output className="portal-admin-status">{status}</output>
-      <button type="button" className="portal-button" disabled={busy} onClick={download}>
-        Download export
-      </button>
+      {/* Spaced from the text above, which has no margin of its own. */}
+      <div className="portal-admin-export">
+        <output className="portal-admin-status">{status}</output>
+        <button type="button" className="portal-button" disabled={busy} onClick={download}>
+          Download export
+        </button>
+      </div>
     </section>
   );
 }

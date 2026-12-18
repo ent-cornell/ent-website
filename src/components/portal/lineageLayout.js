@@ -12,6 +12,7 @@ const TOP = 76;
 const BOTTOM = 64;
 const TREE_GAP = 32;
 const GROUP_GAP = 120;
+const INSET = 16;
 
 export const ALL = "";
 export const NO_FAMILY = "\u0000none";
@@ -162,7 +163,8 @@ export function layOutLineage(nodes, filter = ALL) {
   const levels = Math.max(1, ...[...depth.values()].map((d) => d + 1));
   const people = [];
   const labels = [];
-  let left = NODE_GAP / 2;
+  // INSET keeps the first family's name off the map's left edge.
+  let left = INSET + NODE_GAP / 2;
   const add = (id, x, d) => {
     const node = byId.get(id);
     const bigId = bigOf.get(id);

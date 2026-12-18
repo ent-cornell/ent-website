@@ -26,6 +26,18 @@ code {
   font-family: source-code-pro, Menlo, Monaco, Consolas, "Courier New", monospace;
 }
 
+/* Every page's frame (Layout in App.jsx): it fills the window, so a short page's footer sits at
+   the bottom. The page area is a plain block, so page roots size and center as before. */
+.site-shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+.site-page {
+  flex: 1 0 auto;
+}
+
 /* The page for an address no route knows (NotFound in App.jsx). */
 .not-found {
   max-width: 720px;

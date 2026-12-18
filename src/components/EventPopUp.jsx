@@ -28,6 +28,10 @@ export default function EventPopUp() {
     const show = () => {
       if (shownRef.current) return;
       if (sessionStorage.getItem(SESSION_KEY)) return;
+      // On the home page it waits until the pinned hero has scrolled away, so it never covers
+      // the hero's links and photos. The scroll listener asks again later.
+      const hero = document.querySelector(".fh-hero");
+      if (hero && hero.getBoundingClientRect().bottom > window.innerHeight) return;
       shownRef.current = true;
       sessionStorage.setItem(SESSION_KEY, "1");
       setVisible(true);
@@ -49,6 +53,16 @@ export default function EventPopUp() {
       window.removeEventListener("scroll", onScroll);
     };
   }, [nextEvent]);
+
+  // Escape puts it away too, wherever focus is.
+  useEffect(() => {
+    if (!visible) return undefined;
+    const onKey = (e) => {
+      if (e.key === "Escape") setVisible(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [visible]);
 
   const dismiss = () => setVisible(false);
 

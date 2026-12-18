@@ -97,6 +97,8 @@ describe("layOutLineage", () => {
       ]),
     );
     expect(layout.labels.map((l) => l.text)).toEqual(["Oak"]);
+    // The family's name starts clear of the map's left edge.
+    expect(layout.labels[0].x).toBeGreaterThanOrEqual(12);
   });
 
   it("groups trees by family, largest first, and keeps loners apart", () => {

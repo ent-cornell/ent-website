@@ -213,3 +213,10 @@
     height: 170px;
   }
 }
+
+/* "NEWSLETTER" at the 3.4rem floor is wider than a phone; the hero hides what sticks out. */
+@media (max-width: 480px) {
+  .nl-hero-content h1 {
+    font-size: clamp(2.2rem, 10vw, 3.4rem);
+  }
+}

@@ -40,13 +40,18 @@ function groupResources(resources, by) {
       items: resources.filter((r) => r.category === value).sort(byPin),
     })).filter((group) => group.items.length > 0);
   }
+  // Tags that differ only in case ("NME", "nme") are one group, named as it is first spelled.
   const tags = new Map();
   for (const r of resources) {
-    for (const tag of r.tags ?? []) tags.set(tag, [...(tags.get(tag) ?? []), r]);
+    for (const tag of r.tags ?? []) {
+      const group = tags.get(tag.toLowerCase()) ?? { title: tag, items: [] };
+      if (!group.items.includes(r)) group.items.push(r);
+      tags.set(tag.toLowerCase(), group);
+    }
   }
-  const groups = [...tags]
-    .sort(([a, left], [b, right]) => right.length - left.length || a.localeCompare(b))
-    .map(([tag, items]) => ({ title: tag, items: items.sort(byPin) }));
+  const groups = [...tags.values()]
+    .sort((a, b) => b.items.length - a.items.length || a.title.localeCompare(b.title))
+    .map(({ title, items }) => ({ title, items: items.sort(byPin) }));
   const untagged = resources.filter((r) => !r.tags?.length).sort(byPin);
   return untagged.length > 0 ? [...groups, { title: "No tags", items: untagged }] : groups;
 }
@@ -90,7 +95,7 @@ function ResourceItem({ resource, by, onEdit }) {
           type="button"
           className="portal-link portal-edit"
           aria-label={`Edit ${resource.title}`}
-          onClick={() => onEdit(resource)}
+          onClick={(e) => onEdit(resource, e.currentTarget)}
         >
           Edit
         </button>
@@ -168,10 +173,10 @@ function ResourceForm({ resource, onDone }) {
   const first = useRef(null);
   const set = (key) => (e) => setForm({ ...form, [key]: e.target.value });
 
-  // An edit opens above the list: focus moves to it, which also scrolls it into view.
+  // The form opens above the list: focus moves to it, which also scrolls it into view.
   useEffect(() => {
-    if (original) first.current?.focus();
-  }, [original]);
+    first.current?.focus();
+  }, []);
 
   const submit = async (e) => {
     e.preventDefault();
@@ -290,10 +295,22 @@ export default function Resources() {
   const search = (text) => setParams(text ? { q: text } : {}, { replace: true });
   // An edit reads the resource from the data each time, so a reload brings its newest version.
   const editing = form && form !== "new" ? resources.find((r) => r.id === form) : null;
-  const open = (next) => {
+  // The button that opened the form (an Edit, or Add) takes focus back when the form closes,
+  // which also brings the list back to where it was. Add, gone while its form is open, comes
+  // back as a new button, and so does focus when the resource edited was deleted.
+  const openerRef = useRef(null);
+  const addRef = useRef(null);
+  const open = (next, opener) => {
+    openerRef.current = opener ?? null;
     setForm(next);
     setNotice("");
   };
+  useEffect(() => {
+    if (form || !openerRef.current) return;
+    const back = openerRef.current.isConnected ? openerRef.current : addRef.current;
+    openerRef.current = null;
+    back?.focus();
+  }, [form]);
 
   return (
     <>
@@ -311,7 +328,12 @@ export default function Resources() {
           onChange={(e) => search(e.target.value)}
         />
         {canWrite && form !== "new" && (
-          <button type="button" className="portal-button is-outline" onClick={() => open("new")}>
+          <button
+            ref={addRef}
+            type="button"
+            className="portal-button is-outline"
+            onClick={(e) => open("new", e.currentTarget)}
+          >
             Add
           </button>
         )}
@@ -365,7 +387,7 @@ export default function Resources() {
                 key={resource.id}
                 resource={resource}
                 by={by}
-                onEdit={canWrite ? (r) => open(r.id) : null}
+                onEdit={canWrite ? (r, button) => open(r.id, button) : null}
               />
             ))}
           </ul>

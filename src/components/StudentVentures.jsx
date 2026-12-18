@@ -187,12 +187,14 @@ function VentureModal({ venture, originRect, onClose }) {
   const closingRef = useRef(false);
 
   // A modal dialog: the page behind it is inert, focus moves to Back and, once the modal is
-  // gone, back to the card that opened it.
+  // gone, back to the card that opened it. Back sits at the bottom: on a short screen the
+  // modal scrolls, and it opens at its top, with the photo and the name in view.
   useLayoutEffect(() => {
     const el = modalRef.current;
     const opener = document.activeElement;
     if (el && !el.open) el.showModal();
-    backRef.current?.focus();
+    backRef.current?.focus({ preventScroll: true });
+    if (el) el.scrollTop = 0;
     return () => {
       // Closed before it leaves the page, so the card behind it can take focus again.
       if (el?.open) el.close?.();
@@ -413,7 +415,7 @@ export default function StudentVentures() {
           <VentureSearch
             className="ventures-search"
             aria-label="Search ventures"
-            placeholder="Search by name, idea or founder"
+            placeholder="Search ventures"
             value={filters.q}
             onSearch={(q) => change({ q })}
           />
