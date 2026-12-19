@@ -48,25 +48,28 @@ describe("ventures on Postgres", () => {
       body: { tagline: "Mine" },
     });
     expect(own.status).toBe(200);
-    // On show, but not on the public site until an admin approves it.
+    // On show, it is on the public site at once, before any admin has checked it.
     const feed = async () =>
       (await portal.call("GET", "public/ventures", { headers: { "X-ENT-Portal": null } })).json
         .ventures;
-    expect(await feed()).toEqual([]);
-    const approved = await portal.call("PATCH", `ventures/${venture.id}`, {
+    expect((await feed()).map((item) => item.name)).toEqual(["Fran Labs"]);
+    const checked = await portal.call("PATCH", `ventures/${venture.id}`, {
       cookie: admin,
       body: { siteApproved: true },
     });
-    expect(approved.json.item).toMatchObject({ siteApproved: true, version: 3 });
-    expect(approved.json.item.siteApprovedAt).toBe(approved.json.item.updatedAt);
-    expect((await feed()).map((item) => item.name)).toEqual(["Fran Labs"]);
-    // Fran's founders change sends it back to an admin.
+    expect(checked.json.item).toMatchObject({ siteApproved: true, version: 3 });
+    expect(checked.json.item.siteApprovedAt).toBe(checked.json.item.updatedAt);
+    // Fran's founders change keeps the check, and the venture stays on the site.
     const added = await portal.call("PATCH", `ventures/${venture.id}`, {
       cookie: fran.cookie,
       body: { founderIds: [fran.person.id, gus.person.id] },
     });
-    expect(added.json.item).toMatchObject({ siteApproved: false, siteApprovedAt: null });
-    expect(await feed()).toEqual([]);
+    expect(added.json.item).toMatchObject({
+      siteApproved: true,
+      siteApprovedAt: checked.json.item.siteApprovedAt,
+    });
+    expect(added.json.item.updatedAt > added.json.item.siteApprovedAt).toBe(true);
+    expect((await feed()).map((item) => item.founders)).toEqual([["Fran Founder", "Gus Member"]]);
   });
 
   it("let only one of two simultaneous saves of the same name win", async () => {

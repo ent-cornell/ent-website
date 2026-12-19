@@ -17,7 +17,6 @@ import {
   keepUnseenLinks,
   prepareWrite,
   recordNotFound,
-  siteApprovalChange,
   siteApprovalColumns,
   touchesPeopleLinks,
 } from "../../lib/store/records.js";
@@ -329,7 +328,7 @@ export function createMemoryStore({ now = () => new Date() } = {}) {
     },
 
     async update(collection, id, patch, options = {}) {
-      const { expectedVersion, seesPerson, actorPersonId, resetsSiteApproval } = options;
+      const { expectedVersion, seesPerson, actorPersonId } = options;
       const def = getDef(collection);
       let write = prepareWrite(def, patch, { requireAll: false });
       if (isEmptyWrite(write)) throw invalid("Nothing to update.", { reason: "empty" });
@@ -340,19 +339,12 @@ export function createMemoryStore({ now = () => new Date() } = {}) {
         throw versionConflict(current.version);
       }
       checkRefs(write.refs, { seesPerson, actorPersonId });
-      const stored = output(collection, current);
-      let merged = patch;
       if (seesPerson && touchesPeopleLinks(def, patch)) {
-        merged = keepUnseenLinks(def, stored, patch, seesPerson);
+        const merged = keepUnseenLinks(def, output(collection, current), patch, seesPerson);
         write = { ...prepareWrite(def, merged), siteApproved: write.siteApproved };
       }
       const time = iso();
-      const approval = siteApprovalChange(def, {
-        sent: write.siteApproved,
-        stored,
-        merged,
-        resets: Boolean(resetsSiteApproval),
-      });
+      const approval = write.siteApproved;
       const values = {
         ...writtenValues(def, write),
         ...(approval === undefined

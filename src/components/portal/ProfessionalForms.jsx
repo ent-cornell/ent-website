@@ -332,7 +332,9 @@ export default function RecordForm({
       aria-labelledby={`${id}-heading`}
       onClose={onClose}
     >
-      <form className="portal-dialog-body portal-form" onSubmit={submit}>
+      {/* The API checks the fields and the form says what's wrong under each, as the venture
+          form does, instead of the browser's bubble, which goes away on its own. */}
+      <form className="portal-dialog-body portal-form" onSubmit={submit} noValidate>
         <button type="button" className="portal-close" aria-label="Close" onClick={onClose}>
           &times;
         </button>

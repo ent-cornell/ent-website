@@ -7,11 +7,16 @@ import { errorText, shortDate, useLoad } from "./useLoad";
 
 const PAGE = 50;
 
+// Every action the API and its scripts write. A try that may not have worked (a code, a switch
+// of Google account) is named as a try: the log keeps its result, not this list.
 const ACTIONS = {
   "auth.login": "Signed in with a password",
   "auth.google": "Signed in with Google",
+  "auth.code": "Typed an invite code",
   "account.request": "Sent a note to the admins",
   "account.update": "Changed an account",
+  "account.google": "Asked to switch to another Google account",
+  "account.move": "Moved a profile to another account",
   "invite.create": "Made an invite link",
   "invite.revoke": "Turned off an invite link",
   "profile.create": "Added their profile",
@@ -20,11 +25,14 @@ const ACTIONS = {
   "record.update": "Edited",
   "record.delete": "Deleted",
   "record.restore": "Restored",
+  "record.refused": "Was refused a change to",
   "photo.upload": "Uploaded a photo",
   "admin.password": "Changed a password",
   "admin.settings": "Changed the announcement",
   "admin.export": "Downloaded an export",
   "admin.import": "Imported data",
+  import: "Imported data",
+  "brothers-page": "Imported the Brothers page",
 };
 
 const titleOf = (collection, item) => item[SCHEMA[collection]?.titleField] || item.id;

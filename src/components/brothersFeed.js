@@ -1,6 +1,6 @@
 // The brothers shown on entcornell.com/brothers, from the portal's public feed
 // (GET /api/portal/public/people, see portal-api/lib/handlers/public.js): current members who
-// chose to show their card and an admin approved. BrothersData.js is the fallback, shown
+// chose to show their card. BrothersData.js is the fallback, shown
 // whenever the feed can't be read in time or lists nobody. The page loads this file only when it
 // opens.
 import { GREEK_LETTERS, ID_PREFIX, classIndex, isSitePhoto } from "../../portal-api/lib/schema.js";

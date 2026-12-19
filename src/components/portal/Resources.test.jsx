@@ -98,6 +98,33 @@ describe("Resources", () => {
     expect(headings()).toEqual(["decks", "seed", "No tags"]);
   });
 
+  it("puts tags that differ only in case in one group, named as first spelled", async () => {
+    const tagged = [
+      ...RESOURCES,
+      resource("r_nmeweek200", "NME week two", "nme", { tags: ["Seed", "NME"] }),
+      resource("r_nmeweek300", "NME week three", "nme", { tags: ["nme"] }),
+    ];
+    const { user } = openResources(READER, { "GET bootstrap": bootstrap(tagged) });
+    await user.click(await screen.findByRole("button", { name: "Tag" }));
+    expect(headings()).toEqual(["seed", "decks", "NME", "No tags"]);
+    const seed = screen.getByRole("heading", { name: /^seed/ }).parentElement;
+    expect(within(seed).getAllByRole("heading", { level: 3 })).toHaveLength(3);
+  });
+
+  it("gives focus back to the button that opened the form when it closes", async () => {
+    const { user } = openResources(MEMBER);
+    const edit = await screen.findByRole("button", { name: "Edit SAFE notes explained" });
+    await user.click(edit);
+    expect(screen.getByLabelText("Title")).toHaveFocus();
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(edit).toHaveFocus();
+
+    await user.click(screen.getByRole("button", { name: "Add" }));
+    expect(screen.getByLabelText("Title")).toHaveFocus();
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByRole("button", { name: "Add" })).toHaveFocus();
+  });
+
   it("searches titles, descriptions, tags and categories", async () => {
     const { user } = openResources(READER);
     await user.type(await screen.findByLabelText("Search resources"), "ten slide");

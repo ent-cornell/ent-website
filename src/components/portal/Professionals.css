@@ -147,6 +147,7 @@
 }
 /* Edit, for members: at the end of an interaction's date line and atop a professional. */
 .portal-interaction-when .portal-edit {
+  min-height: 44px;
   margin-left: auto;
   font-size: 0.9rem;
 }
@@ -188,6 +189,10 @@
 }
 .portal-form-field > label {
   font-weight: 600;
+}
+/* A field brought into view (by a check, or by focus) keeps its label above it in view. */
+.portal-form-field :is(input, select, textarea) {
+  scroll-margin-top: 40px;
 }
 .portal-form-required {
   color: #6e5856;

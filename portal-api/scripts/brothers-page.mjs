@@ -12,24 +12,20 @@
 //   siteNote                                        (an entry's `extra`, such as "Currently Away")
 //   siteOrder                                       (the entry's place in its class, from 1)
 //   photo                                           (the page's image, only when they have none)
-//   an approval by "brothers page", only when the card the portal would show has the page's
-//   name, class, year, majors, minors, involvement, hobbies and photo; otherwise the card waits
-//   for an admin in Admin, entcornell.com.
-// It is a one-time import: anyone an earlier run brought in, or with any card choice already
-// (shown, email, photo position, role, note, class order, approval), is left as they are, so a second run never
-// undoes a member's or an admin's later choice. The one thing a later run does to someone an
-// earlier run brought in: when their card is still approved by "brothers page" but its name,
-// class, photo or shown email no longer matches the page, or they match no entry on it any
-// more, it takes that approval off, since the API that served before migration 0011 let members
-// edit a card without losing it. Text a member may change without review through the API (year, majors,
-// minors, involvement, hobbies) keeps the approval, as it does there. --dry-run writes nothing.
-// It prints counts and the names of the entries it could not match, left unapproved, left
-// without their email or skipped as not current members: those names come from the public file,
-// never from the database. --data reads another file of the same shape (the tests use one with
-// made-up names).
+//   an admin's check by "brothers page", only when the card the portal would show has the
+//   page's name, class, year, majors, minors, involvement, hobbies and photo; otherwise the card
+//   shows as the portal has it, and Admin, entcornell.com lists it as new for an admin to check.
+// It is a one-time import: anyone an earlier run brought in, with any card choice already
+// (shown, email, photo position, role, note, class order, an admin's check), or whose card a
+// member or an admin ever turned on or off, checked or took off (the audit log), is left as they
+// are, so a second run never undoes a member's or an admin's later choice. --dry-run writes
+// nothing. It prints counts and the names of the entries it could not match, left for an admin
+// to check, left without their email or skipped as not current members: those names come from
+// the public file, never from the database. --data reads another file of the same shape (the
+// tests use one with made-up names).
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { SITE_PERSON_STATUSES, approvalNameKey, isSitePhoto } from "../lib/schema.js";
+import { SITE_PERSON_STATUSES, isSitePhoto } from "../lib/schema.js";
 import { createStore } from "../lib/store/index.js";
 import { resolveConnectionString } from "../lib/store/pool.js";
 import { validateRecord } from "../lib/validate.js";
@@ -198,38 +194,29 @@ function classShown(person, entries) {
   );
 }
 
-// A card an earlier run approved whose name, class, photo or shown email has changed since
-// without the approval going away. The API from before migration 0011 serves until the new code
-// is deployed and knows nothing of approvals, so a member's edit through it keeps one. Only what
-// the API itself sends back to an admin counts (personNeedsApproval in lib/store/records.js):
-// a change to the text it lets members edit without review (year, majors, minors, involvement,
-// hobbies) keeps the approval here too, and so does a change of letter case or spacing in the
-// name. An e-board member's class is their class entry's (classShown), and an email the card
-// shows is fine only as the import itself would show it (plan): every entry shows that address.
-function approvalStale(person, entries) {
-  if (person.siteApprovedBy !== ACTOR || !person.siteApprovedAt) return false;
-  const photo = clean(person.photo);
-  const named = entries.some(
-    (entry) => approvalNameKey(entry.name) === approvalNameKey(person.name),
-  );
-  const pictured = entries.some((entry) => clean(entry.image) === photo);
-  const emails = entries.map((entry) => lower(entry.email)).filter(Boolean);
-  const emailShown =
-    !person.showEmailOnSite ||
-    !clean(person.email) ||
-    (emails.length > 0 && emails.every((email) => email === lower(person.email)));
-  return !named || !classShown(person, entries) || !pictured || !emailShown;
-}
+// Writes to a person that name the fields they changed (details.changed).
+const PERSON_WRITES = new Set(["record.create", "record.update", "profile.create"]);
+const CARD_FIELDS = ["showOnSite", "siteApproved"];
 
-// The people earlier runs brought in, from the audit log's brothers-page entries.
-async function broughtIn(store) {
+// The people to leave as they are, from the audit log: those earlier runs brought in, and anyone
+// whose card a member or an admin turned on or off, checked or took off. A card turned off again
+// looks untouched on the record, and it would go public at once if a run turned it back on.
+async function leftAlone(store) {
   const ids = new Set();
   let beforeId;
   for (;;) {
     const page = await store.audit.list({ limit: 1000, beforeId });
     for (const entry of page) {
-      if (entry.action === "brothers-page")
+      if (entry.action === "brothers-page") {
         for (const id of entry.details?.people ?? []) ids.add(id);
+      } else if (
+        entry.collection === "people" &&
+        entry.recordId &&
+        PERSON_WRITES.has(entry.action) &&
+        CARD_FIELDS.some((field) => entry.details?.changed?.includes(field))
+      ) {
+        ids.add(entry.recordId);
+      }
     }
     if (page.length < 1000) return ids;
     beforeId = page.at(-1).id;
@@ -245,7 +232,7 @@ async function run({ dryRun, data }) {
   try {
     const people = await store.list("people");
     const match = matcher(people);
-    const earlier = await broughtIn(store);
+    const earlier = await leftAlone(store);
     // Each matched person with their entries: an e-board member is also in their pledge class,
     // and the e-board entry comes first, so its role and photo position win.
     const found = new Map();
@@ -264,24 +251,10 @@ async function run({ dryRun, data }) {
     const changed = [];
     const left = [];
     const notCurrent = [];
-    const waiting = [];
+    const unchecked = [];
     const emailOff = [];
-    let approved = 0;
-    const unapproved = [];
-    const unapprovedNames = [];
+    let checked = 0;
     for (const { person, entries: own } of found.values()) {
-      if (earlier.has(person.id) && approvalStale(person, own)) {
-        unapproved.push(person.id);
-        unapprovedNames.push(nameOf(own));
-        if (!dryRun) {
-          const off = validateRecord(
-            "people",
-            { siteApproved: false },
-            { mode: "patch", isAdmin: true },
-          );
-          await store.update("people", person.id, off, { actor: ACTOR });
-        }
-      }
       if (earlier.has(person.id) || hasCardChoice(person)) {
         left.push(person.id);
         continue;
@@ -292,49 +265,28 @@ async function run({ dryRun, data }) {
       }
       const { patch, emailDiffers, same } = plan(person, own);
       if (emailDiffers) emailOff.push(nameOf(own));
-      if (same) approved += 1;
-      else waiting.push(nameOf(own));
+      if (same) checked += 1;
+      else unchecked.push(nameOf(own));
       const values = validateRecord("people", patch, { mode: "patch", isAdmin: true });
       if (!dryRun) await store.update("people", person.id, values, { actor: ACTOR });
       changed.push(person.id);
-    }
-    // Someone an earlier run brought in who now matches no entry (a new email and name through
-    // that older API, say) can't be checked against the page, so their "brothers page"
-    // approval comes off too. Their names would come from the database, so only a count prints.
-    const byId = new Map(people.map((person) => [person.id, person]));
-    const gone = [];
-    for (const id of earlier) {
-      const person = byId.get(id);
-      if (found.has(id) || !person) continue;
-      if (person.siteApprovedBy !== ACTOR || !person.siteApprovedAt) continue;
-      gone.push(id);
-      if (!dryRun) {
-        const off = validateRecord(
-          "people",
-          { siteApproved: false },
-          { mode: "patch", isAdmin: true },
-        );
-        await store.update("people", id, off, { actor: ACTOR });
-      }
     }
     const counts = {
       entries: entries.length,
       matched: found.size,
       changed: changed.length,
-      approved,
-      waiting: waiting.length,
+      checked,
+      unchecked: unchecked.length,
       emailOff: emailOff.length,
       notCurrent: notCurrent.length,
       left: left.length,
-      unapproved: unapproved.length,
-      unapprovedGone: gone.length,
       unmatched: unmatched.length,
     };
     if (!dryRun) {
       await store.audit.append({
         actor: ACTOR,
         action: "brothers-page",
-        details: { ...counts, people: changed, unapprovedPeople: [...unapproved, ...gone] },
+        details: { ...counts, people: changed },
       });
     }
     const list = (label, names) => {
@@ -344,18 +296,11 @@ async function run({ dryRun, data }) {
     out(`  entries on the page: ${counts.entries}`);
     out(`  people matched: ${counts.matched}`);
     out(`  ${dryRun ? "would change" : "changed"}: ${counts.changed}`);
-    out(`  approved: ${counts.approved}`);
-    list("waiting for an admin (the portal differs from the page)", waiting);
+    out(`  checked: ${counts.checked}`);
+    list("for an admin to check (the portal differs from the page)", unchecked);
     list("email left off (the portal's email is not the page's)", emailOff);
     list("not current members, left off", notCurrent);
     out(`  left as they are (brought in before, or chose already): ${counts.left}`);
-    list(
-      `approval ${dryRun ? "to take off" : "taken off"} (changed since the import)`,
-      unapprovedNames,
-    );
-    out(
-      `  approval ${dryRun ? "to take off" : "taken off"} (no longer matches an entry): ${gone.length}`,
-    );
     list("not matched", unmatched);
     if (dryRun) out("Dry run: nothing was written.");
     return counts;

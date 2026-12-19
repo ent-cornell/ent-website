@@ -6,7 +6,7 @@ import { forgetInvite, takeInviteFromAddress, useGoogleSignIn, useInvite } from 
 import InviteNote from "./InviteNote";
 import PasswordInput from "./PasswordInput";
 import { PortalProvider, usePortal } from "./PortalContext";
-import { waitingCount } from "./siteApproval";
+import { toLookAtCount } from "./siteApproval";
 import "./Portal.css";
 
 const PAGES = [
@@ -102,7 +102,8 @@ function SignIn() {
           aria-describedby="portal-error"
           onChange={(e) => {
             setPassword(e.target.value);
-            setError("");
+            // While the form waits, the message says why its button is off: typing keeps it.
+            if (!waiting) setError("");
           }}
         />
         <p id="portal-error" className="portal-error" role="alert">
@@ -153,7 +154,7 @@ function CodeForm() {
           aria-describedby="portal-code-error"
           onChange={(e) => {
             setCode(e.target.value);
-            setError("");
+            if (!waiting) setError("");
           }}
         />
       </label>
@@ -221,7 +222,7 @@ function Waiting() {
               value={note}
               onChange={(e) => {
                 setNote(e.target.value);
-                setStatus("");
+                if (!waiting) setStatus("");
               }}
             />
           </label>
@@ -266,9 +267,9 @@ function Frame() {
   const { session, data, loadError, reload, isAdmin } = usePortal();
   const { pathname } = useLocation();
   const pages = isAdmin ? [...PAGES, ["/portal/admin", "Admin"]] : PAGES;
-  // An admin sees how many ventures and people wait for their approval before showing on
-  // entcornell.com.
-  const waiting = isAdmin && data ? waitingCount(data) : 0;
+  // An admin sees how many ventures and brothers' cards on entcornell.com are new there or
+  // changed since an admin checked them.
+  const toLook = isAdmin && data ? toLookAtCount(data) : 0;
   const member = session.kind === "account";
 
   // A member who is already in has no use for an invite.
@@ -316,13 +317,13 @@ function Frame() {
     <div className="portal-frame">
       <nav className="portal-nav" aria-label="Portal" ref={navRef}>
         {pages.map(([to, label]) => {
-          const count = to === "/portal/admin" ? waiting : 0;
+          const count = to === "/portal/admin" ? toLook : 0;
           return (
             <NavLink
               key={to}
               to={to}
               end={to === "/portal"}
-              aria-label={count > 0 ? `${label}, ${count} waiting for approval` : undefined}
+              aria-label={count > 0 ? `${label}, ${count} to look at` : undefined}
             >
               {label}
               {count > 0 && <span className="portal-nav-count">{count}</span>}

@@ -13,6 +13,9 @@
   box-shadow: 0 14px 36px rgba(0, 0, 0, 0.32);
   font-family: "Kaisei Decol", serif;
   animation: event-popup-in 0.45s ease-out;
+  /* A phone turned sideways is shorter than the card: it scrolls instead of running off. */
+  max-height: calc(100svh - 24px);
+  overflow-y: auto;
 }
 
 @keyframes event-popup-in {
@@ -51,10 +54,10 @@
 
 .event-popup-close {
   position: absolute;
-  top: 0.55rem;
-  right: 0.55rem;
-  width: 28px;
-  height: 28px;
+  top: 0.2rem;
+  right: 0.2rem;
+  width: 44px;
+  height: 44px;
   display: grid;
   place-items: center;
   border: none;
@@ -118,6 +121,7 @@
 }
 
 .event-popup-cta {
+  min-height: 44px;
   border: none;
   background: #6e1010;
   color: #fff;
@@ -135,6 +139,7 @@
 }
 
 .event-popup-dismiss {
+  min-height: 44px;
   border: none;
   background: transparent;
   color: #777;

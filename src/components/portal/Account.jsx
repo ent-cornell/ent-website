@@ -338,11 +338,6 @@ function PhotoField({ person, onSaved, onRefresh }) {
       <small id={`${id}-hint`}>
         Any photo, from a phone too. Big photos are made smaller first.
       </small>
-      {file && person.showOnSite && person.siteApproved && (
-        <p className="portal-site-what">
-          Saving a new photo takes your card off entcornell.com until an admin approves it.
-        </p>
-      )}
       {file && (
         <div className="portal-photo-actions">
           <button type="button" className="portal-button" disabled={busy} onClick={save}>
@@ -487,7 +482,7 @@ function MemberProfile() {
           <PersonDetails person={shown} />
           <button
             type="button"
-            className="portal-button is-outline"
+            className="portal-button is-outline portal-edit-profile"
             onClick={() => {
               setNotice("");
               setEditing(true);

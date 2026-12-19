@@ -19,7 +19,9 @@
 .portal h2 {
   font-size: 1.4rem;
 }
-.portal a:not(.portal-button) {
+/* Buttons keep their own colors: the portal's, and the Contact button (white on maroon, as on
+   /brothers) in the Account page's preview of a brother's page. */
+.portal a:not(.portal-button, .m-btn) {
   color: #6e1010;
 }
 .portal :focus-visible {
@@ -55,7 +57,7 @@
   background: #6e1010;
   color: #fff;
 }
-/* How many ventures wait for an admin, next to Admin. */
+/* How many ventures and brothers' cards an admin has to look at, next to Admin. */
 .portal-nav-count {
   display: inline-block;
   min-width: 1.4em;
@@ -91,6 +93,37 @@
   font: inherit;
   font-size: 1rem;
 }
+/* A photo or logo picker is a button and the file's name, not a text box. Its button looks like
+   the outline buttons. */
+.portal input[type="file"] {
+  width: auto;
+  max-width: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+.portal input[type="file"]::file-selector-button {
+  min-height: 46px;
+  margin-right: 14px;
+  padding: 0 24px;
+  border: 1px solid #6e1010;
+  border-radius: var(--ent-radius-button);
+  background: transparent;
+  color: #6e1010;
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.portal input[type="file"]:not(:disabled)::file-selector-button:hover {
+  background: #f3e6e2;
+}
+.portal input[type="file"]:disabled::file-selector-button {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
 .portal-button {
   display: inline-flex;
   align-items: center;
@@ -109,14 +142,14 @@
   white-space: nowrap;
   cursor: pointer;
 }
-.portal-button:hover {
+.portal-button:not(:disabled):hover {
   background: #a91c1c;
 }
 .portal-button.is-outline {
   background: transparent;
   color: #6e1010;
 }
-.portal-button.is-outline:hover {
+.portal-button.is-outline:not(:disabled):hover {
   background: #f3e6e2;
 }
 .portal-link {
@@ -474,13 +507,21 @@ button.portal-row:hover {
   font-weight: 600;
 }
 .portal-avatar {
+  --avatar-size: 48px;
   flex: none;
   display: block;
-  width: 48px;
-  height: 48px;
+  width: var(--avatar-size);
+  height: var(--avatar-size);
   border-radius: 50%;
   background: #f3e6e2;
   object-fit: cover;
+}
+/* No photo: the club's emblem, whole inside the circle instead of cut by it. The padding comes
+   from the avatar's size: a percentage would come from the width of the box around it. */
+.portal-avatar.is-emblem {
+  box-sizing: border-box;
+  padding: calc(var(--avatar-size) * 0.18);
+  object-fit: contain;
 }
 .portal-tag {
   padding: 3px 9px;
@@ -563,8 +604,7 @@ html:has(.portal-dialog[open]) {
   padding-right: 40px;
 }
 .portal-person-head .portal-avatar {
-  width: 92px;
-  height: 92px;
+  --avatar-size: 92px;
 }
 .portal-person-head h2 {
   margin-bottom: 8px;
@@ -764,6 +804,7 @@ html:has(.portal-dialog[open]) {
 .portal-semester summary {
   display: flex;
   align-items: center;
+  column-gap: 12px;
   padding: 16px 20px;
   font-weight: 700;
   list-style: none;
@@ -775,6 +816,8 @@ html:has(.portal-dialog[open]) {
 }
 .portal-positions > div {
   grid-template-columns: 220px minmax(0, 1fr);
+  /* The names are buttons with padding: their text lines up with the role's. */
+  align-items: baseline;
   padding: 8px 0;
 }
 
@@ -798,6 +841,13 @@ html:has(.portal-dialog[open]) {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
+}
+/* Edit profile, under the profile's buttons: the same gap as between them. */
+.portal-edit-profile {
+  margin-top: 10px;
+}
+.portal-edit-own {
+  margin-top: 18px;
 }
 .portal-box {
   display: block;
@@ -960,7 +1010,7 @@ html:has(.portal-dialog[open]) {
   border-color: #a91c1c;
   background: #a91c1c;
 }
-.portal-button.portal-delete-button:not(.is-outline):hover {
+.portal-button.portal-delete-button:not(.is-outline):not(:disabled):hover {
   background: #6e1010;
 }
 .portal-delete .portal-delete-error {
@@ -1020,6 +1070,12 @@ html:has(.portal-dialog[open]) {
   margin: 0;
   font-size: 1rem;
 }
+/* The hints under the fields, as in the portal's other forms. */
+.portal-site-role small {
+  color: #6e5856;
+  font-size: 0.88rem;
+  font-weight: 400;
+}
 .portal-site-profile .portal-check {
   margin-left: 0;
 }
@@ -1074,7 +1130,8 @@ html:has(.portal-dialog[open]) {
 
 /* History */
 .portal-when {
-  margin-left: 8px;
+  /* The summary's gap spaces it from the title; it stays on one line. */
+  white-space: nowrap;
   color: #6e5856;
   font-weight: 400;
 }

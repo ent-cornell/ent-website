@@ -455,4 +455,20 @@ body {
   .about-banner-overlay {
     padding: 1.2rem;
   }
+
+  /* the banner grows with its text, so a narrow phone never cuts its last line */
+  .about-banner {
+    height: auto;
+    min-height: 420px;
+  }
+
+  .about-banner-img {
+    position: absolute;
+    inset: 0;
+  }
+
+  .about-banner-overlay {
+    position: relative;
+    min-height: 420px;
+  }
 }

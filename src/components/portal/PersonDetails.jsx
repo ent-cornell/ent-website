@@ -3,10 +3,11 @@ import { linkHref, mailHref } from "./api";
 import { usePortal } from "./PortalContext";
 
 // Some members' `style` also sizes the large photo on the Brothers page: only the crop applies.
+// Someone with no photo gets the club's emblem, shown whole.
 export function Avatar({ person }) {
   return (
     <img
-      className="portal-avatar"
+      className={person.image === "/emblem.svg" ? "portal-avatar is-emblem" : "portal-avatar"}
       src={person.image}
       alt=""
       style={{ objectPosition: person.style?.objectPosition }}

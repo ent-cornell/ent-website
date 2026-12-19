@@ -3,11 +3,11 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Portrait from "./Portrait";
 
-// The drawing is 119 by 136 cells with 4 of room around it: at 4 px a cell, his face is
-// centered at (212, 156) with a radius of 132 px (FACE in Portrait.jsx).
-const BOX = { left: 0, top: 0, right: 492, bottom: 560, width: 492, height: 560, x: 0, y: 0 };
-const CENTER = { x: 212, y: 156 };
-const RADIUS = 132;
+// The drawing is 123 by 142 cells with 4 of room around it: at 4 px a cell, his head is
+// centered at (232, 144) with a radius of 120 px (FACE in Portrait.jsx).
+const BOX = { left: 0, top: 0, right: 508, bottom: 584, width: 508, height: 584, x: 0, y: 0 };
+const CENTER = { x: 232, y: 144 };
+const RADIUS = 120;
 
 function renderPortrait() {
   const { container } = render(
@@ -106,7 +106,7 @@ describe("Portrait", () => {
     // A short stray, out past the ring and back, is fine.
     trace(canvas, { from: 140, to: 160, radius: 2.2 });
     trace(canvas, { from: 180, to: 220 });
-    // Over his nose for a second is too long.
+    // In the middle of his face for a second is too long.
     trace(canvas, { from: 220, to: 220, radius: 0.1 });
     vi.advanceTimersByTime(1000);
     trace(canvas, { from: 220, to: 220, radius: 0.1 });

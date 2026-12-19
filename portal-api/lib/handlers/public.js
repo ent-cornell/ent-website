@@ -2,8 +2,8 @@
 // GET /public/ventures/:id/logo for Student Ventures, GET /public/people and
 // GET /public/people/:id/photo for Brothers. Like /health they need no session and no
 // X-ENT-Portal header, and the CDN may cache them for a few minutes, so a busy page costs the
-// database little. They carry only what members chose to show (showOnSite) and an admin
-// approved (siteApprovedAt), with its public fields, never the approval itself.
+// database little. They carry what members chose to show (showOnSite) as soon as they choose
+// it, with its public fields, never an admin's check of it.
 //
 // A venture never brings its deck, funding, what it is looking for, sources, authors, versions
 // or anyone's id. Founders are named as the brother password would see them (viewFor), so a
@@ -46,8 +46,7 @@ const PUBLIC_FIELDS = [
 const UPLOAD_PREFIX = "upload:";
 const IMAGE_TYPES = new Set(["image/webp", "image/jpeg", "image/png"]);
 
-const isShown = (venture) =>
-  Boolean(venture && !venture.deletedAt && venture.showOnSite && venture.siteApprovedAt);
+const isShown = (venture) => Boolean(venture && !venture.deletedAt && venture.showOnSite);
 
 function uploadId(logo) {
   if (typeof logo !== "string" || !logo.startsWith(UPLOAD_PREFIX)) return null;
@@ -95,7 +94,7 @@ export async function listPublicVentures(ctx) {
 
 // A visitor with no session, for the store's photo rule: the logo of a venture the feed lists
 // loads, unless it is also any person's photo. A member's photo leaves the portal only on their
-// own approved card (getPublicPersonPhoto), so a venture that links one as its logo shows none.
+// own card (getPublicPersonPhoto), so a venture that links one as its logo shows none.
 const VISITOR = { personId: null, accountId: null, notPersonPhoto: true };
 
 function imageReply(photo) {

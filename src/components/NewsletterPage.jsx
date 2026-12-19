@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { useParams, Link, useNavigate } from "react-router-dom";
+import { useParams, Link, useLocation, useNavigate } from "react-router-dom";
 import "./NewsletterPage.css";
 import { issues } from "./NewsletterData";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -8,15 +8,28 @@ import { faExpand } from "@fortawesome/free-solid-svg-icons";
 export default function NewsletterPage() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const idx = issues.findIndex((i) => String(i.id) === String(id));
   const issue = issues[idx];
   const [fullscreen, setFullscreen] = useState(false);
 
   // The native modal dialog traps focus, makes the page behind it inert and closes on Escape.
+  // A click on the dark area around the pages lands on the dialog itself and closes it too.
   const fullscreenRef = useRef(null);
   useEffect(() => {
-    if (fullscreen) fullscreenRef.current?.showModal();
+    const el = fullscreenRef.current;
+    if (!fullscreen || !el) return undefined;
+    el.showModal();
+    const onBackdrop = (e) => {
+      if (e.target === el) setFullscreen(false);
+    };
+    el.addEventListener("click", onBackdrop);
+    return () => el.removeEventListener("click", onBackdrop);
   }, [fullscreen]);
+
+  // An issue opened from a link or in a new tab has no page of this site to go back to: the
+  // first entry of a tab has the key "default", and Back goes to the list instead.
+  const goBack = () => (location.key === "default" ? navigate("/newsletter") : navigate(-1));
 
   if (!issue) {
     return (
@@ -41,7 +54,7 @@ export default function NewsletterPage() {
       {/* ===== Banner with overlay back button ===== */}
       <section className="nl-banner">
         <img src={bannerSrc} alt={`${issue.title} banner`} />
-        <button className="nl-backbtn nl-backbtn--over" onClick={() => navigate(-1)}>
+        <button className="nl-backbtn nl-backbtn--over" onClick={goBack}>
           ← Back
         </button>
       </section>

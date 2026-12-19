@@ -419,8 +419,9 @@ describe("a site image path as a photo or logo", () => {
     expect((await app.store.get("people", member.person.id)).photo ?? null).toBeNull();
   });
 
-  it("still works for an image in the site's folders", async () => {
+  it("still works for an image in the site's folders, which only an admin links", async () => {
     const app = await createTestApp();
+    const admin = await app.adminAccount({ person: { name: "Ada Admin" } });
     const member = await app.member({ person: { name: "Mo Member" } });
     for (const photo of [
       "/headshots/O'Brien-Headshot.webp",
@@ -428,19 +429,55 @@ describe("a site image path as a photo or logo", () => {
       "/headshots-fall2026/Mo-Member.webp",
       "/images/year/mo.webp",
     ]) {
-      const result = await app.call("PATCH", "me/profile", {
-        cookie: member.cookie,
+      const result = await app.call("PATCH", `people/${member.person.id}`, {
+        cookie: admin.cookie,
         body: { photo },
       });
-      expect([photo, result.status, result.json.person?.photo]).toEqual([photo, 200, photo]);
+      expect([photo, result.status, result.json.item?.photo]).toEqual([photo, 200, photo]);
     }
     for (const logo of ["/studentbusinesses/mo-labs.webp", "/ventures/logos/mo-labs.png"]) {
       const result = await app.call("POST", "ventures", {
-        cookie: member.cookie,
+        cookie: admin.cookie,
         body: { name: `Mo Labs ${logo.length}`, logo },
       });
       expect([logo, result.status, result.json.item?.logo]).toEqual([logo, 201, logo]);
     }
+  });
+
+  it("is refused to a member for a file the site shows, such as another brother's headshot, unless sent back unchanged", async () => {
+    const app = await createTestApp();
+    const admin = await app.adminAccount({ person: { name: "Ada Admin" } });
+    const member = await app.member({ person: { name: "Mo Member" } });
+    const other = "/headshots-fall2026/Bo-Example.webp";
+    const venture = (
+      await app.call("POST", "ventures", { cookie: member.cookie, body: { name: "Mo Labs" } })
+    ).json.item;
+    const writes = [
+      ["PATCH", "me/profile", { photo: other }],
+      ["PATCH", `people/${member.person.id}`, { photo: other }],
+      ["PATCH", `ventures/${venture.id}`, { logo: other }],
+      ["POST", "ventures", { name: "Copy Co", logo: "/studentbusinesses/copy-co.webp" }],
+    ];
+    for (const [method, path, body] of writes) {
+      const result = await app.call(method, path, { cookie: member.cookie, body });
+      expect([path, result.status, result.json.error?.fields]).toEqual([
+        path,
+        400,
+        { [Object.keys(body).at(-1)]: "unknown photo" },
+      ]);
+    }
+    expect((await app.store.get("people", member.person.id)).photo ?? null).toBeNull();
+    // An admin set the member's headshot; the member's own save sends it back as it is.
+    const own = "/headshots-fall2026/Mo-Member.webp";
+    await app.call("PATCH", `people/${member.person.id}`, {
+      cookie: admin.cookie,
+      body: { photo: own },
+    });
+    const kept = await app.call("PATCH", "me/profile", {
+      cookie: member.cookie,
+      body: { photo: own, hobbies: "Chess" },
+    });
+    expect([kept.status, kept.json.person?.photo]).toEqual([200, own]);
   });
 });
 

@@ -15,7 +15,8 @@ export const EMBLEM = "/emblem.svg";
 export function cardLine(major, year) {
   const [subject, grad] = [String(major ?? "").trim(), String(year ?? "").trim()];
   if (!subject) return grad ? `Class of ${grad}` : "";
-  return /^\d{4}$/.test(grad) ? `${subject} '${grad.slice(2)}` : subject;
+  // A no-break space keeps the year with the last word of the major.
+  return /^\d{4}$/.test(grad) ? `${subject}\u00a0'${grad.slice(2)}` : subject;
 }
 
 /**
@@ -57,14 +58,27 @@ function withLinks({ eboard, brotherhood }) {
   return { eboard: shown(eboard).map(link), brotherhood: classes };
 }
 
+// The last list the feed gave in this tab. The next visit to either page shows it at once while
+// the feed is read again, so going from the grid to a brother's page and back shows no
+// "Loading" in between. The static list is never kept: it shows only once the feed has failed.
+let lastFromFeed = null;
+
+/** Forgets the kept list, so each test starts from a first visit. */
+export function forgetBrothersPage() {
+  lastFromFeed = null;
+}
+
 /** The brothers to show, or { failed: true } when the site's own files can't load. */
 function loadBrothersPage() {
   return (
     import("./brothersFeed")
       .then(({ loadBrothers }) => loadBrothers())
       .catch(() => null)
-      .then((shown) => shown ?? import("./BrothersData"))
-      .then(({ eboard, brotherhood }) => withLinks({ eboard, brotherhood }))
+      .then((shown) => {
+        if (!shown) return import("./BrothersData").then(withLinks);
+        lastFromFeed = withLinks(shown);
+        return lastFromFeed;
+      })
       // The static list can't load either only when the site's own files can't: offline, or a
       // tab opened before a deploy that renamed them. A reload fetches them again.
       .catch(() => ({ eboard: [], brotherhood: [], failed: true }))
@@ -72,11 +86,12 @@ function loadBrothersPage() {
 }
 
 /**
- * The brothers once they load, null while they do. Nothing shows from the static list while
- * the feed loads, so a member who turned their card off is never shown on the way.
+ * The brothers once they load, null while they do (or the feed's last list in this tab, until
+ * the feed answers again). Nothing shows from the static list while the feed loads, so a member
+ * who turned their card off is never shown on the way.
  */
 export function useBrothersPage() {
-  const [page, setPage] = useState(null);
+  const [page, setPage] = useState(lastFromFeed);
   useEffect(() => {
     let live = true;
     loadBrothersPage().then((shown) => live && setPage(shown));

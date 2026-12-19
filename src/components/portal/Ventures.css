@@ -118,9 +118,11 @@
   line-clamp: 3;
 }
 .portal-venture-body {
-  display: grid;
-  /* One column that may shrink below its longest word, so long text wraps inside the card. */
-  grid-template-columns: minmax(0, 1fr);
+  /* It fills the rest of the card, so the links row can sit at the bottom of every card in a
+     row. Long words still wrap inside the card. */
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   gap: 10px;
   min-width: 0;
   padding: 18px 18px 20px;
@@ -145,6 +147,7 @@
 .portal-venture-tags {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 6px;
 }
 .portal-tag.is-status {
@@ -163,9 +166,6 @@
 .portal-venture-site.is-shown {
   color: #2f6b3a;
 }
-.portal-venture-site.is-waiting {
-  color: #8a5a00;
-}
 .portal-venture-founders,
 .portal-venture-programs {
   color: #555;
@@ -178,9 +178,20 @@
 .portal-venture-links {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 4px 16px;
   font-size: 0.9rem;
   font-weight: 600;
+}
+.portal-venture-body .portal-venture-links {
+  margin-top: auto;
+}
+/* Each link and Edit is a full finger's height, with its text in the middle. */
+.portal-venture-links a,
+.portal-venture-links .portal-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
 }
 .portal-venture-links .portal-link {
   margin-left: auto;
@@ -262,14 +273,10 @@
   color: #6e5856;
   cursor: not-allowed;
 }
-/* Where the venture stands on the site, and the note that a save sends it back to an admin. */
+/* Where the venture stands on the site. */
 .portal-form .portal-form-onsite-status {
   margin: 0;
   color: #6e1010;
-}
-.portal-form-onsite .portal-form-onsite-review:not(:empty) {
-  color: #6e1010;
-  font-weight: 600;
 }
 .portal-form-row {
   display: grid;

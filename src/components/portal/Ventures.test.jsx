@@ -157,7 +157,7 @@ describe("Ventures page", () => {
     expect(within(form).getByLabelText("Status")).toHaveValue("active");
     expect(within(form).getByLabelText("Show on entcornell.com")).not.toBeChecked();
     expect(within(form).getByLabelText("Show on entcornell.com")).toHaveAccessibleDescription(
-      /names of its founders.*unticking it, show there within a few minutes/,
+      /names of its founders\. It shows there within a few minutes of saving/,
     );
     expect(within(form).getByLabelText("Show on entcornell.com")).toBeEnabled();
     // Status says acquired or closed, so the stages stop before them.
@@ -630,12 +630,12 @@ describe("Venture ownership", () => {
   });
 });
 
-// An admin approves a venture before it shows on entcornell.com (siteApproved, from the API). A
-// member's change to an approved venture's founders or name (but for case and spacing) sends it
-// back to an admin.
-describe("Approval for entcornell.com", () => {
-  const APPROVED = { siteApproved: true, siteApprovedAt: "2026-12-01T12:00:00.000Z" };
-  // Brightpath (Pat's, on show) as approved, or not, and Ledgerly (Sam's, not on show).
+// A venture shows on entcornell.com as soon as its founders tick "Show on entcornell.com". An
+// admin may check it later on the Admin page (siteApproved, from the API), which never changes
+// whether it shows.
+describe("On entcornell.com", () => {
+  const CHECKED = { siteApproved: true, siteApprovedAt: "2026-12-01T12:00:00.000Z" };
+  // Brightpath (Pat's, on show) as checked by an admin, or not, and Ledgerly (Sam's, not on show).
   const withBrightpath = (session, extra) =>
     forViewer(session, {
       ...BOOTSTRAP,
@@ -645,28 +645,21 @@ describe("Approval for entcornell.com", () => {
     await user.click(await screen.findByRole("button", { name: `Edit ${name}` }));
     return screen.getByRole("dialog", { name: `Edit ${name}` });
   };
-  const BACK_TO_ADMIN = /once saved it goes back to an admin/;
   const card = async (name) => (await screen.findByRole("heading", { name })).closest("li");
 
-  it("says an approved venture shows on entcornell.com, and that an admin checks it", async () => {
-    const { user } = open("/portal/ventures", MEMBER, {
-      "GET bootstrap": withBrightpath(MEMBER, APPROVED),
-    });
-    const form = await editForm(user, "Brightpath");
-    expect(within(form).getByText("Showing on entcornell.com.")).toBeInTheDocument();
-    expect(within(form).getByLabelText("Show on entcornell.com")).toHaveAccessibleDescription(
-      /An admin checks a venture before it first shows there, and again after its name, founders or logo change\./,
-    );
-    // Only admins get the approval box.
-    expect(within(form).queryByLabelText("Approved for entcornell.com")).not.toBeInTheDocument();
-  });
-
-  it("says a ticked venture waits for an admin until one approves it", async () => {
-    const { user } = open("/portal/ventures", MEMBER);
-    const form = await editForm(user, "Brightpath");
-    expect(
-      within(form).getByText("Waiting for an admin to check it before it shows on entcornell.com."),
-    ).toBeInTheDocument();
+  it("says a ticked venture shows on entcornell.com, checked by an admin or not", async () => {
+    for (const extra of [{}, CHECKED]) {
+      const { user } = open("/portal/ventures", MEMBER, {
+        "GET bootstrap": withBrightpath(MEMBER, extra),
+      });
+      const form = await editForm(user, "Brightpath");
+      expect(within(form).getByText("Showing on entcornell.com.")).toBeInTheDocument();
+      expect(within(form).getByLabelText("Show on entcornell.com")).toHaveAccessibleDescription(
+        /It shows there within a few minutes of saving, and so do later changes and unticking it\./,
+      );
+      expect(form).not.toHaveTextContent(/approv|waiting for|an admin checks/i);
+      cleanup();
+    }
   });
 
   it("says a venture nobody ticked is not shown", async () => {
@@ -675,84 +668,49 @@ describe("Approval for entcornell.com", () => {
     expect(within(form).getByText("Not shown on entcornell.com.")).toBeInTheDocument();
   });
 
-  it("warns a member before a save that changes an approved venture's founders or name", async () => {
+  it("saves a member's new name and founders as they are, with no warning and no check sent", async () => {
     const { user, fetch } = open("/portal/ventures", MEMBER, {
-      "GET bootstrap": withBrightpath(MEMBER, APPROVED),
+      "GET bootstrap": withBrightpath(MEMBER, CHECKED),
       "PATCH ventures/v_brightpth0": { item: {} },
     });
     const form = await editForm(user, "Brightpath");
     const name = within(form).getByLabelText("Name");
-    // Other changes, and a rename of case or spacing, keep the approval.
-    await user.type(within(form).getByLabelText("One-liner"), " Fast.");
     await user.clear(name);
-    await user.type(name, " BRIGHTPATH ");
-    expect(within(form).queryByText(BACK_TO_ADMIN)).not.toBeInTheDocument();
-
-    // Any other rename sends it back, punctuation, accents and emoji included.
-    for (const renamed of ["Brightpath Two", "Bright-path", "Brightpáth", "Brightpath \u2728"]) {
-      await user.clear(name);
-      await user.type(name, renamed);
-      expect([renamed, within(form).queryByText(BACK_TO_ADMIN)]).toEqual([
-        renamed,
-        expect.anything(),
-      ]);
-    }
-    await user.clear(name);
-    await user.type(name, "Brightpath");
-    expect(within(form).queryByText(BACK_TO_ADMIN)).not.toBeInTheDocument();
-
+    await user.type(name, "Brightpath Two");
     await user.type(within(form).getByLabelText("Find a brother"), "sam");
     await user.click(within(form).getByRole("button", { name: "+ Sam Sample" }));
-    expect(within(form).getByText(BACK_TO_ADMIN)).toBeInTheDocument();
+    expect(form).not.toHaveTextContent(/back to an admin|approv/i);
     await user.click(within(form).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(calls(fetch, "PATCH ventures/v_brightpth0")).toHaveLength(1));
-    // The approval is the server's to clear: the member never sends it.
+    // A check is the Admin page's to make: the form never sends one.
     expect(JSON.parse(calls(fetch, "PATCH ventures/v_brightpth0")[0][1].body)).toEqual({
-      tagline: "Study plans that adapt. Fast.",
+      name: "Brightpath Two",
       founderIds: ["p_patexample", "p_samexample"],
     });
   });
 
-  it("gives admins an approval box that sends siteApproved only when they change it", async () => {
+  it("gives admins no check box in the form: they check ventures on the Admin page", async () => {
     const { user, fetch } = open("/portal/ventures", ADMIN, {
       "PATCH ventures/v_brightpth0": { item: {} },
     });
     const form = await editForm(user, "Brightpath");
-    const approved = within(form).getByLabelText("Approved for entcornell.com");
-    expect(approved).not.toBeChecked();
-    // An admin's own change to the founders never sends a venture back.
+    expect(within(form).queryByRole("checkbox", { name: /checked|approved/i })).toBeNull();
     await user.type(within(form).getByLabelText("Find a brother"), "sam");
     await user.click(within(form).getByRole("button", { name: "+ Sam Sample" }));
-    expect(within(form).queryByText(BACK_TO_ADMIN)).not.toBeInTheDocument();
-    await user.click(approved);
     await user.click(within(form).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(calls(fetch, "PATCH ventures/v_brightpth0")).toHaveLength(1));
     expect(JSON.parse(calls(fetch, "PATCH ventures/v_brightpth0")[0][1].body)).toEqual({
       founderIds: ["p_patexample", "p_samexample"],
-      siteApproved: true,
     });
   });
 
-  it("warns a member before a save that changes an approved venture's other founders", async () => {
-    const { user } = open("/portal/ventures", MEMBER, {
-      "GET bootstrap": withBrightpath(MEMBER, { ...APPROVED, otherFounders: "A Friend" }),
-    });
-    const form = await editForm(user, "Brightpath");
-    const others = within(form).getByLabelText("Other founders");
-    await user.clear(others);
-    await user.type(others, "a FRIEND");
-    expect(within(form).queryByText(BACK_TO_ADMIN)).not.toBeInTheDocument();
-    await user.type(others, " and Someone Else");
-    expect(within(form).getByText(BACK_TO_ADMIN)).toBeInTheDocument();
-  });
-
-  it("moves an admin's form onto the venture as saved after a conflict, and drops a pending approval", async () => {
+  it("moves an admin's form onto the venture as saved after a conflict", async () => {
     let saved = { name: "Brightpath", version: 2 };
     const { user, fetch } = open("/portal/ventures", ADMIN, {
       "GET bootstrap": () => withBrightpath(ADMIN, saved),
       "PATCH ventures/v_brightpth0": (init) => {
         if (init.headers["If-Match"] === "2") {
-          // A founder renamed it to a lookalike while the admin was checking it.
+          // A founder renamed it to a lookalike while the admin was editing it.
           saved = { name: "Brightpath0", version: 3 };
           return json({ error: { code: "version_conflict", message: "Changed meanwhile." } }, 409);
         }
@@ -761,13 +719,11 @@ describe("Approval for entcornell.com", () => {
     });
     const form = await editForm(user, "Brightpath");
     await user.type(within(form).getByLabelText("One-liner"), "!");
-    await user.click(within(form).getByLabelText("Approved for entcornell.com"));
     await user.click(within(form).getByRole("button", { name: "Save" }));
     const dialog = await screen.findByRole("dialog", { name: "Edit Brightpath0" });
     await waitFor(() => expect(within(dialog).getByLabelText("Name")).toHaveValue("Brightpath0"));
-    expect(within(dialog).getByLabelText("Approved for entcornell.com")).not.toBeChecked();
     expect(within(dialog).getByRole("alert")).toHaveTextContent(
-      "changed: Name. The form now shows their version of the fields you hadn't changed, and keeps yours. Check it as it is now and set Approved for entcornell.com again before you save.",
+      "changed: Name. The form now shows their version of the fields you hadn't changed, and keeps yours. Check it and save again.",
     );
     // Saving now sends the admin's own edit only, on the new version.
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
@@ -814,15 +770,16 @@ describe("Approval for entcornell.com", () => {
     expect(calls(fetch, "PATCH ventures/v_brightpth0")).toHaveLength(0);
   });
 
-  it("marks a venture's place on the site on its card, for its founders and admins", async () => {
-    open("/portal/ventures", MEMBER, { "GET bootstrap": withBrightpath(MEMBER, APPROVED) });
+  it("marks a venture on the site on its card, for its founders and admins", async () => {
+    open("/portal/ventures", MEMBER, { "GET bootstrap": withBrightpath(MEMBER, CHECKED) });
     expect(within(await card("Brightpath")).getByText("On entcornell.com")).toBeInTheDocument();
     // Ledgerly isn't Pat's.
     expect(within(await card("Ledgerly")).queryByText(/entcornell|approval/)).toBeNull();
 
     cleanup();
+    // Never checked by an admin, it is on the site all the same.
     open("/portal/ventures", ADMIN);
-    expect(within(await card("Brightpath")).getByText("Waiting for approval")).toBeInTheDocument();
+    expect(within(await card("Brightpath")).getByText("On entcornell.com")).toBeInTheDocument();
 
     cleanup();
     open("/portal/ventures", READER);

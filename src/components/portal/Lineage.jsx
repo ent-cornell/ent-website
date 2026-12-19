@@ -165,6 +165,7 @@ function LineageMap({ nodes, families }) {
   const zoomRef = useRef(zoom);
   const anchorRef = useRef(null);
   const focusedRef = useRef(null);
+  const framedRef = useRef(null);
   const panRef = useRef(null);
   const draggedRef = useRef(false);
 
@@ -230,6 +231,17 @@ function LineageMap({ nodes, families }) {
     box.scrollLeft = anchor.x * zoom - anchor.px;
     box.scrollTop = anchor.y * zoom - anchor.py;
   }, [zoom]);
+
+  // A new map, the first one or another family's, opens at its top with its first line in view.
+  // A data reload keeps the view, and a chosen person (below) still wins.
+  useLayoutEffect(() => {
+    const first = layout.people[0];
+    if (!first || framedRef.current === filter) return;
+    framedRef.current = filter;
+    const box = boxRef.current;
+    box.scrollTop = 0;
+    box.scrollLeft = Math.max(0, first.x * zoomRef.current - box.clientWidth / 2);
+  }, [filter, layout]);
 
   useLayoutEffect(() => {
     const target = focus && layout.people.find((p) => p.id === focus.id);

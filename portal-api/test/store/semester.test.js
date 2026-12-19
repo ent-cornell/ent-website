@@ -1,6 +1,7 @@
 // The semester update on both stores (lib/store/semester.js and the in-memory store): the same
 // moves, the same audit entry, one run per day even when several run at once on Postgres, and
-// the approval for entcornell.com leaving with someone who becomes alumni. All data is made up.
+// an admin's check of the card on entcornell.com leaving with someone who becomes alumni. All
+// data is made up.
 import { describe, expect, it } from "vitest";
 import { createStore } from "../../lib/store/index.js";
 import { bothStores, id } from "./bothStores.js";
@@ -110,7 +111,7 @@ describe("semester update on both stores", () => {
     });
     expect(memory).toEqual(postgres);
     expect(postgres[0]).toMatchObject({ alumniIds: [id("p", 7)], activeIds: [] });
-    // Back from alumni, the card waits for an admin again.
+    // Back from alumni, the card shows again with no check, so the Admin page lists it as new.
     expect(postgres[1]).toEqual(["active", null]);
   });
 });

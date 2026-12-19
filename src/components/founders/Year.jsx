@@ -10,7 +10,8 @@ const prefersReducedMotion = () =>
 
 // Slides a native horizontal scroller by itself while it is on screen, in an endless loop.
 // The visitor can always take over (swipe, trackpad, keys, or dragging with the mouse); the
-// strip waits for them to finish and then carries on. The page's own scroll is never held.
+// strip waits for them to finish and then carries on. A mouse resting on it holds it still, so
+// a caption can be read. The page's own scroll is never held.
 // Visitors who prefer reduced motion get a strip that only moves by hand.
 function useAutoSlide(ref) {
   useEffect(() => {
@@ -23,6 +24,7 @@ function useAutoSlide(ref) {
     let position = 0;
     let holdUntil = 0;
     let pressed = false;
+    let hovered = false;
     let drag = null;
 
     const tick = (now) => {
@@ -31,7 +33,7 @@ function useAutoSlide(ref) {
       last = now;
       // Moved by something other than us: the visitor has it.
       if (Math.abs(el.scrollLeft - position) > 2) holdUntil = now + RESUME_AFTER;
-      if (pressed || now < holdUntil) {
+      if (pressed || hovered || now < holdUntil) {
         position = el.scrollLeft;
         return;
       }
@@ -73,7 +75,16 @@ function useAutoSlide(ref) {
       drag = null;
       holdUntil = performance.now() + RESUME_AFTER;
     };
+    // A finger's touch ends at once, so only the mouse holds the strip by resting on it.
+    const onEnter = (e) => {
+      if (e.pointerType === "mouse") hovered = true;
+    };
+    const onLeave = () => {
+      hovered = false;
+    };
     el.addEventListener("pointerdown", onDown);
+    el.addEventListener("pointerenter", onEnter);
+    el.addEventListener("pointerleave", onLeave);
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
     window.addEventListener("pointercancel", onUp);
@@ -81,6 +92,8 @@ function useAutoSlide(ref) {
       stop();
       observer.disconnect();
       el.removeEventListener("pointerdown", onDown);
+      el.removeEventListener("pointerenter", onEnter);
+      el.removeEventListener("pointerleave", onLeave);
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onUp);

@@ -77,15 +77,21 @@ const UPLOAD_PREFIX = "upload:";
 // old photo id of a member who was hidden or deleted since can't be put back on show, a
 // member's headshot can't become a public logo, and a venture's logo can't become someone's
 // photo, not even its former founder's who uploaded it, which would take it off the public page
-// (the public logo route never serves a person's photo). A value sent back unchanged stays.
+// (the public logo route never serves a person's photo). A file the site already shows (a path
+// in its image folders, isSitePhoto), such as another brother's headshot, is refused the same
+// way: cards and ventures go public as soon as they are saved, so only an admin links one. A
+// value sent back unchanged stays.
 export async function checkPhotoLinks(ctx, collection, values, existing = null) {
   const viewer = photoViewer(ctx.principal);
   if (!viewer) return;
   const fields = {};
   for (const [field, spec] of Object.entries(SCHEMA[collection].fields)) {
     const value = values[field];
-    if (spec.type !== "photo" || typeof value !== "string") continue;
-    if (!value.startsWith(UPLOAD_PREFIX) || value === existing?.[field]) continue;
+    if (spec.type !== "photo" || typeof value !== "string" || value === existing?.[field]) continue;
+    if (!value.startsWith(UPLOAD_PREFIX)) {
+      fields[field] = "unknown photo";
+      continue;
+    }
     const photo = await ctx.store.photos.get(value.slice(UPLOAD_PREFIX.length), {
       ...viewer,
       uploaded: true,

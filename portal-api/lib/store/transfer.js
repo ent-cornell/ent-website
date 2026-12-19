@@ -39,9 +39,10 @@ export const IMPORT_ORDER = [
 const KEPT_DATES = { deletedAt: "deleted_at", reviewedAt: "reviewed_at", createdAt: "created_at" };
 const KEPT_AUTHORS = { createdBy: "created_by", createdByPersonId: "created_by_person_id" };
 const SKIPPED = new Set(["updatedAt", "updatedBy", "updatedByPersonId", "version", "claimed"]);
-// A venture's or person's approval for entcornell.com, kept on new and existing records alike, so restoring
-// a backup restores it: siteApprovedAt, with siteApprovedBy naming who approved. A record that
-// carries siteApproved instead is approved (or not) now, by whoever imports.
+// An admin's check of a venture or a person on entcornell.com, kept on new and existing records
+// alike, so restoring a backup restores it: siteApprovedAt, with siteApprovedBy naming who
+// checked. A record that carries siteApproved instead is checked (or not) now, by whoever
+// imports.
 const KEPT_APPROVAL = new Set(["siteApprovedAt", "siteApprovedBy"]);
 export const INSERT_ONLY = new Set(["createdAt", "createdBy", "createdByPersonId", "reviewedAt"]);
 
@@ -91,7 +92,7 @@ function authorColumn(key, value) {
   return { key, column: KEPT_AUTHORS[key], type: "text", value: text };
 }
 
-// The approval a file records: siteApprovedAt (a time, or null for none) and who approved.
+// The check a file records: siteApprovedAt (a time, or null for none) and who checked.
 function fileApproval(system) {
   const at = system.siteApprovedAt === null ? null : toDate(system.siteApprovedAt);
   if (at === undefined) {
@@ -108,7 +109,7 @@ function fileApproval(system) {
 }
 
 // The author's person only comes with the author's name: alone, it would hide the importer's.
-// So does who approved a venture with the time it was approved.
+// So does who checked a venture with the time it was checked.
 function systemColumns(system) {
   const columns = Object.hasOwn(system, "siteApprovedAt") ? fileApproval(system) : [];
   for (const [key, value] of Object.entries(system)) {
@@ -125,10 +126,10 @@ function systemColumns(system) {
   return columns;
 }
 
-// An approval the file records as current (no later updatedAt in the file, or none at all)
-// stays current after the import, whose write gives the record a new updatedAt: its time moves
-// up to the import's, so the Admin page doesn't list every restored venture as changed since
-// approval. One the file shows changed since approval keeps its time.
+// A check the file records as current (no later updatedAt in the file, or none at all) stays
+// current after the import, whose write gives the record a new updatedAt: its time moves up to
+// the import's, so the Admin page doesn't list every restored venture as changed since an
+// admin checked it. One the file shows changed since the check keeps its time.
 function approvalCurrent(record, system) {
   const at = system.find((column) => column.key === "siteApprovedAt")?.value;
   if (!at) return false;
@@ -222,7 +223,7 @@ async function existingIds(db, def, ids) {
 // Present keys are written; on an existing record the absent ones stay as they are, so an
 // enrichment batch can carry just the fields it fills in. A new record without a createdBy in
 // the file was created by the importer, and a venture the file sends siteApproved for is
-// approved (or not) by the importer.
+// checked (or not) by the importer.
 async function writeRow(db, def, row, { exists, author }) {
   const needsTime = row.siteApproved !== undefined || row.approvalCurrent;
   const time = needsTime ? await transactionTime(db) : null;

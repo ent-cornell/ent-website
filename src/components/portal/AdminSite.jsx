@@ -3,7 +3,7 @@ import { api, linkHref, photoUrl } from "./api";
 import { usePortal } from "./PortalContext";
 import VentureForm from "./VentureForm";
 import VentureImage from "../VentureImage";
-import { canShowPerson, changedSinceApproval, isWaiting } from "./siteApproval";
+import { canShowPerson, changedSinceCheck, isNewOnSite } from "./siteApproval";
 import { errorText, shortDate } from "./useLoad";
 
 const newestFirst = (a, b) => String(b.updatedAt ?? "").localeCompare(String(a.updatedAt ?? ""));
@@ -29,9 +29,9 @@ function useSiteSave(collection, record) {
   return { error, busy, save };
 }
 
-// The buttons that approve a record (siteApproved true, which also stamps a new approval time)
-// or take it off (the approval and "Show on entcornell.com" both, so it doesn't come back as
-// waiting), and the one that opens it.
+// The buttons that mark a record checked (siteApproved true, which stamps the time of the check)
+// or take it off entcornell.com (the check and "Show on entcornell.com" both, so it only comes
+// back when its founders or the member turn it on again), and the one that opens it.
 function SiteActions({ name, actions, busy, save, onOpen }) {
   return (
     <div className="portal-admin-actions">
@@ -59,15 +59,15 @@ function SiteActions({ name, actions, busy, save, onOpen }) {
   );
 }
 
-// When it was approved and when it last changed, and by whom.
-const approvalMeta = (record) =>
+// When an admin last checked it and when it last changed, and by whom.
+const checkMeta = (record) =>
   [
-    record.siteApprovedAt && `Approved ${shortDate(record.siteApprovedAt)}`,
+    record.siteApprovedAt && `Checked ${shortDate(record.siteApprovedAt)}`,
     record.updatedAt &&
       `Changed ${shortDate(record.updatedAt)}${record.updatedBy ? ` by ${record.updatedBy}` : ""}`,
   ].filter(Boolean);
 
-// One venture to check: its logo, who founded it, its link and when it last changed.
+// One venture to look at: its logo, who founded it, its link and when it last changed.
 function SiteRow({ venture, actions, onOpen }) {
   const { peopleById } = usePortal();
   const { error, busy, save } = useSiteSave("ventures", venture);
@@ -80,7 +80,7 @@ function SiteRow({ venture, actions, onOpen }) {
   const logo = photoUrl(venture.logo);
   const meta = [
     founders.length ? `Founded by ${founders.join(", ")}` : "No founders listed",
-    ...approvalMeta(venture),
+    ...checkMeta(venture),
   ];
 
   return (
@@ -115,8 +115,8 @@ function SiteRow({ venture, actions, onOpen }) {
   );
 }
 
-// One brother's card to check: their photo, name, class and role, what the card shows, and when
-// it last changed. Open shows their profile, where the e-board role is set.
+// One brother's card to look at: their photo, name, class and role, what the card shows, and
+// when it last changed. Open shows their profile, where the e-board role is set.
 function PersonRow({ person, actions }) {
   const { openPerson } = usePortal();
   const { error, busy, save } = useSiteSave("people", person);
@@ -127,7 +127,7 @@ function PersonRow({ person, actions }) {
     person.gradYear && `Class of ${person.gradYear}`,
     person.showEmailOnSite ? `Shows ${person.email ?? "no email"}` : "Email not shown",
   ].filter(Boolean);
-  // The card's free text, so an admin sees what they approve.
+  // The card's free text, so an admin sees what the page shows.
   const card = [
     ["Majors", person.majors],
     ["Minors", person.minors],
@@ -153,7 +153,7 @@ function PersonRow({ person, actions }) {
           {`${label}: ${value}`}
         </p>
       ))}
-      <p className="portal-admin-meta">{approvalMeta(person).join(" · ")}</p>
+      <p className="portal-admin-meta">{checkMeta(person).join(" · ")}</p>
       <SiteActions
         name={person.name}
         actions={actions}
@@ -168,96 +168,89 @@ function PersonRow({ person, actions }) {
   );
 }
 
-const APPROVE = [{ label: "Approve", body: { siteApproved: true } }];
-const RECHECK = [
+const ACTIONS = [
   { label: "Looks fine", body: { siteApproved: true } },
   { label: "Take off", body: { siteApproved: false, showOnSite: false }, outline: true },
 ];
 
-// The people the Brothers page could list, waiting or changed since approval.
-function PeopleSection({ people }) {
-  const shown = people.filter(canShowPerson);
-  const waiting = shown.filter(isWaiting).sort(newestFirst);
-  const changed = shown.filter(changedSinceApproval).sort(newestFirst);
+// One list to look at, or a line saying it is empty.
+function LookList({ label, items, empty, renderRow }) {
+  if (items.length === 0) return <p className="portal-empty">{empty}</p>;
+  return (
+    <ul className="portal-list" aria-label={label}>
+      {items.map(renderRow)}
+    </ul>
+  );
+}
+
+// The two lists of one kind of record (`kind`: "Ventures" or "Brothers"): those new on
+// entcornell.com, which no admin has checked yet, and those changed since an admin checked them.
+// `none` says when a list is empty, and `renderRow` draws one record with its buttons.
+function LookLists({ kind, records, intro, none, renderRow }) {
+  const fresh = records.filter(isNewOnSite).sort(newestFirst);
+  const changed = records.filter(changedSinceCheck).sort(newestFirst);
+  const freshLabel = `${kind} new on entcornell.com`;
+  const changedLabel = `${kind} changed since an admin checked`;
   return (
     <>
-      <h3 className="portal-admin-subtitle">Brothers waiting ({waiting.length})</h3>
-      <p className="portal-intro">
-        A brother's card shows on the public Brothers page once they turn on "Show my profile on
-        entcornell.com" on their Account page and an admin approves it. A new name, pledge class or
-        photo, or turning the email on, sends it back here. Their other changes go live at once and
-        show under "Brothers changed since approval". Check the photo, the name and what the card
-        says before approving. Set an e-board role and its order from Open.
-      </p>
-      {waiting.length > 0 ? (
-        <ul className="portal-list" aria-label="Brothers waiting for approval">
-          {waiting.map((person) => (
-            <PersonRow key={person.id} person={person} actions={APPROVE} />
-          ))}
-        </ul>
-      ) : (
-        <p className="portal-empty">No brother is waiting.</p>
-      )}
-
-      <h3 className="portal-admin-subtitle">Brothers changed since approval ({changed.length})</h3>
-      {changed.length > 0 ? (
-        <ul className="portal-list" aria-label="Brothers changed since approval">
-          {changed.map((person) => (
-            <PersonRow key={person.id} person={person} actions={RECHECK} />
-          ))}
-        </ul>
-      ) : (
-        <p className="portal-empty">No approved brother has changed since.</p>
-      )}
+      <h3 className="portal-admin-subtitle">{`${freshLabel} (${fresh.length})`}</h3>
+      {intro}
+      <LookList label={freshLabel} items={fresh} empty={none.fresh} renderRow={renderRow} />
+      <h3 className="portal-admin-subtitle">{`${changedLabel} (${changed.length})`}</h3>
+      <LookList label={changedLabel} items={changed} empty={none.changed} renderRow={renderRow} />
     </>
   );
 }
 
 /**
- * The ventures and brothers waiting for an admin before they show on entcornell.com, and those
- * changed since.
+ * What is on entcornell.com for an admin to look at, after it went live: the ventures and the
+ * brothers' cards new there, and those changed since an admin checked them.
  */
 export default function AdminSite() {
   const { data } = usePortal();
   // The id of the venture open in the form. The venture itself comes from the latest data.
   const [openId, setOpenId] = useState(null);
-  const waiting = data.ventures.filter(isWaiting).sort(newestFirst);
-  const changed = data.ventures.filter(changedSinceApproval).sort(newestFirst);
   const open = openId ? data.ventures.find((venture) => venture.id === openId) : null;
 
   return (
     <section aria-labelledby="admin-site">
       <h2 id="admin-site">entcornell.com</h2>
       <p className="portal-intro">
-        A venture shows on the public Student Ventures page once its founders tick "Show on
-        entcornell.com" and an admin approves it. A change to its name, founders or logo sends it
-        back here. Check the name, the logo, the founders and the website before approving. Take off
-        unticks "Show on entcornell.com" too: its founders tick it again to ask once more.
+        A venture shows on the public Student Ventures page as soon as its founders tick "Show on
+        entcornell.com", and a brother's card shows on the Brothers page as soon as they turn on
+        "Show my profile on entcornell.com". Their changes go live right away too. Look here at what
+        is new or changed since an admin last checked it. Looks fine marks it checked, Open lets you
+        edit it, and Take off removes it from entcornell.com until its founders or the brother turn
+        it on again.
       </p>
 
-      <h3 className="portal-admin-subtitle">Ventures waiting ({waiting.length})</h3>
-      {waiting.length > 0 ? (
-        <ul className="portal-list" aria-label="Ventures waiting for approval">
-          {waiting.map((venture) => (
-            <SiteRow key={venture.id} venture={venture} actions={APPROVE} onOpen={setOpenId} />
-          ))}
-        </ul>
-      ) : (
-        <p className="portal-empty">No venture is waiting.</p>
-      )}
+      <LookLists
+        kind="Ventures"
+        records={data.ventures}
+        none={{
+          fresh: "No venture is new on entcornell.com.",
+          changed: "No venture has changed since an admin checked it.",
+        }}
+        renderRow={(venture) => (
+          <SiteRow key={venture.id} venture={venture} actions={ACTIONS} onOpen={setOpenId} />
+        )}
+      />
 
-      <h3 className="portal-admin-subtitle">Ventures changed since approval ({changed.length})</h3>
-      {changed.length > 0 ? (
-        <ul className="portal-list" aria-label="Ventures changed since approval">
-          {changed.map((venture) => (
-            <SiteRow key={venture.id} venture={venture} actions={RECHECK} onOpen={setOpenId} />
-          ))}
-        </ul>
-      ) : (
-        <p className="portal-empty">No approved venture has changed since.</p>
-      )}
-
-      <PeopleSection people={data.people} />
+      <LookLists
+        kind="Brothers"
+        records={data.people.filter(canShowPerson)}
+        intro={
+          <p className="portal-intro">
+            Check a brother's photo, name and what the card says. Set an e-board role and its order
+            from Open.
+          </p>
+        }
+        none={{
+          fresh: "No brother's card is new on entcornell.com.",
+          changed: "No brother's card has changed since an admin checked it.",
+        }}
+        renderRow={(person) => <PersonRow key={person.id} person={person} actions={ACTIONS} />}
+      />
 
       {open && (
         <VentureForm

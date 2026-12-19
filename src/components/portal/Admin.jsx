@@ -10,7 +10,7 @@ import AdminSite from "./AdminSite";
 import PageTitle from "./PageTitle";
 import PasswordInput from "./PasswordInput";
 import { usePortal } from "./PortalContext";
-import { waitingCount } from "./siteApproval";
+import { toLookAtCount } from "./siteApproval";
 import { errorText } from "./useLoad";
 import "./Admin.css";
 
@@ -33,12 +33,15 @@ function Passwords() {
   const [shownNew, setShownNew] = useState(false);
   const [shownAgain, setShownAgain] = useState(false);
   const [status, setStatus] = useState("");
+  // What went wrong shows in red, apart from the plain status a change leaves.
+  const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
   const submit = async (e) => {
     e.preventDefault();
+    setError("");
     if (password !== again) {
-      setStatus("The two passwords don't match.");
+      setError("The two passwords don't match.");
       return;
     }
     setBusy(true);
@@ -53,8 +56,8 @@ function Passwords() {
           ? "Changed. Share the new brother password with the chapter."
           : "Changed. Keep the new admin password with the other admins.",
       );
-    } catch (error) {
-      setStatus(errorText(error));
+    } catch (caught) {
+      setError(errorText(caught));
     }
     setBusy(false);
   };
@@ -85,6 +88,7 @@ function Passwords() {
           onChange={(e) => {
             setPassword(e.target.value);
             setStatus("");
+            setError("");
           }}
         />
         <PasswordInput
@@ -94,12 +98,17 @@ function Passwords() {
           autoComplete="new-password"
           required
           value={again}
+          aria-invalid={Boolean(error)}
           onChange={(e) => {
             setAgain(e.target.value);
             setStatus("");
+            setError("");
           }}
         />
         <p className="portal-hint">At least {LIMITS.minPasswordLength} characters.</p>
+        <p className="portal-admin-error" role="alert">
+          {error}
+        </p>
         <output className="portal-admin-status">{status}</output>
         <div>
           <button type="submit" className="portal-button" disabled={busy}>
@@ -146,10 +155,13 @@ function Export() {
         start of each semester. The file holds member data, so keep it private and never put it in
         the repo.
       </p>
-      <output className="portal-admin-status">{status}</output>
-      <button type="button" className="portal-button" disabled={busy} onClick={download}>
-        Download export
-      </button>
+      {/* Spaced from the text above, which has no margin of its own. */}
+      <div className="portal-admin-export">
+        <output className="portal-admin-status">{status}</output>
+        <button type="button" className="portal-button" disabled={busy} onClick={download}>
+          Download export
+        </button>
+      </div>
     </section>
   );
 }
@@ -158,9 +170,9 @@ export default function Admin() {
   const { data } = usePortal();
   // The open section lives in the address, so a reload stays on it.
   const [params, setParams] = useSearchParams();
-  // Ventures and people waiting for an admin before they show on entcornell.com, counted on
-  // their section.
-  const waiting = waitingCount(data);
+  // The ventures and brothers' cards on entcornell.com new there or changed since an admin
+  // checked them, counted on their section.
+  const toLook = toLookAtCount(data);
   const current = SECTIONS.find((s) => s.id === params.get("section")) ?? SECTIONS[0];
   const { Page } = current;
 
@@ -182,7 +194,7 @@ export default function Admin() {
               onClick={() => setParams({ section: section.id }, { replace: true })}
             >
               {section.label}
-              {section.id === "site" && waiting > 0 && ` (${waiting})`}
+              {section.id === "site" && toLook > 0 && ` (${toLook})`}
             </button>
           ))}
         </fieldset>

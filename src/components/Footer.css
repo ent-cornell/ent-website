@@ -130,7 +130,18 @@
     align-items: flex-start;
   }
 
+  /* each link fills its row, so the whole row takes a tap */
   .footer-links {
     align-items: flex-start;
+    gap: 0;
+  }
+
+  .footer-links a {
+    padding: 10px 0;
+  }
+
+  .footer-socials a {
+    width: 44px;
+    height: 44px;
   }
 }

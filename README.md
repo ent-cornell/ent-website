@@ -35,10 +35,10 @@ are, our values, our members, the ventures they founded and the recruitment seas
 > **What this repo is not:** an application system. Applications go through a Google Form.
 > The public site has no backend, database or login: every word and photo on it lives in this
 > repository, which is public, except the ventures their founders choose to show on
-> `/studentVentures` and the brothers who choose to show their card on `/brothers`, once an
-> admin approves them, which come from the portal's public feeds. The member portal at `/portal`
-> signs brothers in through the portal API, a separate project in `portal-api/` with its own
-> database ([Brothers portal backend](#-brothers-portal-backend)).
+> `/studentVentures` and the brothers who choose to show their card on `/brothers`, which come
+> from the portal's public feeds. The member portal at `/portal` signs brothers in through the
+> portal API, a separate project in `portal-api/` with its own database
+> ([Brothers portal backend](#-brothers-portal-backend)).
 
 <table>
   <tr>
@@ -124,7 +124,7 @@ flowchart LR
 | `/portal/connections`   | `src/components/portal/Connections.jsx`    | Graph of who shares interests, ventures, majors, classes and e-boards                |
 | `/portal/history`       | `src/components/portal/History.jsx`        | Past e-boards, pitch comps and pledge classes                                        |
 | `/portal/account`       | `src/components/portal/Account.jsx`        | Your profile, photo, contact email and the Google account you sign in with; sign out |
-| `/portal/admin`         | `src/components/portal/Admin.jsx`          | Accounts, entcornell.com approvals, invites, pledge classes, settings; admins only   |
+| `/portal/admin`         | `src/components/portal/Admin.jsx`          | Accounts, entcornell.com review, invites, pledge classes, settings; admins only      |
 | `/portal/join`          | `src/App.jsx`                              | Invite links land here; the portal keeps the invite and redirects to `/portal`       |
 | `/newsletter/:id`       | `src/components/NewsletterPage.jsx`        | One issue, with a full-screen reader                                                 |
 | `/portal/*`             | `src/App.jsx`                              | Any other portal address: "Page not found" inside the portal, with the portal's nav  |
@@ -209,38 +209,32 @@ venture only its founders may change, and with `{ showOnSite: "founders only" }`
 message, the second under the box, and reload the data so the Edit buttons catch up. A
 `409 version_conflict` reloads too. Whenever the saved venture changes under an open form, the
 form moves onto it: fields the writer hadn't touched take the saved values, the ones they changed
-keep theirs, the message names the fields someone else changed, and an admin's unsaved tick of
-"Approved for entcornell.com" is dropped, so an approval only goes to the venture as the form
-shows it. A refusal that leaves the venture no longer the writer's disables Save. Enter in "Find
-a brother" adds the first match instead of saving the form.
+keep theirs, and the message names the fields someone else changed. A refusal that leaves the
+venture no longer the writer's disables Save. Enter in "Find a brother" adds the first match
+instead of saving the form.
 
-An admin approves a venture before it shows on entcornell.com (`siteApproved`, portal-api
-README, "Ventures"). The shaded panel says where the venture stands (showing on entcornell.com,
-waiting for an admin to check it, or not shown) and that an admin checks a venture before it
-first shows and again after its name, founders or logo change. When a member's unsaved edit would
-change an approved venture's founders, its logo, or its name or other founders in any way but
-case and ASCII spacing (`approvalNameKey`), the panel says it goes
-back to an admin once saved (`siteApproval.js` judges it as the API does, on the values as a
-save stores them, so a character the form or the API trims or strips doesn't count). Admins get an
-"Approved for entcornell.com" box in the same panel, sent only when they change it. Founders
-and admins see "On entcornell.com" or "Waiting for approval" on the venture's card. The Admin
-page's entcornell.com section (`AdminSite.jsx`) lists the ventures waiting (ticked, not
-approved), each with Approve and Open, and the ventures changed since their approval, each with
-"Looks fine" (approves again with a new time) and "Take off" (withdraws the approval and
-unticks "Show on entcornell.com", so it doesn't come back as waiting). Each row shows the logo
-the public page would show. Below the ventures, the same section lists the brothers waiting and
-those changed since approval (see the Brothers page below), with the same buttons. The
-number waiting, ventures and brothers together, shows next to Admin in the portal's nav and on
-the section's button.
+A venture shows on entcornell.com as soon as it is saved with "Show on entcornell.com" ticked,
+and a member's later changes to it show there too, with no admin in between. The shaded panel
+says where the venture stands (showing on entcornell.com, or not shown) and that it shows there
+within a few minutes of saving, as later changes and unticking it do. Founders and admins see
+"On entcornell.com" on a shown venture's card. Admins look at what is on the site afterwards, in
+the Admin page's entcornell.com section (`AdminSite.jsx`). It lists the ventures new on
+entcornell.com (shown, and never checked by an admin) and those changed since an admin checked
+them (saved after the check, `siteApprovedAt`; portal-api README, "Ventures"). Each row has
+"Looks fine" (marks it checked as it is now), "Take off" (clears the check and unticks "Show on
+entcornell.com") and "Open" (its form), and shows the logo the public page shows. Below the
+ventures, the same section lists the brothers' cards new on the site and those changed since an
+admin checked them (see the Brothers page below), with the same buttons. The number left to look
+at, ventures and brothers together, shows next to Admin in the portal's nav and on the section's
+button. A check never changes what the site shows; it only records that an admin has looked.
 
 `/studentVentures` shows the portal's public feed (`GET /api/portal/public/ventures`, no
 session): the ventures whose founders (or an admin) ticked "Show on entcornell.com" in the
 portal's venture form, which starts unticked for a new venture because the page names its
-founders, and that an admin approved. Only a venture's founders or an admin can change or show
-it, an admin approves it before it first shows and again after a member changes its name or
-founders, and names are unique, so the feed is the public list: when it answers with at least one venture, the page shows exactly
+founders. Only a venture's founders or an admin can change or show it, and names are unique, so
+the feed is the public list: when it answers with at least one venture, the page shows exactly
 the feed's ventures, with every field from the feed (the link is the website, else the
-Instagram, else the LinkedIn). A founder's other edits show there, and unticking the box takes
+Instagram, else the LinkedIn). A founder's edits show there, and unticking the box takes
 the venture off, within a few minutes: the feed is cached for up to a minute in the browser and five
 at the CDN. `src/components/studentVenturesFeed.js` keeps the page's familiar order: ventures
 whose name matches an entry in `src/components/StudentVenturesData.js` (by `ventureNameKey`,
@@ -278,15 +272,18 @@ a logo drops that caption.
 
 `/brothers` shows the portal's other public feed (`GET /api/portal/public/people`, no session,
 cached the same way): current members (active, new members and those away) who turned on
-"Show my profile on entcornell.com" on the portal's Account page and whom an admin approved.
+"Show my profile on entcornell.com" on the portal's Account page.
 The Account page says exactly what the card shows (name, photo, pledge class, graduation year,
 majors and minors, campus involvement and hobbies, an e-board role if they hold one, and the
 email only if they choose it), shows a preview of the card and of the page it opens
 (`src/components/BrotherCard.jsx` and `BrotherDetails.jsx`, the site's own), a choice to show their email and a Contact button, a slider for where the
 photo is cropped (`photoFocus`, 0 for its top to 100 for its bottom) and the card's status: on
-the site, waiting for approval, or off. A new name, pledge class or photo, or turning the email on, sends
-the card back to an admin; turning it off takes it off the page within a few minutes. Admins set
-the e-board role and its order, the card's note (such as "Currently Away") and its place in the
+the site, turned on but not shown while the profile is hidden or the member is alumni, or off.
+Turning it on, every change to the card and turning it off show on the page within a few
+minutes. While the card is on the site with no campus involvement or no hobbies, the Account page
+asks for them with Edit profile, since a card without them looks empty. Admins look at new and
+changed cards afterwards, on the Admin page (entcornell.com, above). Admins set the e-board role
+and its order, the card's note (such as "Currently Away") and its place in the
 pledge class from the person's dialog in the portal (`AdminSiteRole.jsx`).
 Statuses change on their own as semesters end: when a pledge class's semester ends (Fall on
 January 1, Spring on June 1, Summer on September 1), its new members become active brothers, and
@@ -313,10 +310,12 @@ the pledge class and graduation year, majors and minors, involvements, hobbies, 
 with a Contact button only when the member shows it. It reads the same list as the grid, so a
 member who takes their card off the site loses their page too ("Brother not found"). Back from a
 brother's page, or its "All brothers" link after a click on a card, returns to the same spot on
-`/brothers`, and a new visit to `/brothers` opens at the top. `BrothersData.js` is the
-fallback, shown when the portal can't be reached within 8 seconds, answers something unexpected
-or lists nobody. While the feed loads the page shows no cards, so a member who turned their card
-off never shows from the static list on the way. `npm run db:brothers-page` in `portal-api/` brings that
+`/brothers`, with focus back on the card that was opened, and a new visit to `/brothers` opens
+at the top. `BrothersData.js` is the fallback, shown when the portal can't be reached within 8
+seconds, answers something unexpected or lists nobody. On the first visit after a load the
+page shows no cards while the feed loads, so a member who turned their card off never shows from the
+static list on the way. A later visit, until the tab reloads, shows the feed's last list at once
+while it reads the feed again; the static list is never kept that way. `npm run db:brothers-page` in `portal-api/` brings that
 file's people into the portal once (portal-api README, "Brothers page").
 
 Both ventures pages, `/studentVentures` and the portal's `/portal/ventures`, filter the same way
@@ -420,8 +419,8 @@ flowchart LR
 <summary><b>Add a member</b></summary>
 
 Once the portal's feed lists anyone, `/brothers` shows the feed: a member adds their own card
-from the portal's Account page ("Show my profile on entcornell.com") and an admin approves it
-in Admin, entcornell.com. Admins set e-board roles from the person's dialog. The steps below
+from the portal's Account page ("Show my profile on entcornell.com"), and it shows within a few
+minutes. Admins set e-board roles from the person's dialog. The steps below
 change the fallback list, which shows when the portal can't be reached in time or lists
 nobody.
 
@@ -468,8 +467,9 @@ alumni included, comes from the portal API, not from this file.
 4. Set `NEXT_RECRUITMENT_SEASON` in `recruitmentEvents.js`: the season the home page shows.
 
 The popup on every page shows the **next event that hasn't happened yet**, once per visit,
-after 10 seconds or about a third of the way down the page. When every event is in the
-past it stays hidden, so an old season never advertises itself.
+after 10 seconds or about a third of the way down the page. On the home page it waits until
+the pinned hero has scrolled away, so it never covers the hero's links. Escape closes it. When
+every event is in the past it stays hidden, so an old season never advertises itself.
 
 </details>
 
@@ -477,8 +477,8 @@ past it stays hidden, so an old season never advertises itself.
 <summary><b>Add a student venture</b></summary>
 
 The Ventures page lists what the portal's feed lists: a founder adds the venture in the portal
-and ticks "Show on entcornell.com", and it shows once an admin approves it on the portal's
-Admin page (entcornell.com), with no change here. `StudentVenturesData.js` feeds the home page's wall,
+and ticks "Show on entcornell.com", and it shows within a few minutes, with no change here.
+`StudentVenturesData.js` feeds the home page's wall,
 sets the Ventures page's order, and is the list that page shows when the portal can't be
 reached. To add a venture to it:
 
@@ -708,8 +708,8 @@ Run `npm run format`, commit the result and push again.
 <summary><b>The event popup doesn't show up</b></summary>
 
 It shows once per browser session, and only while a future event exists in
-`recruitmentEvents.js`. Open the site in a private window to see it again; if the season is
-over, that is expected.
+`recruitmentEvents.js`. On the home page it waits until the hero has scrolled away. Open the
+site in a private window to see it again; if the season is over, that is expected.
 
 </details>
 

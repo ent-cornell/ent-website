@@ -408,7 +408,7 @@ export default function Professionals() {
           type="search"
           aria-label="Search professionals"
           aria-describedby="portal-professionals-hint"
-          placeholder="Search by name or company"
+          placeholder="Name or company"
           value={query}
           onChange={(e) => search(e.target.value)}
         />

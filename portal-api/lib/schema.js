@@ -16,8 +16,9 @@ export const COLLECTIONS = [
   "classes",
 ];
 
-// The collections an admin approves for entcornell.com: a venture for the Student Ventures page,
-// a person for the Brothers page (showOnSite, siteApproved and siteApprovedAt on both).
+// The collections that show on entcornell.com: a venture on the Student Ventures page, a person
+// on the Brothers page. Both carry showOnSite, and an admin's check (siteApproved,
+// siteApprovedAt) that only marks what they looked at.
 export const SITE_APPROVAL = new Set(["people", "ventures"]);
 
 // Record ids look like `p_k3x9m2q7wd`: the collection's prefix, then 10 random characters.
@@ -54,14 +55,13 @@ export const PERSON_STATUS = [
 export const SITE_PERSON_STATUSES = ["active", "new_member", "away"];
 
 // Whether a person's card is on the Brothers page today (GET /public/people lists them): a
-// live current member, not hidden, who shows the card and whom an admin approved.
+// live current member, not hidden, who shows the card. An admin's check plays no part.
 export function isSiteCardShown(person) {
   return Boolean(
     person &&
     !person.deletedAt &&
     !person.hidden &&
     person.showOnSite &&
-    person.siteApprovedAt &&
     SITE_PERSON_STATUSES.includes(person.status),
   );
 }
@@ -257,8 +257,8 @@ export const SCHEMA = {
       family: { type: "string", label: "Family name", max: 60 },
       photo: { type: "photo", label: "Photo" },
       hidden: { type: "bool", label: "Hidden from the directory", adminOnly: true },
-      // The member's card on entcornell.com/brothers (GET /public/people): shown when the member
-      // turns showOnSite on and an admin approves it (siteApproved), with only the card's fields:
+      // The member's card on entcornell.com/brothers (GET /public/people): shown as soon as the
+      // member turns showOnSite on, with only the card's fields:
       // name, photo, pledge class, graduation year, majors, minors, involvement and hobbies, and
       // the email only with showEmailOnSite. `ownOnly` fields are set by the member on their own
       // profile and by admins, never by a member on someone else's.
@@ -292,11 +292,10 @@ export const SCHEMA = {
         adminOnly: true,
         cardOnly: true,
       },
-      // As for ventures: not a column. A member's change to their name or photo, or turning their
-      // email on, takes the approval away (siteApprovalChange); see the README.
+      // As for ventures: an admin's check of the card, not a column, and the card shows without it.
       siteApproved: {
         type: "bool",
-        label: "Approved for entcornell.com",
+        label: "Checked by an admin",
         adminOnly: true,
         virtual: true,
       },
@@ -330,14 +329,13 @@ export const SCHEMA = {
       logo: { type: "photo", label: "Logo" },
       // GET /public/ventures lists the venture on entcornell.com, with only its public fields.
       showOnSite: { type: "bool", label: "Show on entcornell.com" },
-      // An admin's check before the venture shows on entcornell.com: GET /public/ventures lists
-      // only ventures with showOnSite and an approval. Not a column (`virtual`): true approves
-      // it now, false takes the approval away, and the server keeps when and who
-      // (siteApprovedAt, siteApprovedBy). A member's change to the founders, the name, the
-      // other founders or the logo takes it away too (siteApprovalChange); see the README.
+      // An admin's check of a venture already on entcornell.com, so the Admin page can list what
+      // is new or changed since. It never decides what shows. Not a column (`virtual`): true
+      // marks it checked now, false clears the check, and the server keeps when and who
+      // (siteApprovedAt, siteApprovedBy). A member's change never clears it.
       siteApproved: {
         type: "bool",
-        label: "Approved for entcornell.com",
+        label: "Checked by an admin",
         adminOnly: true,
         virtual: true,
       },
@@ -522,21 +520,6 @@ export function ventureNameKey(name) {
     .normalize("NFKD")
     .replace(/[^a-z0-9]/gi, "")
     .toLowerCase();
-}
-
-// What a rename must keep for a venture to stay approved for entcornell.com (siteApproved): the
-// name in NFC, in lowercase, with ASCII spaces and tabs trimmed and each run of them made one
-// space. Only a change of letter case or of that spacing keeps it. Punctuation, symbols, emoji,
-// accents and styled letters (full-width, mathematical) all change what the public page shows,
-// so they count, even though ventureNameKey, which only keeps names apart, ignores them. So does
-// any other space or invisible character (no-break, ideographic, line and paragraph
-// separators, byte order mark), which JavaScript's \s would read as spacing.
-export function approvalNameKey(name) {
-  return String(name ?? "")
-    .normalize("NFC")
-    .toLowerCase()
-    .replace(/^[ \t]+|[ \t]+$/g, "")
-    .replace(/[ \t]+/g, " ");
 }
 
 // Trims and removes control characters (Postgres rejects NUL); one-line fields also turn each

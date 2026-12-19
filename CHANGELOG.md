@@ -8,6 +8,10 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 
 ### Added
 
+- A member who opens their own card in the portal (from the directory or anywhere else) gets an
+  "Edit your profile" button that takes them to Account. Members asked how to edit after signing
+  in: on a phone the portal's menu scrolls sideways, and Account, its last tab, starts out of
+  view.
 - Every brother on `/brothers` has their own page, `/brothers/<name>` (such as
   `/brothers/abe-zinn-lippard`), opened by a click on their card: their photo, e-board role and
   note, pledge class and graduation year, majors and minors, involvements, hobbies, and their
@@ -295,6 +299,38 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 
 ### Changed
 
+- Brothers' cards and ventures show on entcornell.com as soon as members turn them on, with no
+  admin approval first, and a member's later change (a new photo, name, pledge class or email,
+  or a venture's founders, name or logo) keeps them there instead of sending them back to an
+  admin. Cards an edit had taken off come back on their own. The Admin page's entcornell.com
+  section now reviews what is already live: it lists what is new on entcornell.com and what
+  changed since an admin checked it, each with "Looks fine", "Take off" and "Open", and the
+  count next to Admin is what is left to look at. The venture form loses its approval box and
+  warnings, and the Account page asks a member whose card is live to add campus involvement or
+  hobbies when either is missing. The check stays in the database as "Checked by an admin" and
+  no longer decides what shows. No migration. `npm run db:brothers-page` no longer takes its own
+  check off changed cards, and since a card it turns on now shows at once, it also leaves alone
+  anyone whose card a member or an admin ever turned on or off, checked or took off (from the
+  audit log), so a second run never puts back a card that was turned off.
+- The portal's runbook ("Keeping it running" in `portal-api/README.md`) moves the API to the
+  club's Vercel account with Vercel's claim link, since both accounts are on the Hobby plan and
+  can't share a team: the Neon database goes with the project, then the club adds a Blob store
+  for backups and connects git deploys, so the portal runs with only ent.cornell@gmail.com. It
+  also says how whoever holds the project gets admin back. The club address is now an invited
+  owner of the Google Cloud project behind sign-in, and a contact on its consent screen.
+- The portrait in the recruitment section is Ezra Cornell again, drawn in characters from the
+  engraving in "True and Firm" (A. B. Cornell's 1884 biography) as before Finn Clancy took his
+  place, now in the same moving form: the characters around the pointer (or a tap) ripple and
+  settle. Brothers found a brother's face, which turned red and angry, unprofessional on the home
+  page. `finn-smile.txt` and `finn-angry.txt` are gone, and the way into the portal is the same:
+  four quick taps, then one circle around his face.
+- Mahin Hardaway's photo is a solo headshot from the Fall 2026 shoot in place of the crop of a
+  group picture, under the same file name (`MahinHardaway-Headshot.webp`), so the portal's
+  record of it stays as it is.
+- Majors on the Brothers page's built-in list read the same way for everyone: full names
+  ("Applied Economics and Management", not "AEM" or "Dyson"), commas between subjects, and "and"
+  for "&". Asa Miller's major is Environment and Sustainability. The portal's people got the
+  same names in the database.
 - The headshots of Christine Zhou, Olivia Buvanova, Jad Alsouss, Lester Larbie and Raghav
   Singhal stand in the same stone archway as the Xi class's now, made from their earlier photos
   with the same image edit and kept under the same file names. Christine's and Raghav's cards had
@@ -457,6 +493,13 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 
 ### Security
 
+- A member puts only a photo they uploaded themselves on their card or a venture's logo. A path
+  to an image the site already shows, such as another brother's headshot, is refused as an
+  unknown photo unless it is the one already there, since cards and ventures now go public as
+  soon as they are saved. Admins still link any image in the site's folders.
+- A person's name and pledge class can't hold hidden characters (control, zero-width, line or
+  paragraph separators, or characters that show as blank), as a venture's name already couldn't:
+  the Brothers page shows them as soon as they are saved.
 - Only admins add or rename a pledge class. People belong to a class by its name, so a member's
   rename could move a whole class to another class's semester, which decides when its new
   members turn active. Members still edit a class's notes and order.
@@ -641,6 +684,84 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
   the way to `/portal`: the invite note and a Google button show at the top of the portal, and
   the Account page's Google sign-in sends the invite too, so the account joins instead of
   waiting for an admin.
+- The value galleries on `/values` are even grids of 4:3 photos, cropped to fill with heads
+  kept in view, instead of rows of mixed shapes with holes between them.
+- The SBC page no longer scrolls sideways by a few pixels: its hero is as wide as the page
+  instead of the window with its scrollbar. Its title keeps a margin at each side.
+- A page shorter than the window, such as Privacy or a brother's page on a tall screen, keeps
+  the footer at the bottom of the window instead of showing a white band under it.
+- Opening a page that loads on demand, such as the first brother's page opened from
+  `/brothers`, keeps the page on screen until the next one is ready, instead of showing an
+  empty page with the footer pulled up for a moment.
+- Back on a newsletter issue opened from a shared link or in a new tab goes to the list of
+  issues instead of doing nothing, and a click on the dimmed area around the full screen
+  newsletter closes it.
+- The spotlight captions on the home page are larger and sit on a light backing, so they stay
+  readable over the photos, on phones too. The home page's text links and corner links have a
+  taller tap area, and the corner links fade out as soon as the photo tiles start to gather
+  instead of staying over them.
+- The event popup closes with Escape, waits until the home page's pinned hero has scrolled away
+  so it never covers the recruitment link, scrolls inside itself on short screens, and has
+  44px buttons.
+- A mouse resting on the year strip or the founders reel on the home page holds it still, so a
+  caption can be read.
+- The two maroon section banners on `/brothers` both use capitals.
+- On phones the home hero's lower spotlight photo no longer slides over the Spring 2027
+  recruitment link, and in landscape the pinned hero and its year strip fit the screen.
+- The newsletter page's title fits a phone screen. On a phone an issue's Prev, All Issues and
+  Next buttons sit under the issue's details instead of squeezing them, and they and the
+  contents links are taller tap targets.
+- The closing banner on `/about` grows to fit its text on narrow phones instead of cutting it
+  off.
+- A venture's modal on `/studentVentures` opens at its top in landscape too, with the photo and
+  the name in view, and the search field says "Search ventures", which fits a phone, as in the
+  portal.
+- The phone menu keeps the page behind it from scrolling, closes with Escape (focus goes back
+  to the menu button) or a tap outside it, and each link fills its row as a tap target.
+- On phones, an opened event on `/recruitment` has larger text with more space between lines,
+  its header and tag are larger tap targets, and the Application Rounds heading has room
+  above it.
+- Footer links and social icons are 44px tap targets on phones.
+- On `/brothers`, All brothers and a profile's email and links are taller tap targets, links in
+  a note are maroon instead of the browser's blue, the major, role and note lines are a little
+  larger on phones and wrap a long word instead of running off the card, a class year stays on
+  the line with the major, and a card reached with Shift+Tab stays clear of the navbar.
+- Coming back to the `/brothers` grid puts focus back on the card that was opened, so the next
+  Tab carries on from there. Going from the grid to a brother's page and back, until the tab
+  reloads, shows the feed's last list at once while it reads the feed again, instead of an
+  empty grid or "Loading." first.
+- The portal's Connections graph keeps names from printing over each other and circles from
+  covering each other, in every view, and on a phone it is drawn narrower and taller, so its
+  names stay readable.
+- The portal's lineage map opens each family at its top with its first line in view, instead
+  of an empty corner on a phone, and the first family's name no longer touches the map's left
+  edge.
+- Closing a resource's form in the portal gives focus back to the Edit or Add button that
+  opened it, which also brings the list back to where it was. Tags that differ only in case,
+  such as "nme" and "NME", are one group.
+- While the portal's sign-in asks to wait after too many tries, typing keeps the message that
+  says why the button is off, and a button that is off, the red Yes, delete included, no
+  longer changes color on hover.
+  Signing out opens the sign-in screen at its top.
+- Admin lists the pledge classes newest first, as History does, with Save buttons of a normal
+  size. A password typed differently twice shows as a red error, the audit log names every
+  kind of entry instead of showing ids such as `auth.code`, and Download export has room above
+  it.
+- Members without a photo show the club's emblem whole in their circle in the portal and on
+  the Connections graph, instead of cropped, at the circle's own size.
+- Portal venture cards line up their links at the bottom of each card and the stage word with
+  the tags. The links and Edit on a venture card, and Edit on an interaction, are 44px tap
+  targets, and the Professionals search says "Name or company", which fits a phone.
+- The add and log forms on Professionals say what is missing under each field, as the venture
+  form does, instead of the browser's bubble, and a field brought into view keeps its label in
+  view.
+- On History, a semester's dates keep a gap from the arrow and stay on one line, and e-board
+  names line up with their roles. The hints under the card fields in Admin, entcornell.com are
+  plain gray text like the other forms' hints.
+- On the portal's Account page, the Contact button in the preview of a brother's page shows its
+  white label instead of an empty maroon pill, and Edit profile has the same gap above it as the
+  buttons above it have between them. The photo and logo pickers show an outline button and the
+  file's name instead of a button stuck to the top of a text box.
 
 ## 2026-11-10 (images)
 

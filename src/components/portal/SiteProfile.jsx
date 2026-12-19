@@ -11,17 +11,27 @@ const DEFAULT_FOCUS = 50;
 
 const STATUS_TEXT = {
   shown: "On entcornell.com/brothers now.",
-  held: "Approved, but not shown while your profile is hidden or you are alumni.",
-  waiting: "Waiting for an admin to approve it. Your card shows once they do.",
+  held: "Turned on, but not shown while your profile is hidden or you are alumni.",
   off: "Off. Nothing from your profile is on entcornell.com.",
 };
+
+// A line asking for the campus involvement or hobbies a card lacks, or null when it has both.
+function missingText(person) {
+  const missing = [
+    !person.involvement && "campus involvement",
+    !person.hobbies && "hobbies",
+  ].filter(Boolean);
+  if (missing.length === 0) return null;
+  const pronoun = missing.length === 1 && missing[0] === "campus involvement" ? "it" : "them";
+  return `Add your ${missing.join(" and ")} with Edit profile, since a card without ${pronoun} looks empty.`;
+}
 
 const messageFor = (error) => (error.code === "rate_limited" ? waitMessage(error) : error.message);
 
 /**
  * The member's card on entcornell.com/brothers: whether it shows (showOnSite), whether it shows
  * their email (showEmailOnSite), where the photo is cropped (photoFocus), a preview, and where it
- * stands (siteApproved). Saving sends only what changed.
+ * stands (personSiteStatus). Saving sends only what changed.
  */
 export default function SiteProfile({ person, onSaved, onRefresh }) {
   const [show, setShow] = useState(Boolean(person.showOnSite));
@@ -37,7 +47,8 @@ export default function SiteProfile({ person, onSaved, onRefresh }) {
   if (focus !== (person.photoFocus ?? DEFAULT_FOCUS)) body.photoFocus = focus;
   const changed = Object.keys(body).length > 0;
   const status = personSiteStatus(person);
-  const backToAdmin = (status === "shown" || status === "held") && body.showEmailOnSite === true;
+  // A card on the page without involvement or hobbies, which members tend to leave out.
+  const nudge = status === "shown" ? missingText(person) : null;
 
   const save = async () => {
     setBusy(true);
@@ -94,14 +105,13 @@ export default function SiteProfile({ person, onSaved, onRefresh }) {
         Show my profile on entcornell.com
       </label>
       <p id={`${id}-what`} className="portal-site-what">
-        Anyone on the internet can see this card on entcornell.com/brothers once an admin approves
-        it. It shows your name, photo, pledge class, graduation year, majors and minors, campus
-        involvement and hobbies, and your e-board role if you have one, on the card and on your own
-        page that the card opens. Your email shows only if you choose it below. Nothing else from
-        your portal profile is shown. A new name, pledge class or photo, or turning your email on,
-        sends the card back to an admin first. Turning it off takes it off the site within a few
-        minutes. The site also keeps a fixed list of brothers that it shows only when it can't reach
-        the portal; if you are on it and want off, ask an admin.
+        Anyone on the internet can see this card on entcornell.com/brothers once you turn it on. It
+        shows your name, photo, pledge class, graduation year, majors and minors, campus involvement
+        and hobbies, and your e-board role if you have one, on the card and on your own page that
+        the card opens. Your email shows only if you choose it below. Nothing else from your portal
+        profile is shown. Your changes show there within a few minutes, and turning the card off
+        takes it off the site just as fast. The site also keeps a fixed list of brothers that it
+        shows only when it can't reach the portal; if you are on it and want off, ask an admin.
       </p>
       {note && <p className="portal-site-what">{note}</p>}
       <label className="portal-check">
@@ -135,14 +145,12 @@ export default function SiteProfile({ person, onSaved, onRefresh }) {
           Your card has no photo yet. Add your headshot in Photo above.
         </p>
       )}
+      {nudge && <p className="portal-site-what">{nudge}</p>}
       {/* The card as /brothers shows it, and the page it opens. */}
       <figure className="portal-site-preview" aria-label="Preview of your card">
         <BrotherCard {...card} showRole={Boolean(person.siteRole)} />
         <BrotherDetails {...card} heading="h4" showPhoto={false} />
       </figure>
-      {backToAdmin && (
-        <p className="portal-site-what">Turning your email on sends your card back to an admin.</p>
-      )}
       <div className="portal-actions">
         <button type="button" className="portal-button" disabled={!changed || busy} onClick={save}>
           {busy ? "Saving..." : "Save these choices"}

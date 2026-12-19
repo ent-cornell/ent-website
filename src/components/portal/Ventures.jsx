@@ -35,8 +35,8 @@ const LINKS = [
   ["deckUrl", "Pitch deck"],
 ];
 
-// The mark founders and admins see on a venture that is on entcornell.com, or waiting for it.
-const SITE_MARKS = { shown: "On entcornell.com", waiting: "Waiting for approval" };
+// The mark founders and admins see on a venture that is on entcornell.com.
+const SITE_MARKS = { shown: "On entcornell.com" };
 
 function VentureCard({ venture, onEdit }) {
   const { peopleById, openPerson, me, isAdmin } = usePortal();

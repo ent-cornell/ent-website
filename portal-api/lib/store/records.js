@@ -1,13 +1,7 @@
 // The seven record collections: list, get, create, update, soft delete and restore.
 // Records come back in the API's camelCase shape, field for field as lib/schema.js names
 // them, plus the system fields.
-import {
-  COLLECTIONS,
-  SCHEMA,
-  SITE_APPROVAL,
-  SITE_PERSON_STATUSES,
-  approvalNameKey,
-} from "../schema.js";
+import { COLLECTIONS, SCHEMA, SITE_APPROVAL } from "../schema.js";
 import { StoreError, invalid, lineageCycle, notFound, versionConflict } from "./errors.js";
 import { insertRow, isPlainObject, iso, unknownKeys, updateRow } from "./sql.js";
 import { DEFS, SQL_TYPES, ident } from "./tables.js";
@@ -45,8 +39,8 @@ const SYSTEM_COLUMNS = [
   "t.version",
 ];
 
-// When an admin approved a venture or a person for entcornell.com, and who, by name
-// (siteApproved in schema.js; migrations 0009 and 0011). The approving account stays in the
+// When an admin last checked a venture or a person on entcornell.com, and who, by name
+// (siteApproved in schema.js; migrations 0009 and 0011). The checking account stays in the
 // store.
 const SITE_COLUMNS = [
   't.site_approved_at as "siteApprovedAt"',
@@ -506,61 +500,17 @@ export function keepUnseenLinks(def, stored, patch, seesPerson) {
   return merged;
 }
 
-// Approval for entcornell.com --------------------------------------------------------------
+// An admin's check for entcornell.com --------------------------------------------------------
 
 // True when a write sets nothing at all.
 export function isEmptyWrite(write) {
   return write.columns.length === 0 && write.joins.length === 0 && write.siteApproved === undefined;
 }
 
-const founderSet = (ids) => [...new Set(ids ?? [])].sort().join(" ");
-
-// A venture goes back to an admin when a member changes who the public page names as founders
-// (adds or removes anyone in founderIds, a claim included, the order doesn't count; or
-// otherFounders in any way but letter case and spacing), its name in any way but letter case and
-// spacing (approvalNameKey) or its logo.
-function ventureNeedsApproval(stored, after) {
-  const founders = founderSet(after("founderIds")) !== founderSet(stored.founderIds);
-  const named = (field) => approvalNameKey(after(field)) !== approvalNameKey(stored[field]);
-  const logo = (after("logo") ?? null) !== (stored.logo ?? null);
-  return founders || named("name") || named("otherFounders") || logo;
-}
-
-// A person's card goes back to an admin when the member changes their name or pledge class in any
-// way but letter case and spacing (the class names a section heading on the page), or their
-// photo, or turns their email on, or changes the email the card shows, or moves their status
-// from one the page leaves out (alumni) to one it lists. Turning showOnSite
-// off needs nothing: the feed leaves them out at once.
-function personNeedsApproval(stored, after) {
-  const keyed = (field) => approvalNameKey(after(field)) !== approvalNameKey(stored[field]);
-  const named = keyed("name") || keyed("pledgeClass");
-  const photo = (after("photo") ?? null) !== (stored.photo ?? null);
-  const emailOn = after("showEmailOnSite") === true;
-  const email = emailOn && (!stored.showEmailOnSite || after("email") !== stored.email);
-  const shown = (status) => SITE_PERSON_STATUSES.includes(status);
-  const back = !shown(stored.status) && shown(after("status"));
-  return named || photo || email || back;
-}
-
-// What a write does to a venture's or a person's approval (siteApproved in schema.js): true
-// approves it now, false takes the approval away, undefined leaves it as it is. siteApproved,
-// when sent (only admins may), decides. Otherwise a write by anyone but an admin (`resets`) that
-// changes what the public page shows (ventureNeedsApproval, personNeedsApproval) takes the
-// approval away, so it goes back to an admin before it shows again. Its other changes keep it.
-// `stored` is the record before the write, `merged` the fields written, with the links the
-// writer can't see kept (keepUnseenLinks).
-export function siteApprovalChange(def, { sent, stored, merged, resets }) {
-  if (!SITE_APPROVAL.has(def.collection)) return undefined;
-  if (sent !== undefined) return sent;
-  if (!resets || !stored?.siteApprovedAt) return undefined;
-  const after = (field) => (merged[field] === undefined ? stored[field] : merged[field]);
-  const changed = def.collection === "people" ? personNeedsApproval : ventureNeedsApproval;
-  return changed(stored, after) ? false : undefined;
-}
-
-// The columns an approval change writes: approving stamps the time (the transaction's now(), so
-// it equals the new updatedAt) and who approves, as authorColumns names a writer; taking it
-// away clears all three. `key` names each one in the record shape the test store keeps.
+// The columns an admin's check writes (siteApproved in schema.js, which only admins send; no
+// other write touches them): true stamps the time (the transaction's now(), so it equals the new
+// updatedAt) and who checked, as authorColumns names a writer; false clears all three. `key`
+// names each one in the record shape the test store keeps.
 export function siteApprovalColumns(approved, { actor, actorAccountId } = {}, time = null) {
   return [
     { key: "siteApprovedAt", column: "site_approved_at", type: "timestamptz", value: time },
@@ -637,11 +587,10 @@ export function recordMethods(ctx) {
     });
   }
 
-  // options as for create, expectedVersion, and resetsSiteApproval for a venture or a person
-  // written by anyone but an admin (siteApprovalChange). With seesPerson, the change keeps the stored links
+  // options as for create, and expectedVersion. With seesPerson, the change keeps the stored links
   // to people the writer can't see (keepUnseenLinks).
   async function update(collection, id, patch, options = {}) {
-    const { expectedVersion, seesPerson, actorPersonId, resetsSiteApproval } = options;
+    const { expectedVersion, seesPerson, actorPersonId } = options;
     const def = getDef(collection);
     let write = prepareWrite(def, patch, { requireAll: false });
     if (isEmptyWrite(write)) throw invalid("Nothing to update.", { reason: "empty" });
@@ -658,21 +607,13 @@ export function recordMethods(ctx) {
         throw versionConflict(current.version);
       }
       await checkRefs(db, write.refs, { seesPerson, actorPersonId });
-      const keepsUnseen = Boolean(seesPerson) && touchesPeopleLinks(def, patch);
-      const resets = Boolean(resetsSiteApproval) && SITE_APPROVAL.has(collection);
-      const stored = keepsUnseen || resets ? await readOne(db, def, id) : null;
-      let merged = patch;
-      if (keepsUnseen) {
+      if (Boolean(seesPerson) && touchesPeopleLinks(def, patch)) {
         // The ids kept are checked already: they were stored, and may be deleted since.
-        merged = keepUnseenLinks(def, stored, patch, seesPerson);
+        const stored = await readOne(db, def, id);
+        const merged = keepUnseenLinks(def, stored, patch, seesPerson);
         write = { ...prepareWrite(def, merged), siteApproved: write.siteApproved };
       }
-      const approval = siteApprovalChange(def, {
-        sent: write.siteApproved,
-        stored,
-        merged,
-        resets,
-      });
+      const approval = write.siteApproved;
       const approvalColumns =
         approval === undefined
           ? []
@@ -688,8 +629,8 @@ export function recordMethods(ctx) {
     });
   }
 
-  // Deleting a person takes their entcornell.com approval away, so a restore sends the card back
-  // to an admin instead of showing it at once.
+  // Deleting a person clears an admin's check of their card, so a restored card that shows on
+  // entcornell.com comes back to the Admin page as new.
   async function softDelete(collection, id, { actor, actorPersonId, actorAccountId } = {}) {
     const def = getDef(collection);
     const approval =

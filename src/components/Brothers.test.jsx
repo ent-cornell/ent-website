@@ -6,7 +6,7 @@ import BrotherCard from "./BrotherCard";
 import BrotherProfile from "./BrotherProfile";
 import Brothers from "./Brothers";
 import { classTitle, feedBrothers, safePhoto } from "./brothersFeed";
-import { cardLine } from "./brothersPage";
+import { cardLine, forgetBrothersPage } from "./brothersPage";
 
 // Made-up people: the repository is public. The page reads this list in place of
 // BrothersData.js when the feed fails or is empty: an e-board member who is also in their
@@ -106,6 +106,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   sessionStorage.clear();
+  forgetBrothersPage();
 });
 
 describe("Brothers", () => {
@@ -191,6 +192,45 @@ describe("Brothers", () => {
     await waitFor(() => expect(scrollTo).toHaveBeenCalledWith(0, 1800));
     // Only once: the next visit opens at the top.
     expect(sessionStorage.length).toBe(0);
+  });
+
+  it("gives focus back to the card that was opened, not its twin on the e-board", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    open(() => json({ people: FEED }));
+    await screen.findByRole("heading", { name: "Xi Class" });
+    vi.spyOn(window, "scrollY", "get").mockReturnValue(1800);
+    const card = section("Xi Class").querySelectorAll(".m-card a")[1];
+    card.focus();
+    await user.keyboard("{Enter}");
+    vi.spyOn(window, "scrollY", "get").mockReturnValue(0);
+    await user.click(await screen.findByRole("button", { name: "Back" }));
+    await waitFor(() => expect(section("Xi Class").querySelectorAll(".m-card a")[1]).toHaveFocus());
+  });
+
+  it("shows the feed's last list at once on the next visit, while it reads the feed again", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    const fetch = open(() => json({ people: FEED }));
+    await screen.findByRole("heading", { name: "Xi Class" });
+    await user.click(section("Xi Class").querySelectorAll(".m-card a")[1]);
+    fetch.mockImplementation(() => new Promise(() => {}));
+    await user.click(await screen.findByRole("button", { name: "Back" }));
+    expect(names(section("Xi Class"))).toEqual(["Abe Example", "Ada Example", "Cy Example"]);
+    expect(screen.queryByText("Loading the brotherhood.")).not.toBeInTheDocument();
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+  });
+
+  it("keeps no static list for the next visit", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    const fetch = open(() => Promise.reject(new TypeError("offline")));
+    expect(names(await waitFor(() => section("Theta Class")))).toEqual(["Pat Static"]);
+    await user.click(section("Theta Class").querySelector(".m-card a"));
+    fetch.mockImplementation(() => new Promise(() => {}));
+    await user.click(await screen.findByRole("button", { name: "Back" }));
+    expect(screen.getByText("Loading the brotherhood.")).toBeInTheDocument();
+    expect(screen.queryByText("Pat Static")).not.toBeInTheDocument();
   });
 
   it("returns to the same spot from a brother's page's All brothers link", async () => {
@@ -344,7 +384,8 @@ describe("feedBrothers", () => {
 
 describe("BrotherCard", () => {
   it("writes the line under a name from the major and the graduation year", () => {
-    expect(cardLine("Information Science", "2030")).toBe("Information Science '30");
+    // A no-break space keeps the year with the major's last word.
+    expect(cardLine("Information Science", "2030")).toBe("Information Science\u00a0'30");
     expect(cardLine("Information Science", "")).toBe("Information Science");
     expect(cardLine(" ", "2030")).toBe("Class of 2030");
     expect(cardLine(undefined, undefined)).toBe("");

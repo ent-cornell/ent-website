@@ -672,14 +672,15 @@ describe("migration 0009 on ventures written before it", () => {
       siteApprovedBy: "migration 0009",
       version: 3,
     });
-    // A member's change to the name's key takes the approval away; the touch trigger is back.
+    // A member's rename keeps the check the migration stamped, and the touch trigger is back.
     const renamed = await store.update(
       "ventures",
       "v_shown00001",
       { name: "Shown Labs Two" },
-      { actor: "Fran Founder", resetsSiteApproval: true },
+      { actor: "Fran Founder" },
     );
-    expect(renamed).toMatchObject({ siteApprovedAt: null, siteApprovedBy: null, version: 3 });
+    expect(renamed).toMatchObject({ siteApprovedBy: "migration 0009", version: 3 });
+    expect(renamed.updatedAt > renamed.siteApprovedAt).toBe(true);
   });
 });
 

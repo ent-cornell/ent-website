@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "../../App";
@@ -109,35 +109,78 @@ describe("Account, the card on entcornell.com", () => {
     const [call] = calls(fetch, "PATCH me/profile");
     expect(call.body).toEqual({ showOnSite: true, showEmailOnSite: true, photoFocus: 30 });
     expect(call.headers["If-Match"]).toBe("3");
-    expect(screen.getByText(/Waiting for an admin to approve it/)).toBeInTheDocument();
+    // On the site as soon as it is saved: no admin has to look at it first.
+    const saved = (
+      await screen.findByRole("heading", { name: "Your card on entcornell.com" })
+    ).closest("section");
+    expect(within(saved).getByText("On entcornell.com/brothers now.")).toBeInTheDocument();
+    expect(saved).not.toHaveTextContent(/approv|waiting|an admin first/i);
   });
 
-  it("says when the card is on the site", async () => {
+  it("says when the card is on the site, checked by an admin or not", async () => {
     open({
       "GET auth/session": MEMBER,
       "GET bootstrap": BOOTSTRAP,
-      "GET me": { ...ME, person: { ...ME.person, showOnSite: true, siteApproved: true } },
+      "GET me": { ...ME, person: { ...ME.person, showOnSite: true, siteApproved: false } },
     });
     expect(await screen.findByText("On entcornell.com/brothers now.")).toBeInTheDocument();
   });
 
-  it("points to Photo when there is none, and warns that a new photo takes the card off", async () => {
+  it("points to Photo when there is none, and a new photo never takes the card off", async () => {
     const { user } = open({
       "GET auth/session": MEMBER,
       "GET bootstrap": BOOTSTRAP,
       "GET me": { ...ME, person: { ...ME.person, showOnSite: true, siteApproved: true } },
     });
     expect(await screen.findByText(/Add your headshot in Photo above/)).toBeInTheDocument();
-    const warning = /Saving a new photo takes your card off entcornell.com/;
-    expect(screen.queryByText(warning)).not.toBeInTheDocument();
     await user.upload(
       screen.getByLabelText("Add a photo"),
       new File(["webp"], "me.webp", { type: "image/webp" }),
     );
-    expect(await screen.findByText(warning)).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Save photo" })).toBeInTheDocument();
+    expect(screen.queryByText(/takes your card off|until an admin/)).not.toBeInTheDocument();
   });
 
-  it("says an approved card doesn't show for alumni, and why", async () => {
+  it("asks a member whose card is on the site to add the involvement and hobbies it lacks", async () => {
+    open({
+      "GET auth/session": MEMBER,
+      "GET bootstrap": BOOTSTRAP,
+      "GET me": {
+        ...ME,
+        person: { ...ME.person, hobbies: null, showOnSite: true },
+      },
+    });
+    expect(
+      await screen.findByText(
+        "Add your campus involvement and hobbies with Edit profile, since a card without them looks empty.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Edit profile" })).toBeInTheDocument();
+  });
+
+  it("asks only for what the card lacks, and only once it is on the site", async () => {
+    // Pat has hobbies but no campus involvement.
+    open({
+      "GET auth/session": MEMBER,
+      "GET bootstrap": BOOTSTRAP,
+      "GET me": { ...ME, person: { ...ME.person, showOnSite: true } },
+    });
+    expect(
+      await screen.findByText(
+        "Add your campus involvement with Edit profile, since a card without it looks empty.",
+      ),
+    ).toBeInTheDocument();
+    cleanup();
+    open({
+      "GET auth/session": MEMBER,
+      "GET bootstrap": BOOTSTRAP,
+      "GET me": { ...ME, person: { ...ME.person, showOnSite: false } },
+    });
+    expect(await screen.findByText(/Off\. Nothing from your profile/)).toBeInTheDocument();
+    expect(screen.queryByText(/looks empty/)).not.toBeInTheDocument();
+  });
+
+  it("says a card turned on doesn't show for alumni, and why", async () => {
     open({
       "GET auth/session": MEMBER,
       "GET bootstrap": BOOTSTRAP,
@@ -148,7 +191,7 @@ describe("Account, the card on entcornell.com", () => {
     });
     expect(
       await screen.findByText(
-        "Approved, but not shown while your profile is hidden or you are alumni.",
+        "Turned on, but not shown while your profile is hidden or you are alumni.",
       ),
     ).toBeInTheDocument();
     expect(screen.queryByText("On entcornell.com/brothers now.")).not.toBeInTheDocument();

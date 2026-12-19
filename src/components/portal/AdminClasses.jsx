@@ -7,6 +7,7 @@ import {
   semesterForNewClass,
 } from "../../../portal-api/lib/semester.js";
 import { api } from "./api";
+import { classRanker } from "./people";
 import { usePortal } from "./PortalContext";
 import { errorText } from "./useLoad";
 
@@ -43,7 +44,7 @@ function ClassRow({ item, newMembers, onSaved }) {
 
   return (
     <li className="portal-admin-item">
-      <form className="portal-admin-row" onSubmit={save}>
+      <form className="portal-admin-row portal-admin-class" onSubmit={save}>
         <strong>{item.name}</strong>
         <label className="portal-field">
           Semester
@@ -96,6 +97,7 @@ export default function AdminClasses() {
     newMembers.set(key, (newMembers.get(key) ?? 0) + 1);
   }
   const noYear = people.filter((p) => CURRENT_STATUSES.includes(p.status) && !p.gradYear);
+  const rank = classRanker(classes);
   const [name, setName] = useState(data?.suggestedNextClass ?? "");
   const [semester, setSemester] = useState(() => semesterForNewClass(today()));
   const addingEnded = ended(semester, today());
@@ -177,15 +179,18 @@ export default function AdminClasses() {
           so they will not become alumni on their own: {noYear.map((p) => p.name).join(", ")}.
         </p>
       )}
+      {/* Newest class first, as on History. */}
       <ul className="portal-list" aria-label="Pledge classes">
-        {classes.map((item) => (
-          <ClassRow
-            key={`${item.id}-${item.version}`}
-            item={item}
-            newMembers={newMembers.get(classKey(item.name)) ?? 0}
-            onSaved={reload}
-          />
-        ))}
+        {[...classes]
+          .sort((a, b) => rank(b.name) - rank(a.name))
+          .map((item) => (
+            <ClassRow
+              key={`${item.id}-${item.version}`}
+              item={item}
+              newMembers={newMembers.get(classKey(item.name)) ?? 0}
+              onSaved={reload}
+            />
+          ))}
       </ul>
     </section>
   );

@@ -15,8 +15,8 @@
 /* ============================= */
 .sbc-hero {
   position: relative;
-  width: 100vw;
-  margin-left: calc(50% - 50vw);
+  width: 100%;
+  margin-left: 0;
   height: 320px;
   overflow: hidden;
 }
@@ -39,9 +39,10 @@
 
 .sbc-hero-overlay h1 {
   margin: 0;
+  padding: 0 24px;
   color: white;
   font-family: "Kaisei Decol", serif;
-  font-size: clamp(3.2rem, 6vw, 5rem);
+  font-size: clamp(3.2rem, 5.5vw, 5rem);
   font-weight: 900;
   letter-spacing: 1px;
   text-shadow: 0 0 18px rgba(0, 0, 0, 0.55);
@@ -128,12 +129,6 @@
   /* prevent 1–2px horizontal scroll from 100vw math */
   body {
     overflow-x: hidden;
-  }
-
-  /* make hero full-width without vw rounding issues */
-  .sbc-hero {
-    width: 100%;
-    margin-left: 0;
   }
 
   /* tighten hero title a bit on tiny screens */

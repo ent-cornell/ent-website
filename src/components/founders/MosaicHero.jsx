@@ -454,8 +454,8 @@ export default function MosaicHero() {
             the corners' entrance animation would override an opacity set on them. */}
         <div
           style={{
-            opacity: Math.max(0, 1 - collage * 4).toFixed(4),
-            visibility: collage < 0.25 ? "visible" : "hidden",
+            opacity: Math.max(0, 1 - collage * 10).toFixed(4),
+            visibility: collage < 0.1 ? "visible" : "hidden",
           }}
         >
           <div className="fh-mono fh-hero-corners fh-in fh-d2">
