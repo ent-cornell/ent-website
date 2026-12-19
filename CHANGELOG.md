@@ -312,10 +312,18 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
   check off changed cards, and since a card it turns on now shows at once, it also leaves alone
   anyone whose card a member or an admin ever turned on or off, checked or took off (from the
   audit log), so a second run never puts back a card that was turned off.
-- Finn Clancy's portrait in the recruitment section only smiles now. The characters around the
-  pointer (or a tap) still ripple and settle, but he no longer turns red and angry, which
-  brothers found unprofessional on the home page. `finn-angry.txt` is gone, and the way into the
-  portal is unchanged.
+- The portal's runbook ("Keeping it running" in `portal-api/README.md`) moves the API to the
+  club's Vercel account with Vercel's claim link, since both accounts are on the Hobby plan and
+  can't share a team: the Neon database goes with the project, then the club adds a Blob store
+  for backups and connects git deploys, so the portal runs with only ent.cornell@gmail.com. It
+  also says how whoever holds the project gets admin back. The club address is now an invited
+  owner of the Google Cloud project behind sign-in, and a contact on its consent screen.
+- The portrait in the recruitment section is Ezra Cornell again, drawn in characters from the
+  engraving in "True and Firm" (A. B. Cornell's 1884 biography) as before Finn Clancy took his
+  place, now in the same moving form: the characters around the pointer (or a tap) ripple and
+  settle. Brothers found a brother's face, which turned red and angry, unprofessional on the home
+  page. `finn-smile.txt` and `finn-angry.txt` are gone, and the way into the portal is the same:
+  four quick taps, then one circle around his face.
 - Mahin Hardaway's photo is a solo headshot from the Fall 2026 shoot in place of the crop of a
   group picture, under the same file name (`MahinHardaway-Headshot.webp`), so the portal's
   record of it stays as it is.

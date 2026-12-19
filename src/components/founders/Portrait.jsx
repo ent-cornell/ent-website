@@ -1,10 +1,11 @@
 import { useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
-// Finn Clancy, VP Recruitment in Fall 2026, from the headshot on the Brothers page.
-import smile from "./finn-smile.txt?raw";
+// Ezra Cornell, the university's founder, drawn from the engraving in "True and Firm",
+// A. B. Cornell's 1884 biography (public domain).
+import drawing from "./ezra-cornell.txt?raw";
 
-const COLS = 119;
-const ROWS = 136;
+const COLS = 123;
+const ROWS = 142;
 const INK = "#b4655e";
 const MARGIN = 4; // room around the drawing for characters that move, in cells
 const REACH = 24; // how far around the pointer the ripple goes, in cells
@@ -12,18 +13,18 @@ const SETTLE_AFTER = 2600; // ms the ripple lasts after a tap
 const TAPS_TO_PORTAL = 4; // quick taps or clicks in a row that start the way into the portal
 const TAP_GAP = 700; // ms allowed between two of them
 // After the taps, one circle traced around his face opens the member portal.
-const FACE = { x: 51, y: 37, radius: 33 }; // his face in the drawing, in cells
+const FACE = { x: 56, y: 34, radius: 30 }; // his head in the drawing, in cells
 const RING = [0.5, 1.7]; // where the circle may run, in face radii from its center
 const CIRCLE_TIME = 6000; // ms to trace it in
 const OFF_RING_TIME = 500; // ms the pointer may stray from the ring
 const FULL_TURN = 2 * Math.PI * 0.85; // one turn, with some slack
 
 const at = (lines, x, y) => lines[y]?.[x] ?? " ";
-const smileLines = smile.split("\n");
+const drawingLines = drawing.split("\n");
 const CELLS = [];
 for (let y = 0; y < ROWS; y++) {
   for (let x = 0; x < COLS; x++) {
-    const char = at(smileLines, x, y);
+    const char = at(drawingLines, x, y);
     if (char !== " ") CELLS.push({ x, y, char });
   }
 }
@@ -32,7 +33,7 @@ for (let y = 0; y < ROWS; y++) {
 function makeGlyphs(cell) {
   const size = Math.ceil(cell * 2);
   const glyphs = new Map();
-  for (const char of new Set(smile)) {
+  for (const char of new Set(drawing)) {
     if (char === " " || char === "\n") continue;
     const tile = document.createElement("canvas");
     tile.width = size;
@@ -49,8 +50,8 @@ function makeGlyphs(cell) {
   return { size, glyphs };
 }
 
-// Finn smiles. Where the pointer touches him the characters around it ripple, and they settle
-// when it leaves.
+// Where the pointer touches him the characters around it ripple, and they settle when it
+// leaves.
 export default function Portrait() {
   const canvasRef = useRef(null);
   const navigate = useNavigate();

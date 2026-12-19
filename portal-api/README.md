@@ -1073,17 +1073,17 @@ to do once a year, so the chapter can keep it alive without them.
 
 ### Every piece
 
-| Piece                      | Where it lives                                                                                                                                                                                                       | Owned today by                | Should move to                                                                             |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- | ------------------------------------------------------------------------------------------ |
-| Code                       | `portal-api/` in the public repo `entcornell/ent-website`                                                                                                                                                            | ENT's GitHub organization     | Stays                                                                                      |
-| Hosting                    | Vercel project `ent-portal-api` (Hobby plan, Node 24), deployed by hand with the Vercel CLI                                                                                                                          | The builder's personal Vercel | ENT's Vercel team (the one that serves www.entcornell.com), with git deploys from `main`   |
-| Database                   | Neon Postgres attached to the project through the Vercel Marketplace                                                                                                                                                 | The builder's personal Vercel | A Neon database installed in ENT's Vercel team                                             |
-| Google sign-in client      | An OAuth web client in a Google Cloud project ([setup](#set-up-google-sign-in))                                                                                                                                      | The builder's Google account  | A Google Cloud project owned by a club Google account, with a club address as its contacts |
-| Environment variables      | The project's settings on Vercel: `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `PORTAL_SESSION_SECRET`, `PORTAL_PASSWORD_HASH`, `PORTAL_ADMIN_PASSWORD_HASH`, `GOOGLE_CLIENT_ID`, `BLOB_READ_WRITE_TOKEN`, `CRON_SECRET` | The builder's personal Vercel | Move with the project                                                                      |
-| Admin break-glass password | Its hash in `PORTAL_ADMIN_PASSWORD_HASH`, or in the database once changed from the admin page; the password itself with whoever set it                                                                               | The builder                   | The exec board's shared password manager, never a chat or a doc                            |
-| Backups                    | The private Blob store `ent-portal`, `backups/`, the newest 35 backups ([Backups](#backups))                                                                                                                         | The builder's personal Vercel | A private Blob store in ENT's Vercel team                                                  |
-| Health alerts              | [`.github/workflows/portal-health.yml`](../.github/workflows/portal-health.yml): issues labeled `portal-down`                                                                                                        | ENT's GitHub organization     | Stays; the exec board watches the repo's issues                                            |
-| Dependency updates         | [`.github/dependabot.yml`](../.github/dependabot.yml): one pull request a month with the minor and patch updates of `portal-api/`                                                                                    | ENT's GitHub organization     | Stays; whoever owns the repo merges them once CI is green                                  |
+| Piece                      | Where it lives                                                                                                                                                                                                       | Owned today by                                                                                   | Should move to                                                                                                |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| Code                       | `portal-api/` in the public repo `entcornell/ent-website`                                                                                                                                                            | ENT's GitHub organization                                                                        | Stays                                                                                                         |
+| Hosting                    | Vercel project `ent-portal-api` (Hobby plan, Node 24), deployed by hand with the Vercel CLI                                                                                                                          | The builder's personal Vercel                                                                    | ENT's Vercel team (the one that serves www.entcornell.com), with git deploys from `main`                      |
+| Database                   | Neon Postgres attached to the project through the Vercel Marketplace                                                                                                                                                 | The builder's personal Vercel                                                                    | Moves with the project into the club's Neon organization ([move](#move-hosting-and-the-database-to-the-club)) |
+| Google sign-in client      | An OAuth web client in a Google Cloud project ([setup](#set-up-google-sign-in))                                                                                                                                      | The builder's Google account, with ent.cornell@gmail.com invited as a second owner (Dec 18 2026) | Stays in this project once the club address accepts; it is already a contact on the consent screen            |
+| Environment variables      | The project's settings on Vercel: `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `PORTAL_SESSION_SECRET`, `PORTAL_PASSWORD_HASH`, `PORTAL_ADMIN_PASSWORD_HASH`, `GOOGLE_CLIENT_ID`, `BLOB_READ_WRITE_TOKEN`, `CRON_SECRET` | The builder's personal Vercel                                                                    | Move with the project                                                                                         |
+| Admin break-glass password | Its hash in `PORTAL_ADMIN_PASSWORD_HASH`, or in the database once changed from the admin page; the password itself with whoever set it                                                                               | The builder                                                                                      | The exec board's shared password manager, never a chat or a doc                                               |
+| Backups                    | The private Blob store `ent-portal`, `backups/`, the newest 35 backups ([Backups](#backups))                                                                                                                         | The builder's personal Vercel                                                                    | A private Blob store in ENT's Vercel team                                                                     |
+| Health alerts              | [`.github/workflows/portal-health.yml`](../.github/workflows/portal-health.yml): issues labeled `portal-down`                                                                                                        | ENT's GitHub organization                                                                        | Stays; the exec board watches the repo's issues                                                               |
+| Dependency updates         | [`.github/dependabot.yml`](../.github/dependabot.yml): one pull request a month with the minor and patch updates of `portal-api/`                                                                                    | ENT's GitHub organization                                                                        | Stays; whoever owns the repo merges them once CI is green                                                     |
 
 ### Deploy
 
@@ -1113,28 +1113,41 @@ same. Migrations still run by hand, before merging the code that needs them.
 
 ### Move hosting and the database to the club
 
-1. Someone with an ENT Vercel team account (a club address, two owners at least) accepts the
-   transfer. In the project's Settings, General, Transfer, move `ent-portal-api` to ENT's team.
-   Domains, deployments, environment variables, cron jobs and the git link move with it, with no
-   downtime. Marketplace integrations (Neon) and Blob stores do not.
-2. **The database**, one of two ways:
-   - Transfer the Neon integration's installation to ENT's team (Vercel's "Transferring an
-     Integration"), or install Neon again in ENT's team and connect the existing database to the
-     project. Check that `DATABASE_URL` and `DATABASE_URL_UNPOOLED` point at it.
-   - Or create a new Neon database in ENT's team, connect it to the project, run
-     `npm run db:migrate` against it, and seed it with the latest backup
-     ([restore](#backups)). Members sign in again; promote the admins again with the break-glass
-     password.
-3. **The Blob store**: transfer `ent-portal` to ENT's team (Vercel's storage transfer), or create a
-   new private Blob store there and connect it to the project. Old backups stay in the old store
-   until it is deleted; download the newest one first.
-4. Set `CRON_SECRET` if it did not come along, redeploy with "Use project's Ignore Build Step"
-   unchecked ([Deploy](#deploy)), and check that the next backup lands
-   (the Cron Jobs tab, View Logs) and that health answers `{"ok":true,"db":true}`.
-5. Move the Google client: create a Google Cloud project under a club Google account, set the
-   consent screen up as in [Set up Google sign-in](#set-up-google-sign-in), create a new web
-   client, set its id as `GOOGLE_CLIENT_ID` and redeploy as in step 4. Accounts are keyed by the Google
-   account, not the client, so members keep their accounts.
+Both Vercel accounts are on the Hobby plan, one person each, so a team transfer can't work: the
+project moves with Vercel's claim link instead, and everything below then belongs to the club's
+Vercel account (the one that serves www.entcornell.com, signed in with ent.cornell@gmail.com).
+
+1. **The builder makes a transfer request** for `ent-portal-api` with Vercel's REST API (there is
+   no CLI command): `POST https://api.vercel.com/projects/ent-portal-api/transfer-request` with a
+   token of the builder's account. It answers a code that works for 24 hours, and the claim link
+   is `https://vercel.com/claim-deployment?code=<code>`. Anyone with the link can take the
+   project, so it goes only to whoever signs in to the club's account; a new request makes a new
+   link.
+2. **The club accepts it**: signed in to the club's Vercel account, open the link, pick its team,
+   accept Neon's terms if asked and click Transfer. It takes 10 seconds to 10 minutes, with no
+   downtime. Deployments, domains and aliases, environment variables (passwords and secrets
+   included) and cron jobs move with the project, and Vercel moves the linked Neon project into
+   the club's Neon organization: the same database, with its data. Then check that
+   `https://www.entcornell.com/api/portal/health` answers `{"ok":true,"db":true}`; if the API's
+   address changed, point the rewrite in the root `vercel.json` at the new one.
+3. **The Blob store** does not move. Create a private Blob store in the club's account, connect it
+   to the project (that replaces `BLOB_READ_WRITE_TOKEN`), redeploy with "Use project's Ignore
+   Build Step" unchecked ([Deploy](#deploy)) and check that the next backup lands (the Cron Jobs
+   tab, View Logs). Old backups stay in the builder's store; download the newest one first.
+4. **Deploys**: connect the project to `entcornell/ent-website` with `portal-api` as its root
+   directory and `main` as its production branch ([Deploy](#deploy)). Every merge to `main`
+   then deploys, so nobody's laptop is needed.
+5. **Google sign-in**: ent.cornell@gmail.com was invited as an owner of the Google Cloud project
+   "ENT Brothers Portal" on Dec 18 2026 and is a developer contact on its consent screen. Accept
+   the invitation from the club inbox, then set the consent screen's user support email to the
+   club address too. If the project is ever lost, make a new one as in
+   [Set up Google sign-in](#set-up-google-sign-in) and set its client id as `GOOGLE_CLIENT_ID`;
+   accounts are keyed by the Google account, not the client, so members keep their accounts.
+6. **Admin access** stays with whoever holds the Vercel project: run `npm run hash-password`, set
+   the hash as `PORTAL_ADMIN_PASSWORD_HASH` and redeploy. A password set from the admin page
+   wins over the variable, so delete it first in Neon's SQL editor with
+   `delete from settings where key = 'admin_password_hash'` ([Rotate passwords](#rotate-passwords)).
+   Then sign in with that password and make the club's admins under Admin, Accounts.
 
 ### Google's rules that matter
 
