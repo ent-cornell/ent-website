@@ -71,10 +71,14 @@ export default function Directory() {
 
   const results = find(query, chosen);
   const active = Object.values(chosen).filter(Boolean).length;
+  // The total, split so it never reads as that many alumni.
+  const alumni = people.filter((person) => person.isAlum).length;
+  const brothers = people.length - alumni;
+  const split = `${brothers} ${brothers === 1 ? "brother" : "brothers"} and ${alumni} ${alumni === 1 ? "alum" : "alumni"}`;
 
   return (
     <>
-      <PageTitle aside={<CountMark number={people.length} label="brothers and alumni" />}>
+      <PageTitle aside={<CountMark number={people.length} label={split} />}>
         Member Directory
       </PageTitle>
 

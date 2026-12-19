@@ -560,6 +560,7 @@ describe("Directory", () => {
   it("filters from the page, clears, and opens a profile", async () => {
     const { user } = open("/portal", { "GET auth/session": MEMBER });
     expect(await screen.findByText("4 members")).toBeInTheDocument();
+    expect(screen.getByText("3 brothers and 1 alum")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Filter" }));
     await user.selectOptions(screen.getByLabelText("Status"), "Alumni");
     expect(screen.getByText("1 member")).toBeInTheDocument();

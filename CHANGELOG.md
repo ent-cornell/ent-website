@@ -299,6 +299,8 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 
 ### Changed
 
+- The member directory's count says how it splits: under the total (150 today) it reads "65
+  brothers and 85 alumni" instead of "brothers and alumni", which read as 150 alumni.
 - Brothers' cards and ventures show on entcornell.com as soon as members turn them on, with no
   admin approval first, and a member's later change (a new photo, name, pledge class or email,
   or a venture's founders, name or logo) keeps them there instead of sending them back to an
