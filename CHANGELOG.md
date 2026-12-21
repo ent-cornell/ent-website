@@ -8,6 +8,16 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 
 ### Added
 
+- `npm run check:content`, the quick check for a content-only change (the data files in the
+  README's Update the content table, `public/`, `docs/`, Markdown). It runs the same steps as
+  the full check (lint, formatting, tests, dead code, build), but checks the formatting of the
+  changed files only and runs only their tests: the ones that import a changed content file,
+  plus the image and README checks. It skips the portal's tests unless the portal's own content
+  changed, and it stops and lists the files that need the full check when a change touches
+  anything else or deletes a content file. CI still runs everything on the pull request.
+  `.github/copilot-instructions.md` tells Copilot to use it and to leave the merge to a person.
+  Removing newsletter content had taken minutes in a Codespace, because the full check runs
+  every test, most of them the portal's.
 - A member who opens their own card in the portal (from the directory or anywhere else) gets an
   "Edit your profile" button that takes them to Account. Members asked how to edit after signing
   in: on a phone the portal's menu scrolls sideways, and Account, its last tab, starts out of
@@ -549,6 +559,8 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 
 ### Fixed
 
+- CONTRIBUTING's links to the README's Update the content and Images sections open those
+  sections instead of the top of the README.
 - On the portal's Profile page each part says it is saved under its own button, and the profile
   form opens and closes at the top of the page, with the keyboard's focus there. "Saved" used to
   show at the top of a long page, out of view, and the focus was lost whenever the form or the
