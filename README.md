@@ -384,24 +384,26 @@ npm run hooks:install   # once per clone: enables the commit guard
 npm run dev             # http://localhost:3000, reloads on save
 ```
 
-| Command                 | What it does                                                                 |
-| ----------------------- | ---------------------------------------------------------------------------- |
-| `npm run dev`           | Development server with hot reload on port 3000                              |
-| `npm run build`         | Production build into `dist/`                                                |
-| `npm run preview`       | Serves the production build locally                                          |
-| `npm test`              | Runs the tests once (`npm run test:watch` re-runs them on save)              |
-| `npm run check`         | Everything CI checks: lint, format, tests and dead code                      |
-| `npm run lint`          | oxlint; warnings fail too                                                    |
-| `npm run format`        | Formats every file with Prettier (`npm run format:check` only checks)        |
-| `npm run deadcode`      | knip: unused files, exports and dependencies                                 |
-| `npm run images`        | Resizes photos and converts them to WebP ([Images](#-images))                |
-| `npm run readme:assets` | Regenerates the banner and screenshots in this README                        |
-| `npm run hooks:install` | Enables the commit guard (blocks `.env` files, build output, AI attribution) |
+| Command                 | What it does                                                                   |
+| ----------------------- | ------------------------------------------------------------------------------ |
+| `npm run dev`           | Development server with hot reload on port 3000                                |
+| `npm run build`         | Production build into `dist/`                                                  |
+| `npm run preview`       | Serves the production build locally                                            |
+| `npm test`              | Runs the tests once (`npm run test:watch` re-runs them on save)                |
+| `npm run check`         | Everything CI checks: lint, format, tests and dead code                        |
+| `npm run check:content` | The quick check for a content-only change ([Quality checks](#-quality-checks)) |
+| `npm run lint`          | oxlint; warnings fail too                                                      |
+| `npm run format`        | Formats every file with Prettier (`npm run format:check` only checks)          |
+| `npm run deadcode`      | knip: unused files, exports and dependencies                                   |
+| `npm run images`        | Resizes photos and converts them to WebP ([Images](#-images))                  |
+| `npm run readme:assets` | Regenerates the banner and screenshots in this README                          |
+| `npm run hooks:install` | Enables the commit guard (blocks `.env` files, build output, AI attribution)   |
 
 ## ◆ Update the content
 
 Almost every update is a change to **one data file**. You never need to touch page layout
-to add a member, an event or a venture.
+to add a member, an event or a venture. Before you push, `npm run check:content` checks a
+content-only change without running the whole test suite.
 
 ```mermaid
 %%{init: {"theme": "base", "themeVariables": {"primaryColor": "#6E1010", "primaryTextColor": "#ffffff", "primaryBorderColor": "#3D0808", "lineColor": "#D62828", "fontFamily": "Georgia, serif"}}}%%
@@ -458,8 +460,8 @@ nobody.
 
    E-board entries also take a `role`, for example `"VP Recruitment"`.
 
-3. Run `npm run dev` and check the card on `/brothers` and the page it opens. `npm test` fails
-   if the image path doesn't match a file in `public/`.
+3. Run `npm run dev` and check the card on `/brothers` and the page it opens.
+   `npm run check:content` fails if the image path doesn't match a file in `public/`.
 
 To take someone off the page without deleting their details, add `hidden: true` to their
 entry. E-board members are also in their pledge class, so hide both. The portal's directory,
@@ -475,6 +477,8 @@ alumni included, comes from the portal API, not from this file.
    that every date can be read.
 2. Update the application link in `src/components/applicationConfig.js`.
 3. Update the season title (`FALL 2026`) at the top of `src/components/Recruitment.jsx`.
+   That file is a page, not a data file, so check this change with
+   `npm run check && npm run build`.
 4. Set `NEXT_RECRUITMENT_SEASON` in `recruitmentEvents.js`: the season the home page shows.
 
 The popup on every page shows the **next event that hasn't happened yet**, once per visit,
@@ -583,6 +587,16 @@ What the tests protect:
 - **This README** lists every route, content file, npm script and screenshot
   ([below](#-keeping-this-readme-current)).
 
+For a change that only touches content (the data files in the table under
+[Update the content](#-update-the-content), `public/`, `docs/` or Markdown),
+`npm run check:content` is enough before you push. It runs the same steps as the full check,
+but checks the formatting of the files you changed only and runs only their tests: the ones
+that import a changed content file, plus the image and README checks. The portal's tests render
+the whole site, so every content file looks related to them, but the only content they check is
+the portal's own (`portal/historyData.js`), so they run only when that file changes. A change
+that touches anything else, or deletes a content file, stops with the list of files that need
+the full check, and CI still runs everything on the pull request.
+
 Locally, `git commit` runs the commit guard (`.githooks/`, `scripts/git-guard.mjs`), which
 blocks `.env` files, build output and AI attribution trailers.
 
@@ -602,7 +616,8 @@ flowchart LR
 
 1. Create a branch from `main`: `git switch -c feat/fall-2026-members`.
 2. Make the change and look at it with `npm run dev`.
-3. Run `npm run check` and `npm run build`.
+3. Run `npm run check` and `npm run build`. For a content-only change, `npm run check:content`
+   is enough ([Quality checks](#-quality-checks)); CI runs everything on the pull request.
 4. Push and open a pull request. Wait for CI, open the **Vercel preview** linked on the PR,
    and check the pages you changed.
 5. **Squash merge.** `main` is production: the merge publishes the site.
@@ -666,12 +681,13 @@ ent-website/
 ├── scripts/
 │   ├── optimize-images.mjs npm run images
 │   ├── readme-assets.mjs   npm run readme:assets
+│   ├── check-content.mjs   npm run check:content
 │   └── git-guard.mjs       The commit guard behind .githooks/
 ├── portal-api/             The brothers portal's backend (its own README)
 ├── docs/
 │   ├── decisions/          Why the project is set up the way it is
 │   └── readme/             Banner (banner.html is its source) and screenshots
-├── .github/                CI workflow, PR and issue templates
+├── .github/                CI workflow, PR and issue templates, Copilot instructions
 ├── vite.config.js          Build, dev server and test config
 └── vercel.json             Hosting config
 ```
@@ -700,7 +716,7 @@ with black text for main section headings.
 ## ◆ Troubleshooting
 
 <details>
-<summary><b><code>npm test</code> says an image is missing</b></summary>
+<summary><b><code>npm test</code> or <code>npm run check:content</code> says an image is missing</b></summary>
 
 The path in the code doesn't match a file in `public/`. Check the spelling, the extension
 (`.webp` after `npm run images`) and the leading `/`. The test output lists each broken

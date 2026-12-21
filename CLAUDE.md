@@ -21,7 +21,9 @@ Follows `~/.claude/standards/engineering.md`; anything below wins over it.
 1. English everywhere in the repo. We talk in Spanish.
 2. `main` is production (Vercel). Never push to it: branch → PR → squash. Merge only on the
    owner's go-ahead.
-3. `npm run check && npm run build` pass before any PR.
+3. `npm run check && npm run build` pass before any PR. A content-only change (the data files
+   in the README's Update the content table, `public/`, `docs/`, Markdown) can run
+   `npm run check:content` instead; CI runs the full check on the PR either way.
 4. README and CHANGELOG are updated in the same PR as the change. `src/readme.test.js` fails
    when a route, content file, npm script or screenshot is missing from the README; after a
    visual change, run `npm run readme:assets` and commit the new images.
@@ -44,4 +46,4 @@ Follows `~/.claude/standards/engineering.md`; anything below wins over it.
 
 ## Commands
 
-`npm run dev` · `npm run check` · `npm run build` · `npm test` · `npm run images`
+`npm run dev` · `npm run check` · `npm run check:content` · `npm run build` · `npm test` · `npm run images`

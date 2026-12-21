@@ -5,7 +5,7 @@
 !.vscode/extensions.json
 
 # Dependencies and builds
-node_modules/
+node_modules
 dist/
 coverage/
 *.tsbuildinfo
