@@ -127,7 +127,7 @@ describe("Match", () => {
     expect(await screen.findByText(/Nothing in common yet/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Fill in your profile" })).toHaveAttribute(
       "href",
-      "/portal/account",
+      "/portal/profile",
     );
   });
 });

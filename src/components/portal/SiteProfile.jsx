@@ -38,6 +38,7 @@ export default function SiteProfile({ person, onSaved, onRefresh }) {
   const [showEmail, setShowEmail] = useState(Boolean(person.showEmailOnSite));
   const [focus, setFocus] = useState(person.photoFocus ?? DEFAULT_FOCUS);
   const [error, setError] = useState("");
+  const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
   const id = useId();
 
@@ -53,8 +54,10 @@ export default function SiteProfile({ person, onSaved, onRefresh }) {
   const save = async () => {
     setBusy(true);
     setError("");
+    setSaved(false);
     try {
       onSaved(await api.patch("me/profile", body, { version: person.version }));
+      setSaved(true);
     } catch (err) {
       if (err.code === "version_conflict") {
         const fresh = await api.get("me").catch(() => null);
@@ -156,6 +159,9 @@ export default function SiteProfile({ person, onSaved, onRefresh }) {
           {busy ? "Saving..." : "Save these choices"}
         </button>
       </div>
+      {saved && !changed && (
+        <output className="portal-box">Your choices for entcornell.com are saved.</output>
+      )}
       {error && (
         <p className="portal-error" role="alert">
           {error}

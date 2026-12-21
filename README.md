@@ -116,6 +116,7 @@ flowchart LR
 | `/privacy`              | `src/components/Privacy.jsx`               | What the member portal stores and who sees it (linked from the footer)               |
 | `/new`                  | `src/App.jsx`                              | Old preview link of the redesign; redirects to `/`                                   |
 | `/portal`               | `src/components/portal/Directory.jsx`      | Member portal (sign-in below): directory of brothers and alumni, search and filters  |
+| `/portal/profile`       | `src/components/portal/Profile.jsx`        | Your profile: photo, details, contact email and your card on entcornell.com          |
 | `/portal/ventures`      | `src/components/portal/Ventures.jsx`       | Ventures founded by members                                                          |
 | `/portal/professionals` | `src/components/portal/Professionals.jsx`  | Professionals ENT has worked with, and every time we did; members add and edit them  |
 | `/portal/lineage`       | `src/components/portal/Lineage.jsx`        | Bigs, littles and families                                                           |
@@ -123,7 +124,7 @@ flowchart LR
 | `/portal/resources`     | `src/components/portal/Resources.jsx`      | Useful links and documents; members add and edit them                                |
 | `/portal/connections`   | `src/components/portal/Connections.jsx`    | Graph of who shares interests, ventures, majors, classes and e-boards                |
 | `/portal/history`       | `src/components/portal/History.jsx`        | Past e-boards, pitch comps and pledge classes                                        |
-| `/portal/account`       | `src/components/portal/Account.jsx`        | Your profile, photo, contact email and the Google account you sign in with; sign out |
+| `/portal/account`       | `src/components/portal/Account.jsx`        | The Google account you sign in with; sign out                                        |
 | `/portal/admin`         | `src/components/portal/Admin.jsx`          | Accounts, entcornell.com review, invites, pledge classes, settings; admins only      |
 | `/portal/join`          | `src/App.jsx`                              | Invite links land here; the portal keeps the invite and redirects to `/portal`       |
 | `/newsletter/:id`       | `src/components/NewsletterPage.jsx`        | One issue, with a full-screen reader                                                 |
@@ -164,7 +165,7 @@ Every call goes through `src/components/portal/api.js`, and `PortalContext.jsx` 
 session and the portal's data once for every page.
 
 Members edit professionals, interactions and resources from the pages that list them, and set
-their own photo on the Account page from a picture they upload there (the API links only a
+their own photo on the Profile page from a picture they upload there (the API links only a
 member's own uploads). A photo or venture logo over 1.5 MB, a HEIC photo from an iPhone, and
 every JPEG are made smaller and saved again in the browser first (`imageUpload.js`: at most 1200
 px on its longest side, saved as WebP, or JPEG where the browser can't make WebP), so a picture
@@ -173,16 +174,26 @@ taken. A JPEG is told by its first bytes, so one named `.png` is saved again too
 PNG files go as they are.
 Browsers other than Safari mostly can't open HEIC; they say to save it as a JPEG.
 
-Members keep their portal account when they leave Cornell. Under the profile, the Account page
-(`AccountSettings.jsx`) has two sections. "Contact email" is the email on their profile, where
-the chapter reaches them, with a reminder to change it before they lose a school address.
-"Sign-in" names the Google account they sign in with, and "Use another Google account" moves
-the portal account to another one, such as a personal Gmail: they sign in to it with Google's
-button, the API checks its token as it does at sign-in and moves the account (`POST /me/google`),
-and from then on only the new Google account signs them in; the profile and the session stay.
-Focus moves to the instructions when they start and back to the button on Cancel, and if
-Google's button doesn't load the section asks them to check their connection and try again (the
-brother password can't move an account).
+The portal's menu has two tabs for a member's own things. Profile (`Profile.jsx`), right after
+the directory, is where they change everything about themselves: "Edit profile" at the top, their
+photo, their contact email and their card on entcornell.com. Account (`Account.jsx`), always the
+last tab, has only the Google account they sign in with and Sign out. Each page says what is on
+the other. The profile form takes the page's place and opens and closes at its top, with the
+keyboard's focus there; every other part says it is saved under its own button. A brother reading
+with a password has no profile, so both pages offer Google sign-in instead
+(`SharedPassword.jsx`).
+
+Members keep their portal account when they leave Cornell. "Contact email" on the Profile page
+(`ContactEmail.jsx`) is the email on their profile, where the chapter reaches them, with a
+reminder to change it before they lose a school address. "Sign-in" on the Account page names the
+Google account they sign in with, and "Use another Google account" moves the portal account to
+another one, such as a personal Gmail: they sign in to it with Google's button, the API checks
+its token as it does at sign-in and moves the account (`POST /me/google`), and from then on only
+the new Google account signs them in; the profile and the session stay.
+Focus moves to the instructions when they start and back to the button on Cancel, as it does to
+the contact email's field and back (`useSwapFocus.js`). If Google's button doesn't load, the page
+asks them to check their connection and try again; only the sign-in screen offers the brother
+password instead.
 A Google account that already has a portal account of its own is refused with a note to ask an
 admin. For someone who already lost access, an admin moves the profile instead: they sign in
 with a new Google account, and on the Admin page's Accounts, "Move a profile here" on that
@@ -272,15 +283,15 @@ a logo drops that caption.
 
 `/brothers` shows the portal's other public feed (`GET /api/portal/public/people`, no session,
 cached the same way): current members (active, new members and those away) who turned on
-"Show my profile on entcornell.com" on the portal's Account page.
-The Account page says exactly what the card shows (name, photo, pledge class, graduation year,
+"Show my profile on entcornell.com" on the portal's Profile page.
+The Profile page says exactly what the card shows (name, photo, pledge class, graduation year,
 majors and minors, campus involvement and hobbies, an e-board role if they hold one, and the
 email only if they choose it), shows a preview of the card and of the page it opens
 (`src/components/BrotherCard.jsx` and `BrotherDetails.jsx`, the site's own), a choice to show their email and a Contact button, a slider for where the
 photo is cropped (`photoFocus`, 0 for its top to 100 for its bottom) and the card's status: on
 the site, turned on but not shown while the profile is hidden or the member is alumni, or off.
 Turning it on, every change to the card and turning it off show on the page within a few
-minutes. While the card is on the site with no campus involvement or no hobbies, the Account page
+minutes. While the card is on the site with no campus involvement or no hobbies, the Profile page
 asks for them with Edit profile, since a card without them looks empty. Admins look at new and
 changed cards afterwards, on the Admin page (entcornell.com, above). Admins set the e-board role
 and its order, the card's note (such as "Currently Away") and its place in the
@@ -419,7 +430,7 @@ flowchart LR
 <summary><b>Add a member</b></summary>
 
 Once the portal's feed lists anyone, `/brothers` shows the feed: a member adds their own card
-from the portal's Account page ("Show my profile on entcornell.com"), and it shows within a few
+from the portal's Profile page ("Show my profile on entcornell.com"), and it shows within a few
 minutes. Admins set e-board roles from the person's dialog. The steps below
 change the fallback list, which shows when the portal can't be reached in time or lists
 nobody.

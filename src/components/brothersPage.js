@@ -4,7 +4,7 @@
 // neither adds to the download of every other page.
 import { useEffect, useState } from "react";
 
-// What a card with no photo shows (brothersFeed.js, the Account page's preview): the club's
+// What a card with no photo shows (brothersFeed.js, the Profile page's preview): the club's
 // emblem, shown whole instead of cropped to fill the box like a photo.
 export const EMBLEM = "/emblem.svg";
 

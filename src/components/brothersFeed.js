@@ -63,10 +63,10 @@ const byName = (a, b) =>
 // Within a class: the card's class order (siteOrder) first, then cards without one, by name.
 const inClass = (a, b) => a.classOrder - b.classOrder || byName(a, b);
 
-// "Xi" is shown as "Xi Class", the way the page names its classes (also the Account page's
-// preview). Greek letters are written as the page writes them whatever their letter case
-// ("kappa" is "Kappa Class"), and runs of spaces count as one, so however the portal spells a
-// class, its people share one heading.
+// "Xi" is shown as "Xi Class", the way the page names its classes (also the preview on the
+// portal's Profile page). Greek letters are written as the page writes them whatever their
+// letter case ("kappa" is "Kappa Class"), and runs of spaces count as one, so however the portal
+// spells a class, its people share one heading.
 export function classTitle(name) {
   const given = String(name ?? "")
     .trim()

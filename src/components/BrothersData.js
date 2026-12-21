@@ -685,7 +685,7 @@ export const brotherhood = [
         year: "2030",
         major: "Hotel Administration",
         image: "/headshots-fall2026/AbeZinnLippard-HeadshotFA26.webp",
-        style: { objectPosition: "center 48%" },
+        style: { objectPosition: "center 27%" },
       },
       {
         name: "Amber Dong",

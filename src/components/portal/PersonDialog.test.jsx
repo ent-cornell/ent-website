@@ -55,15 +55,15 @@ afterEach(() => {
 });
 
 describe("A brother's card in the portal", () => {
-  it("takes a member from their own card to Account, where they edit it", async () => {
+  it("takes a member from their own card to Profile, where they edit it", async () => {
     const user = open(MEMBER);
     await user.click(await screen.findByRole("button", { name: /Pat Example/ }));
     const card = await screen.findByRole("dialog", { name: "Pat Example" });
     const edit = within(card).getByRole("link", { name: "Edit your profile" });
-    expect(edit).toHaveAttribute("href", "/portal/account");
+    expect(edit).toHaveAttribute("href", "/portal/profile");
 
     await user.click(edit);
-    expect(await screen.findByRole("heading", { name: "Account" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Profile" })).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(await screen.findByRole("button", { name: "Edit profile" })).toBeInTheDocument();
   });

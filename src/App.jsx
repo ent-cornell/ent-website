@@ -35,6 +35,7 @@ const Portal = lazy(() => import("./components/portal/Portal"));
 const PortalDirectory = lazy(() => import("./components/portal/Directory"));
 const PortalConnections = lazy(() => import("./components/portal/Connections"));
 const PortalHistory = lazy(() => import("./components/portal/History"));
+const PortalProfile = lazy(() => import("./components/portal/Profile"));
 const PortalAccount = lazy(() => import("./components/portal/Account"));
 const PortalVentures = lazy(() => import("./components/portal/Ventures"));
 const PortalProfessionals = lazy(() => import("./components/portal/Professionals"));
@@ -120,6 +121,7 @@ export default function App() {
           <Route path="/privacy" element={<Privacy />} />
           <Route path="/portal" element={<Portal />}>
             <Route index element={<PortalDirectory />} />
+            <Route path="/portal/profile" element={<PortalProfile />} />
             <Route path="/portal/ventures" element={<PortalVentures />} />
             <Route path="/portal/professionals" element={<PortalProfessionals />} />
             <Route path="/portal/lineage" element={<PortalLineage />} />

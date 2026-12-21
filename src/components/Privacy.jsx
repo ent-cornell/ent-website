@@ -27,7 +27,7 @@ export default function Privacy() {
             <li>The profile you add: things like your class, major, work, interests and links.</li>
             <li>
               Public professional information, like your title, company or LinkedIn page, that we
-              fill in from public sources. On your Account page it stays marked until you confirm or
+              fill in from public sources. On your Profile page it stays marked until you confirm or
               change it; other brothers see it without the mark.
             </li>
             <li>
@@ -73,7 +73,7 @@ export default function Privacy() {
           <p>
             A current member can also choose to show a profile card on our{" "}
             <Link to="/brothers">Brothers</Link> page, from "Show my profile on entcornell.com" on
-            their Account page. Within a few minutes of turning it on, anyone can see the card: the
+            their Profile page. Within a few minutes of turning it on, anyone can see the card: the
             member's name, photo, pledge class, graduation year, majors and minors, campus
             involvement and hobbies, an e-board role if they hold one, and their email only if they
             choose to show it. Cards start off, alumni and hidden profiles never show, an admin can
@@ -96,7 +96,7 @@ export default function Privacy() {
         <section aria-labelledby="privacy-changes">
           <h2 id="privacy-changes">Changes and deletion</h2>
           <p>
-            You can edit your profile yourself on the portal's Account page. To change anything
+            You can edit your profile yourself on the portal's Profile page. To change anything
             else, or to leave the portal, email{" "}
             <a href={`mailto:${EMAIL}?subject=${encodeURIComponent("Portal privacy request")}`}>
               {EMAIL}

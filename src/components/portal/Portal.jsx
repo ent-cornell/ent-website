@@ -9,8 +9,11 @@ import { PortalProvider, usePortal } from "./PortalContext";
 import { toLookAtCount } from "./siteApproval";
 import "./Portal.css";
 
+// Admin shows to admins only, and Account is always the last tab.
+const ADMIN = "/portal/admin";
 const PAGES = [
   ["/portal", "Directory"],
+  ["/portal/profile", "Profile"],
   ["/portal/ventures", "Ventures"],
   ["/portal/professionals", "Professionals"],
   ["/portal/lineage", "Lineage"],
@@ -18,8 +21,11 @@ const PAGES = [
   ["/portal/resources", "Resources"],
   ["/portal/connections", "Connections"],
   ["/portal/history", "History"],
+  [ADMIN, "Admin"],
   ["/portal/account", "Account"],
 ];
+// The pages with a Google button and an invite note of their own (SharedPassword.jsx).
+const OWN_SIGN_IN = ["/portal/profile", "/portal/account"];
 
 const PENDING_NOTES = {
   roster_taken: "Your email matches a profile that another account already uses.",
@@ -87,7 +93,11 @@ function SignIn() {
         <InviteNote invite={invite} />
         {google && (
           <>
-            <GoogleSignIn clientId={google} onCredential={onCredential} />
+            <GoogleSignIn
+              clientId={google}
+              onCredential={onCredential}
+              failedText="Google sign-in didn't load. Check your connection, or use the brother password."
+            />
             <p className="portal-or">or, to read only, the brother password</p>
           </>
         )}
@@ -242,7 +252,7 @@ function Waiting() {
 }
 
 // A brother reading with a password who opened an invite link: the invite and a Google button,
-// above every page but Account, which has its own.
+// above every page but Profile and Account, which have their own.
 function ReaderInvite() {
   const { session } = usePortal();
   const { token, invite } = useInvite();
@@ -266,7 +276,7 @@ function ReaderInvite() {
 function Frame() {
   const { session, data, loadError, reload, isAdmin } = usePortal();
   const { pathname } = useLocation();
-  const pages = isAdmin ? [...PAGES, ["/portal/admin", "Admin"]] : PAGES;
+  const pages = isAdmin ? PAGES : PAGES.filter(([to]) => to !== ADMIN);
   // An admin sees how many ventures and brothers' cards on entcornell.com are new there or
   // changed since an admin checked them.
   const toLook = isAdmin && data ? toLookAtCount(data) : 0;
@@ -292,7 +302,7 @@ function Frame() {
   }, [pathname]);
 
   let page;
-  if (pathname.startsWith("/portal/admin") && !isAdmin) {
+  if (pathname.startsWith(ADMIN) && !isAdmin) {
     page = <p className="portal-empty">Only admins can open this page.</p>;
   } else if (data) {
     page = (
@@ -317,7 +327,7 @@ function Frame() {
     <div className="portal-frame">
       <nav className="portal-nav" aria-label="Portal" ref={navRef}>
         {pages.map(([to, label]) => {
-          const count = to === "/portal/admin" ? toLook : 0;
+          const count = to === ADMIN ? toLook : 0;
           return (
             <NavLink
               key={to}
@@ -332,7 +342,7 @@ function Frame() {
         })}
       </nav>
       <main className="portal-main">
-        {!member && !pathname.startsWith("/portal/account") && <ReaderInvite />}
+        {!member && !OWN_SIGN_IN.some((to) => pathname.startsWith(to)) && <ReaderInvite />}
         {page}
       </main>
     </div>

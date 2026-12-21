@@ -30,7 +30,7 @@ export default function GoogleSignIn({
   clientId,
   onCredential,
   text = "signin_with",
-  failedText = "Google sign-in didn't load. Check your connection, or use the brother password.",
+  failedText = "Google sign-in didn't load. Check your connection and try again.",
 }) {
   const ref = useRef(null);
   const latest = useRef(onCredential);

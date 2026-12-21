@@ -16,11 +16,14 @@ export function Avatar({ person }) {
   );
 }
 
-/** The full profile: used by the person dialog and by the account page. */
-export default function PersonDetails({ person }) {
-  // What the profile says beyond the directory's columns comes from the API's own record.
+/**
+ * The full profile: used by the person dialog and by the member's own Profile page. What it says
+ * beyond the directory's columns comes from the API's own record: the directory's, or `record`,
+ * the one Profile just saved.
+ */
+export default function PersonDetails({ person, record }) {
   const { peopleById } = usePortal();
-  const profile = (person.id && peopleById.get(person.id)) || {};
+  const profile = record ?? ((person.id && peopleById.get(person.id)) || {});
   const rows = [
     ["Position", person.role ?? person.extra],
     ["Class", person.pledgeClass],
