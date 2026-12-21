@@ -14,7 +14,7 @@ function Line({ label, children }) {
 }
 
 /**
- * One brother's own page (BrotherProfile.jsx), also the Account page's preview of it: the
+ * One brother's own page (BrotherProfile.jsx), also the Profile page's preview of it: the
  * photo, the name, the e-board role and the card's note, the pledge class and graduation year,
  * majors and minors, involvements and hobbies, and the email and a Contact button only when
  * there is an email. A line with no value is left out. `heading` is the name's element: the

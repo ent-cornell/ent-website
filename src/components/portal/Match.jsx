@@ -103,7 +103,7 @@ function Results({ result, own, name }) {
         {own && (
           <>
             {" "}
-            <Link to="/portal/account">Fill in your profile</Link>.
+            <Link to="/portal/profile">Fill in your profile</Link>.
           </>
         )}
       </p>

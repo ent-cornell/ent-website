@@ -299,6 +299,15 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 
 ### Changed
 
+- The portal's Account page is two pages now, each with its own tab. Profile, the second tab, is
+  where members change everything about themselves: "Edit profile" at the top instead of below
+  the card, then their photo, details, contact email and card on entcornell.com, each under its
+  own heading. Account, always the last tab (after Admin for admins), has only the Google account
+  they sign in with and Sign out. Each page says what is on the other. "Edit your profile" on a
+  member's own card and "Fill in your profile" on Match open Profile, and Profile no longer shows
+  members a button to email themselves.
+- Abe Zinn-Lippard's photo in the Brothers page's built-in list is the one Abe picked from the
+  Fall 2026 shoot, the same as on Abe's card, under the same file name.
 - The member directory's count says how it splits: under the total (150 today) it reads "65
   brothers and 85 alumni" instead of "brothers and alumni", which read as 150 alumni.
 - Brothers' cards and ventures show on entcornell.com as soon as members turn them on, with no
@@ -540,6 +549,16 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 
 ### Fixed
 
+- On the portal's Profile page each part says it is saved under its own button, and the profile
+  form opens and closes at the top of the page, with the keyboard's focus there. "Saved" used to
+  show at the top of a long page, out of view, and the focus was lost whenever the form or the
+  contact email opened or closed (`useSwapFocus.js`).
+- "Your details" on Profile shows what a member just saved, instead of their old skills, bio or
+  links until the directory had loaded again. The form's Cancel is off while it saves, since
+  pressing it never stopped the save. What went wrong with a contact email or a new Google account
+  no longer stays on the page after Cancel.
+- When Google's button can't load for someone already reading with a password, the portal no
+  longer tells them to use the brother password.
 - A tab opened before a deploy went blank when it then opened a page that loads on demand (a
   brother's page, the portal), because that page's file from the old build was gone. It now
   reloads once and gets the new build (`src/reloadAfterDeploy.js`).

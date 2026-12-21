@@ -5,7 +5,7 @@ import { EMBLEM, cardLine } from "./brothersPage";
 const filled = (value) => String(value ?? "").trim() !== "";
 
 /**
- * One brother's card on /brothers, also the preview on the portal's Account page: a square
+ * One brother's card on /brothers, also the preview on the portal's Profile page: a square
  * photo, the name, then the e-board role (on the Executive Board) or the major and year, and the
  * card's note. With a `slug` the whole card links to the brother's own page (BrotherProfile).
  */

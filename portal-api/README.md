@@ -793,7 +793,7 @@ name from the audit log. Until one exists, the privacy page must keep saying so.
 
 Members who still have their old Google account move to a new one themselves: Account, Sign-in,
 "Use another Google account" ([Moving to another Google
-account](#moving-to-another-google-account)), and they change their contact email on the same
+account](#moving-to-another-google-account)), and they change their contact email on the Profile
 page. Tell members leaving Cornell to do both before their school account closes. For someone
 who already lost access:
 
@@ -810,7 +810,7 @@ who already lost access:
    the profile you sign in with yourself.
 3. The role stays with the old account: if they were an admin, **Make admin** on the new one
    (the old account's open invites are revoked, as when an admin is demoted). Ask them to update
-   their contact email on the Account page if it still names the lost address.
+   their contact email on the Profile page if it still names the lost address.
 
 Don't send them a person-named invite instead: it only works while no other account holds that
 profile, and a disabled account still holds its profile until it is unlinked or moved.

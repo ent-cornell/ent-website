@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "../../App";
+import { failGoogle } from "../../test/memberApi";
 
 // The portal's way in and out. A fake API: every value here is made up, the repository is public.
 const SIGNED_OUT = {
@@ -67,6 +68,20 @@ describe("The portal's sign-in screen", () => {
     await user.type(screen.getByLabelText("Password"), "x");
     expect(screen.getByText("Too many tries. Try again in 2 minutes.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Sign in" })).toBeDisabled();
+  });
+
+  it("points to the brother password when Google's button can't load", async () => {
+    open("/portal", {
+      "GET auth/session": {
+        ...SIGNED_OUT,
+        features: { google: true, googleClientId: "test-client.apps.googleusercontent.com" },
+      },
+    });
+    expect(await screen.findByLabelText("Password")).toBeInTheDocument();
+    await failGoogle();
+    expect(
+      await screen.findByText(/Check your connection, or use the brother password\./),
+    ).toBeInTheDocument();
   });
 
   it("opens at its top after signing out of a scrolled page", async () => {

@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "../../App";
 
-// The member's card on entcornell.com/brothers, on their Account page, against a fake portal
+// The member's card on entcornell.com/brothers, on their Profile page, against a fake portal
 // API. Every name and id here is made up: the repository is public.
 const MEMBER = {
   authenticated: true,
@@ -50,7 +50,7 @@ function open(routes) {
     return result instanceof Response ? result : json(result);
   });
   vi.stubGlobal("fetch", fetch);
-  window.history.pushState({}, "", "/portal/account");
+  window.history.pushState({}, "", "/portal/profile");
   render(<App />);
   return { fetch, user: userEvent.setup() };
 }
@@ -64,7 +64,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("Account, the card on entcornell.com", () => {
+describe("Profile, the card on entcornell.com", () => {
   it("puts the member's card on entcornell.com only when they choose, and says what shows", async () => {
     const mine = { ...ME.person, email: "pat@example.com", showOnSite: false };
     const { user, fetch } = open({
@@ -103,9 +103,11 @@ describe("Account, the card on entcornell.com", () => {
     fireEvent.change(focus, { target: { value: "30" } });
     expect(preview.querySelector(".m-card img").style.objectPosition).toBe("center 30%");
     await user.click(save);
-    expect(
-      await screen.findByText("Your choices for entcornell.com are saved."),
-    ).toBeInTheDocument();
+    // The message shows with the card, until the next choice.
+    const done = "Your choices for entcornell.com are saved.";
+    expect(await within(section).findByText(done)).toBeInTheDocument();
+    fireEvent.change(focus, { target: { value: "31" } });
+    expect(within(section).queryByText(done)).not.toBeInTheDocument();
     const [call] = calls(fetch, "PATCH me/profile");
     expect(call.body).toEqual({ showOnSite: true, showEmailOnSite: true, photoFocus: 30 });
     expect(call.headers["If-Match"]).toBe("3");

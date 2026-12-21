@@ -45,10 +45,10 @@ export default function PersonDialog({ person, matches = [], onOpen, onClose }) 
           </div>
         </div>
         <PersonDetails person={person} />
-        {/* A member's own card: profiles are edited on Account, which a phone's nav can hide. */}
+        {/* A member's own card: profiles are edited on Profile. */}
         {me && me.id === person.id && (
           <Link
-            to="/portal/account"
+            to="/portal/profile"
             className="portal-button is-outline portal-edit-own"
             onClick={onClose}
           >

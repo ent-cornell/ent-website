@@ -20,7 +20,7 @@
   font-size: 1.4rem;
 }
 /* Buttons keep their own colors: the portal's, and the Contact button (white on maroon, as on
-   /brothers) in the Account page's preview of a brother's page. */
+   /brothers) in the Profile page's preview of a brother's page. */
 .portal a:not(.portal-button, .m-btn) {
   color: #6e1010;
 }
@@ -821,7 +821,7 @@ html:has(.portal-dialog[open]) {
   padding: 8px 0;
 }
 
-/* Account */
+/* Profile and Account */
 .portal-main > .portal-field {
   margin-top: 30px;
 }
@@ -832,6 +832,40 @@ html:has(.portal-dialog[open]) {
   max-width: 640px;
   margin: 32px 0;
 }
+/* Photo, Your details, Contact email and the card on entcornell.com, each under a line. */
+.portal-profile > section {
+  display: grid;
+  gap: 12px;
+  margin: 36px 0 0;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+}
+.portal-profile > section > h3 {
+  font-size: 1.1rem;
+}
+/* The way to Account, after everything else on the page. */
+.portal-to-account {
+  max-width: 640px;
+  margin: 36px 0 0;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+  color: #444;
+  line-height: 1.5;
+}
+/* What a part of the page just saved, under the button that saved it. */
+.portal-profile > section > .portal-box {
+  justify-self: start;
+  margin: 0;
+}
+.portal-profile .portal-details {
+  margin-top: 8px;
+}
+/* The hints under the fields, as in the portal's other forms. */
+.portal-profile small {
+  color: #6e5856;
+  font-size: 0.88rem;
+  font-weight: 400;
+}
 .portal-bio {
   margin: 0 0 24px;
   line-height: 1.6;
@@ -841,10 +875,6 @@ html:has(.portal-dialog[open]) {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-}
-/* Edit profile, under the profile's buttons: the same gap as between them. */
-.portal-edit-profile {
-  margin-top: 10px;
 }
 .portal-edit-own {
   margin-top: 18px;
@@ -873,7 +903,7 @@ html:has(.portal-dialog[open]) {
 .portal-account-signout {
   margin-top: 36px;
 }
-/* Contact email and Sign-in, under the profile. */
+/* Contact email, on Profile, and Sign-in, on Account. */
 .portal-account-section {
   display: grid;
   justify-items: start;
@@ -882,10 +912,6 @@ html:has(.portal-dialog[open]) {
   margin: 36px 0 0;
   padding-top: 24px;
   border-top: 1px solid var(--line);
-}
-.portal-account-section h3 {
-  margin: 0;
-  font-size: 1.1rem;
 }
 .portal-account-section p {
   margin: 0;
@@ -1020,17 +1046,7 @@ html:has(.portal-dialog[open]) {
 .portal-delete-error:empty {
   display: none;
 }
-/* A member's own photo on the account page. */
-.portal-photo {
-  display: grid;
-  gap: 12px;
-  max-width: 640px;
-  margin: 24px 0;
-}
-.portal-photo h3 {
-  margin: 0;
-  font-size: 1.1rem;
-}
+/* A member's own photo, on Profile. */
 .portal-photo-preview {
   width: 120px;
   height: 120px;
@@ -1048,17 +1064,7 @@ html:has(.portal-dialog[open]) {
   color: #a91c1c;
   font-size: 0.92rem;
 }
-/* Account: the member's card on entcornell.com, with a preview of it. */
-.portal-site-profile {
-  display: grid;
-  gap: 12px;
-  max-width: 640px;
-  margin: 24px 0;
-}
-.portal-site-profile h3 {
-  margin: 0;
-  font-size: 1.1rem;
-}
+/* Profile: the member's card on entcornell.com, with a preview of it. */
 .portal-site-role {
   display: grid;
   gap: 10px;

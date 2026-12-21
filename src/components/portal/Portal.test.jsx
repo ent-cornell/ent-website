@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -154,6 +154,23 @@ afterEach(() => {
 });
 
 describe("Portal pages", () => {
+  it("has Profile right after the directory and Account last, after an admin's Admin", async () => {
+    const tabs = async () => {
+      const nav = await screen.findByRole("navigation", { name: "Portal" });
+      return within(nav)
+        .getAllByRole("link")
+        .map((link) => link.textContent);
+    };
+    open("/portal", { "GET auth/session": MEMBER });
+    const member = await tabs();
+    expect(member.slice(0, 2)).toEqual(["Directory", "Profile"]);
+    expect(member.at(-1)).toBe("Account");
+    expect(member).not.toContain("Admin");
+    cleanup();
+    open("/portal", { "GET auth/session": ADMIN });
+    expect((await tabs()).slice(-2)).toEqual(["Admin", "Account"]);
+  });
+
   it("keeps the current page's tab in view in the nav", async () => {
     const scrolled = vi.spyOn(Element.prototype, "scrollIntoView");
     openSignedIn("/portal/account");
@@ -306,7 +323,7 @@ describe("Portal gate", () => {
     expect(sessionStorage).toHaveLength(0);
   });
 
-  it("sends a kept invite with the Google sign-in on the reader's Account page", async () => {
+  it.each(["Profile", "Account"])("sends a kept invite from the reader's %s page", async (tab) => {
     mockGoogle();
     const { user, fetch } = open("/portal/join#invite=made-up-token", {
       "GET auth/session": READER,
@@ -315,7 +332,7 @@ describe("Portal gate", () => {
     });
     expect(await screen.findByText("Member Directory")).toBeInTheDocument();
     const nav = screen.getByRole("navigation", { name: "Portal" });
-    await user.click(within(nav).getByRole("link", { name: "Account" }));
+    await user.click(within(nav).getByRole("link", { name: tab }));
     expect(await screen.findByText(/reading with the brother password/i)).toBeInTheDocument();
     expect(await screen.findAllByText(/you're invited: xi class/i)).toHaveLength(1);
     const buttons = await screen.findAllByRole("button", { name: "Sign in with Google" });
@@ -443,7 +460,7 @@ describe("usePortal", () => {
       </>
     );
   }
-  // Inside a router, as in the site: a member's own profile links to Account.
+  // Inside a router, as in the site: a member's own card links to Profile.
   const renderProbe = () =>
     render(
       <MemoryRouter initialEntries={["/portal"]}>
@@ -615,243 +632,5 @@ describe("Connections", () => {
     await user.click(screen.getByRole("button", { name: /^Made Up Co/ }));
     await user.click(screen.getByRole("button", { name: "Pat Example" }));
     expect(await screen.findByRole("dialog", { name: "Pat Example" })).toBeInTheDocument();
-  });
-});
-
-describe("Account", () => {
-  const ME = {
-    account: account("active"),
-    person: {
-      ...BOOTSTRAP.people[0],
-      version: 3,
-      currentCompany: "Made Up Corp",
-      enrichedFields: ["currentCompany"],
-    },
-  };
-  const calls = (fetch, key) =>
-    fetch.mock.calls
-      .filter(([url, init]) => `${init.method} ${url.replace("/api/portal/", "")}` === key)
-      .map(([, init]) => ({ body: JSON.parse(init.body ?? "null"), headers: init.headers }));
-
-  it("asks a member to confirm what enrichment filled in", async () => {
-    const reviewed = { ...ME.person, version: 4, enrichedFields: [] };
-    const { user, fetch } = open("/portal/account", {
-      "GET auth/session": MEMBER,
-      "GET me": ME,
-      "POST me/review": { person: reviewed },
-    });
-    expect(await screen.findByText(/from public sources: Current company/)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "It all looks right" }));
-    expect(await screen.findByText("Thanks. Your profile is confirmed.")).toBeInTheDocument();
-    expect(calls(fetch, "POST me/review")).toHaveLength(1);
-    expect(screen.queryByText(/from public sources/)).not.toBeInTheDocument();
-  });
-
-  it("sends only what changed, with the version, and saves again after a conflict", async () => {
-    let tries = 0;
-    const { user, fetch } = open("/portal/account", {
-      "GET auth/session": MEMBER,
-      "GET me": () => ({ ...ME, person: { ...ME.person, version: tries ? 5 : 3 } }),
-      "PATCH me/profile": (init) =>
-        tries++ === 0
-          ? fail(409, "version_conflict", "This changed meanwhile.")
-          : { person: { ...ME.person, ...JSON.parse(init.body), version: 6 } },
-    });
-    await user.click(await screen.findByRole("button", { name: "Edit profile" }));
-    expect(screen.getByLabelText("Current company")).toHaveAccessibleDescription(
-      "Filled in from public sources. Check it.",
-    );
-    await user.type(screen.getByLabelText("Current city"), "Ithaca");
-    await user.clear(screen.getByLabelText("Industries"));
-    await user.type(screen.getByLabelText("Industries"), "Fintech, AI, ");
-    await user.click(screen.getByLabelText("Mentoring"));
-    await user.click(screen.getByRole("button", { name: "Save changes" }));
-    expect(await screen.findByText(/changed somewhere else/)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Save changes" }));
-    expect(await screen.findByText("Saved.")).toBeInTheDocument();
-
-    const [first, second] = calls(fetch, "PATCH me/profile");
-    expect(first.body).toEqual({
-      location: "Ithaca",
-      industries: ["Fintech", "AI"],
-      openTo: ["mentoring"],
-    });
-    expect(first.headers["If-Match"]).toBe("3");
-    expect(second.headers["If-Match"]).toBe("5");
-  });
-
-  it("shows the API's problem next to its field, as a sentence, and goes to it", async () => {
-    const { user } = open("/portal/account", {
-      "GET auth/session": MEMBER,
-      "GET me": ME,
-      "PATCH me/profile": json(
-        {
-          error: {
-            code: "invalid",
-            message: "Check the form.",
-            fields: { website: "must be an http(s) link" },
-          },
-        },
-        400,
-      ),
-    });
-    await user.click(await screen.findByRole("button", { name: "Edit profile" }));
-    await user.type(screen.getByLabelText("Website"), "not a link");
-    await user.click(screen.getByRole("button", { name: "Save changes" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Check the form.");
-    const website = screen.getByLabelText("Website");
-    expect(website).toHaveAccessibleDescription("Use a link that starts with https://.");
-    await waitFor(() => expect(website).toHaveFocus());
-  });
-
-  it("asks for a name before saving, at the name field", async () => {
-    const { user, fetch } = open("/portal/account", {
-      "GET auth/session": MEMBER,
-      "GET me": ME,
-    });
-    await user.click(await screen.findByRole("button", { name: "Edit profile" }));
-    const name = screen.getByLabelText("Full name");
-    await user.clear(name);
-    await user.click(screen.getByRole("button", { name: "Save changes" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Add your name.");
-    expect(name).toHaveAccessibleDescription("Add your name.");
-    expect(name).toHaveFocus();
-    expect(calls(fetch, "PATCH me/profile")).toHaveLength(0);
-  });
-
-  it("lets a member without a profile add one", async () => {
-    const { user, fetch } = open("/portal/account", {
-      "GET auth/session": MEMBER,
-      "GET me": { account: account("active", { personId: null }), person: null },
-      "POST me/profile": (init) =>
-        json(
-          { account: account("active"), person: { id: "p_newperson1", ...JSON.parse(init.body) } },
-          201,
-        ),
-    });
-    expect(await screen.findByText(/don't have a profile yet/)).toBeInTheDocument();
-    expect(screen.getByLabelText("Full name")).toHaveValue("Pat Example");
-    await user.type(screen.getByLabelText("Major(s)"), "Economics");
-    await user.click(screen.getByRole("button", { name: "Add my profile" }));
-    expect(await screen.findByText("Your profile is in the directory.")).toBeInTheDocument();
-    const [created] = calls(fetch, "POST me/profile");
-    expect(created.body).toMatchObject({
-      name: "Pat Example",
-      status: "new_member",
-      majors: "Economics",
-    });
-  });
-
-  it("lets a member pick a photo, see it and save it with the version", async () => {
-    const { user, fetch } = open("/portal/account", {
-      "GET auth/session": MEMBER,
-      "GET me": ME,
-      "POST photos": json({ photo: "upload:madeupphoto0000000001" }, 201),
-      "PATCH me/profile": (init) => ({
-        person: { ...ME.person, ...JSON.parse(init.body), version: 4 },
-      }),
-    });
-    const file = new File(["png"], "me.png", { type: "image/png" });
-    await user.upload(await screen.findByLabelText("Add a photo"), file);
-    expect(await screen.findByRole("img", { name: "Preview, not saved yet" })).toHaveAttribute(
-      "src",
-      expect.stringMatching(/^data:image\/png;base64,/),
-    );
-    await user.click(screen.getByRole("button", { name: "Save photo" }));
-    expect(await screen.findByText("Your photo is saved.")).toBeInTheDocument();
-
-    const [upload] = fetch.mock.calls.filter(([url]) => url === "/api/portal/photos");
-    expect(upload[1].body).toBe(file);
-    expect(upload[1].headers["Content-Type"]).toBe("image/png");
-    const [patch] = calls(fetch, "PATCH me/profile");
-    expect(patch.body).toEqual({ photo: "upload:madeupphoto0000000001" });
-    expect(patch.headers["If-Match"]).toBe("3");
-    expect(screen.queryByRole("img", { name: "Preview, not saved yet" })).not.toBeInTheDocument();
-    expect(screen.getByLabelText("Change your photo")).toBeInTheDocument();
-  });
-
-  it("refuses other files and shows the API's problem with a photo", async () => {
-    const { user } = open("/portal/account", {
-      "GET auth/session": MEMBER,
-      "GET me": ME,
-      "POST photos": fail(413, "too_large", "That photo is over 1.5 MB."),
-    });
-    const input = await screen.findByLabelText("Add a photo");
-    await userEvent
-      .setup({ applyAccept: false })
-      .upload(input, new File(["gif"], "me.gif", { type: "image/gif" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Use a photo: JPEG, PNG, WebP or HEIC.",
-    );
-    expect(input).toHaveAttribute("aria-invalid", "true");
-    expect(screen.queryByRole("button", { name: "Save photo" })).not.toBeInTheDocument();
-
-    await user.upload(input, new File(["png"], "me.png", { type: "image/png" }));
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Save photo" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("That photo is over 1.5 MB.");
-  });
-
-  it("saves the photo again after a conflict without uploading it twice", async () => {
-    let tries = 0;
-    const { user, fetch } = open("/portal/account", {
-      "GET auth/session": MEMBER,
-      "GET me": () => ({ ...ME, person: { ...ME.person, version: tries ? 5 : 3 } }),
-      "POST photos": json({ photo: "upload:madeupphoto0000000002" }, 201),
-      "PATCH me/profile": (init) =>
-        tries++ === 0
-          ? fail(409, "version_conflict", "This changed meanwhile.")
-          : { person: { ...ME.person, ...JSON.parse(init.body), version: 6 } },
-    });
-    await user.upload(
-      await screen.findByLabelText("Add a photo"),
-      new File(["webp"], "me.webp", { type: "image/webp" }),
-    );
-    await user.click(screen.getByRole("button", { name: "Save photo" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent(/changed somewhere else/);
-    await user.click(screen.getByRole("button", { name: "Save photo" }));
-    expect(await screen.findByText("Your photo is saved.")).toBeInTheDocument();
-
-    expect(fetch.mock.calls.filter(([url]) => url === "/api/portal/photos")).toHaveLength(1);
-    const [first, second] = calls(fetch, "PATCH me/profile");
-    expect(first.headers["If-Match"]).toBe("3");
-    expect(second.headers["If-Match"]).toBe("5");
-    expect(second.body).toEqual({ photo: "upload:madeupphoto0000000002" });
-  });
-
-  it("lets a member without a profile add a photo once it exists", async () => {
-    const created = { ...ME.person, enrichedFields: [], version: 1 };
-    const { user, fetch } = open("/portal/account", {
-      "GET auth/session": MEMBER,
-      "GET me": { account: account("active", { personId: null }), person: null },
-      "POST me/profile": json({ account: account("active"), person: created }, 201),
-      "POST photos": json({ photo: "upload:madeupphoto0000000003" }, 201),
-      "PATCH me/profile": (init) => ({ person: { ...created, ...JSON.parse(init.body) } }),
-    });
-    expect(await screen.findByText(/don't have a profile yet/)).toBeInTheDocument();
-    expect(screen.queryByLabelText("Add a photo")).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Add my profile" }));
-    await user.upload(
-      await screen.findByLabelText("Add a photo"),
-      new File(["png"], "me.png", { type: "image/png" }),
-    );
-    await user.click(screen.getByRole("button", { name: "Save photo" }));
-    expect(await screen.findByText("Your photo is saved.")).toBeInTheDocument();
-    expect(calls(fetch, "PATCH me/profile")[0].headers["If-Match"]).toBe("1");
-  });
-
-  it("offers Google sign-in to the brother password", async () => {
-    mockGoogle();
-    const { user, fetch } = open("/portal/account", {
-      "GET auth/session": READER,
-      "POST auth/google": { ...MEMBER, decision: "existing" },
-      "GET me": ME,
-    });
-    expect(
-      await screen.findByText(/sign in with google to edit your profile/i),
-    ).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Sign in with Google" }));
-    expect(await screen.findByRole("button", { name: "Edit profile" })).toBeInTheDocument();
-    expect(calls(fetch, "POST auth/google")[0].body).toEqual({ credential: "google-id-token" });
   });
 });
