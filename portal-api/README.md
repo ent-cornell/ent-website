@@ -1083,7 +1083,7 @@ to do once a year, so the chapter can keep it alive without them.
 | Admin break-glass password | Its hash in `PORTAL_ADMIN_PASSWORD_HASH`, or in the database once changed from the admin page; the password itself with whoever set it                                                                               | The builder                                                                                      | The exec board's shared password manager, never a chat or a doc                                               |
 | Backups                    | The private Blob store `ent-portal`, `backups/`, the newest 35 backups ([Backups](#backups))                                                                                                                         | The builder's personal Vercel                                                                    | A private Blob store in ENT's Vercel team                                                                     |
 | Health alerts              | [`.github/workflows/portal-health.yml`](../.github/workflows/portal-health.yml): issues labeled `portal-down`                                                                                                        | ENT's GitHub organization                                                                        | Stays; the exec board watches the repo's issues                                                               |
-| Dependency updates         | [`.github/dependabot.yml`](../.github/dependabot.yml): one pull request a month with the minor and patch updates of `portal-api/`                                                                                    | ENT's GitHub organization                                                                        | Stays; the VP of Tech merges them once CI is green                                                            |
+| Dependency updates         | By hand, at the start of each semester: `npm audit` and `npm outdated` in `portal-api/`, then a pull request                                                                                                         | ENT's GitHub organization                                                                        | Stays; the VP of Tech runs them                                                                               |
 
 ### Deploy
 
@@ -1190,7 +1190,8 @@ what it answers:
 - [ ] The health workflow still runs: GitHub pauses scheduled workflows in a public repository
       after 60 days without activity, so re-enable it from the Actions tab when it shows as
       disabled.
-- [ ] Dependabot pull requests are merged, not left open.
+- [ ] Dependencies: `npm audit` in `portal-api/` reports nothing that matters, and the minor and
+      patch updates `npm outdated` lists are in.
 - [ ] After each January 1 and June 1, the audit log has a "Semester update" entry that moved
       the right people, every pledge class in Admin, Pledge classes has its semester, the
       new class is added with its semester, and that section flags no ended class with new
