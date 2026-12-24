@@ -316,6 +316,11 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 
 ### Changed
 
+- The code the site and the portal both use lives in `src/shared/`, and neither imports from the
+  other any more (`src/boundaries.test.js` checks it), so the portal can move to its own repo.
+  `src/shared/contract.js` is the only file outside the portal that reads `portal-api/`. The
+  brothers' cards bring their own styles (`BrotherCard.css`): the portal's preview of a card used
+  to rely on the ones the Brothers page loads. Nothing looks different.
 - The portal's Account page is two pages now, each with its own tab. Profile, the second tab, is
   where members change everything about themselves: "Edit profile" at the top instead of below
   the card, then their photo, details, contact email and card on entcornell.com, each under its

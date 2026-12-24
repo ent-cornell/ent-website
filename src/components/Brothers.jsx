@@ -2,7 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef } from "react";
 import { useLocation, useNavigationType } from "react-router-dom";
 import "./Brothers.css";
 import ApplyNowButton from "./ApplyNowButton";
-import BrotherCard from "./BrotherCard";
+import BrotherCard from "../shared/BrotherCard";
 import { useBrothersPage } from "./brothersPage";
 
 /**

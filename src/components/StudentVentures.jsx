@@ -2,20 +2,25 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import ReactDOM from "react-dom";
 import "./StudentVentures.css";
 import { studentventures } from "./StudentVenturesData";
-import { ActiveFilters, FilterPopover, VentureFilterFields, VentureSearch } from "./VentureFilters";
-import { useVentureFilters } from "./useVentureFilters";
+import {
+  ActiveFilters,
+  FilterPopover,
+  VentureFilterFields,
+  VentureSearch,
+} from "../shared/VentureFilters";
+import { useVentureFilters } from "../shared/useVentureFilters";
 import {
   canClearFilters,
   clearedFilters,
   filterCount,
   programName,
   programOptions,
-} from "./portal/ventureFilters";
-import { VENTURE_SECTORS, VENTURE_STATUSES } from "./portal/ventureOptions";
+} from "../shared/ventureSearch";
+import { VENTURE_SECTORS, VENTURE_STATUSES } from "../shared/contract";
 import { loadVentures } from "./studentVenturesFeed";
 import { PUBLIC_SORTS, findStudentVentures } from "./studentVenturesFilters";
 import { safeLink } from "./ventureLinks";
-import VentureImage from "./VentureImage";
+import VentureImage from "../shared/VentureImage";
 
 const DEFAULT_HOVER = "#111111";
 

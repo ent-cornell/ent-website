@@ -2,7 +2,7 @@ import { useState } from "react";
 import { api, linkHref, photoUrl } from "./api";
 import { usePortal } from "./PortalContext";
 import VentureForm from "./VentureForm";
-import VentureImage from "../VentureImage";
+import VentureImage from "../../shared/VentureImage";
 import { canShowPerson, changedSinceCheck, isNewOnSite } from "./siteApproval";
 import { errorText, shortDate } from "./useLoad";
 

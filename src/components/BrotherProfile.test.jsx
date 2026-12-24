@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import BrotherDetails from "./BrotherDetails";
+import BrotherDetails from "../shared/BrotherDetails";
 import BrotherProfile from "./BrotherProfile";
 import { brotherSlug, forgetBrothersPage } from "./brothersPage";
 

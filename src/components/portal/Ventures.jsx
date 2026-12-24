@@ -4,7 +4,7 @@ import CountMark from "./CountMark";
 import PageTitle from "./PageTitle";
 import { usePortal } from "./PortalContext";
 import VentureForm from "./VentureForm";
-import VentureImage from "../VentureImage";
+import VentureImage from "../../shared/VentureImage";
 import { siteStatus } from "./siteApproval";
 import {
   SORTS,
@@ -17,15 +17,16 @@ import {
   sectorsOf,
   statusLabel,
   statusOf,
-} from "./ventureFilters";
-import { STAGE_OPTIONS, VENTURE_SECTORS, VENTURE_STATUSES } from "./ventureOptions";
+} from "../../shared/ventureSearch";
+import { VENTURE_SECTORS, VENTURE_STATUSES } from "../../shared/contract";
+import { STAGE_OPTIONS } from "./ventureOptions";
 import {
   ActiveFilters,
   FilterPopover,
   VentureFilterFields,
   VentureSearch,
-} from "../VentureFilters";
-import { useVentureFilters } from "../useVentureFilters";
+} from "../../shared/VentureFilters";
+import { useVentureFilters } from "../../shared/useVentureFilters";
 import "./Ventures.css";
 
 const LINKS = [

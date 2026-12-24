@@ -7,7 +7,7 @@ import {
   PROGRAM_SUGGESTIONS,
   VENTURE_SECTORS,
   VENTURE_STATUSES,
-} from "./ventureOptions";
+} from "./contract";
 
 export const SORTS = [
   { id: "recent", label: "Most recent" },

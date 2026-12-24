@@ -1,19 +1,5 @@
-// The venture options the portal's forms and filters use, and the public Student Ventures page
-// too. The lists come from the API's contract (portal-api/lib/schema.js), which checks them;
-// this file adds only what the site shows with them.
-import { SCHEMA, VENTURE_STAGES } from "../../../portal-api/lib/schema.js";
-
-export {
-  PROGRAM_SUGGESTIONS,
-  VENTURE_SECTORS,
-  VENTURE_STATUSES,
-} from "../../../portal-api/lib/schema.js";
-
-// Up to this many sectors per venture, most important first.
-export const MAX_SECTORS = SCHEMA.ventures.fields.sectors.maxItems;
-
-// The longest program name a venture can list.
-export const MAX_PROGRAM_LENGTH = SCHEMA.ventures.fields.programs.max;
+// What the venture form shows with the options of the API's contract (portal-api/lib/schema.js).
+import { VENTURE_STAGES } from "../../../portal-api/lib/schema.js";
 
 // What each sector covers, shown when a member picks one. A test checks it names every sector.
 export const SECTOR_RUBRIC = {

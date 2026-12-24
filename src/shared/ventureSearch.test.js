@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { PUBLIC_SORTS, findStudentVentures } from "../studentVenturesFilters";
 import {
   canClearFilters,
   clearedFilters,
@@ -11,17 +10,8 @@ import {
   readFilters,
   sectorsOf,
   statusOf,
-} from "./ventureFilters";
-import * as schema from "../../../portal-api/lib/schema.js";
-import {
-  MAX_PROGRAM_LENGTH,
-  MAX_SECTORS,
-  PROGRAM_SUGGESTIONS,
-  SECTOR_RUBRIC,
-  STAGE_OPTIONS,
-  VENTURE_SECTORS,
-  VENTURE_STATUSES,
-} from "./ventureOptions";
+} from "./ventureSearch";
+import { MAX_PROGRAM_LENGTH } from "./contract";
 
 // Made-up ventures and people: the repository is public.
 const people = new Map([
@@ -56,6 +46,11 @@ const VENTURES = [
   venture("Oldco", { stage: "closed", foundedYear: 2025 }),
 ];
 const all = { q: "", sectors: [], program: "", status: "", hiring: false, sort: "recent" };
+// A list with its own sorts, as /studentVentures has.
+const OTHER_SORTS = [
+  { id: "featured", label: "Featured" },
+  { id: "recent", label: "Most recent" },
+];
 const names = (filters) =>
   findVentures(VENTURES, { ...all, ...filters }, people).map((v) => v.name);
 
@@ -79,11 +74,11 @@ describe("venture filters", () => {
   });
 
   it("takes another list's sorts, with its first as the default", () => {
-    expect(readFilters(new URLSearchParams(""), PUBLIC_SORTS).sort).toBe("featured");
-    expect(readFilters(new URLSearchParams("sort=added"), PUBLIC_SORTS).sort).toBe("featured");
+    expect(readFilters(new URLSearchParams(""), OTHER_SORTS).sort).toBe("featured");
+    expect(readFilters(new URLSearchParams("sort=added"), OTHER_SORTS).sort).toBe("featured");
     const filters = { ...all, sort: "recent" };
-    expect(filterParams(filters, PUBLIC_SORTS).toString()).toBe("sort=recent");
-    expect(filterParams({ ...filters, sort: "featured" }, PUBLIC_SORTS).toString()).toBe("");
+    expect(filterParams(filters, OTHER_SORTS).toString()).toBe("sort=recent");
+    expect(filterParams({ ...filters, sort: "featured" }, OTHER_SORTS).toString()).toBe("");
   });
 
   it("counts the filters that are on and clears them, keeping the search", () => {
@@ -94,7 +89,7 @@ describe("venture filters", () => {
     expect(canClearFilters({ ...all, q: "lab" })).toBe(false);
     expect(canClearFilters({ ...all, sort: "name" })).toBe(true);
     expect({ ...filters, ...clearedFilters() }).toEqual({ ...all, q: "lab" });
-    expect(clearedFilters(PUBLIC_SORTS).sort).toBe("featured");
+    expect(clearedFilters(OTHER_SORTS).sort).toBe("featured");
   });
 
   it("trims a hand-written program, drops an empty one and caps a long one", () => {
@@ -102,7 +97,6 @@ describe("venture filters", () => {
     expect(program("  eLab  ")).toBe("eLab");
     expect(program(" \t ")).toBe("");
     expect(filterCount(readFilters(new URLSearchParams({ program: "   " })))).toBe(0);
-    expect(MAX_PROGRAM_LENGTH).toBe(schema.SCHEMA.ventures.fields.programs.max);
     expect(program("x".repeat(500))).toHaveLength(MAX_PROGRAM_LENGTH);
     // Cut by characters, never in the middle of one.
     expect(program("😀".repeat(100))).toBe("😀".repeat(MAX_PROGRAM_LENGTH));
@@ -155,45 +149,5 @@ describe("venture filters", () => {
     expect(sectorsOf(VENTURES[3])).toEqual([]);
     expect(statusOf(VENTURES[3])).toBe("closed");
     expect(statusOf(venture("Bare", { stage: "building" }))).toBeNull();
-  });
-
-  it("takes its options from the API's schema and explains every sector", () => {
-    expect(VENTURE_SECTORS).toBe(schema.VENTURE_SECTORS);
-    expect(VENTURE_STATUSES).toBe(schema.VENTURE_STATUSES);
-    expect(PROGRAM_SUGGESTIONS).toBe(schema.PROGRAM_SUGGESTIONS);
-    expect(MAX_SECTORS).toBe(schema.SCHEMA.ventures.fields.sectors.maxItems);
-    expect(Object.keys(SECTOR_RUBRIC)).toEqual(schema.VENTURE_SECTORS);
-    expect(STAGE_OPTIONS).toEqual(
-      schema.VENTURE_STAGES.filter((s) => !["acquired", "closed"].includes(s.value)),
-    );
-  });
-});
-
-describe("Student Ventures filters", () => {
-  // As studentVenturesFeed.js shapes them; made-up names.
-  const PAGE = [
-    { title: "Tide & Table", tagline: "Supper clubs.", founder: "Sam Sample", sectors: ["Media"] },
-    { title: "brightpath", founder: "Pat Example", foundedYear: 2024, status: "active" },
-    { title: "Ledgerly", desc: "Bookkeeping.", foundedYear: 2025, programs: ["eLab"] },
-  ];
-  const titles = (filters) =>
-    findStudentVentures(PAGE, { ...all, sort: "featured", ...filters }).map((v) => v.title);
-
-  it("keeps the page's order, or sorts by founded year or name", () => {
-    expect(titles({})).toEqual(["Tide & Table", "brightpath", "Ledgerly"]);
-    expect(titles({ sort: "recent" })).toEqual(["Ledgerly", "brightpath", "Tide & Table"]);
-    expect(titles({ sort: "name" })).toEqual(["brightpath", "Ledgerly", "Tide & Table"]);
-  });
-
-  it("searches names, one-liners and founders, not descriptions", () => {
-    expect(titles({ q: "supper" })).toEqual(["Tide & Table"]);
-    expect(titles({ q: "pat" })).toEqual(["brightpath"]);
-    expect(titles({ q: "bookkeeping" })).toEqual([]);
-  });
-
-  it("filters by sector, status and program", () => {
-    expect(titles({ sectors: ["Media"] })).toEqual(["Tide & Table"]);
-    expect(titles({ status: "active" })).toEqual(["brightpath"]);
-    expect(titles({ program: "ELAB" })).toEqual(["Ledgerly"]);
   });
 });

@@ -1,5 +1,6 @@
 import React from "react";
-import { EMBLEM } from "./brothersPage";
+import { EMBLEM } from "./brotherText";
+import "./BrotherCard.css";
 
 const filled = (value) => String(value ?? "").trim() !== "";
 

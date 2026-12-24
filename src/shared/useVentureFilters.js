@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { useSearchParams } from "react-router-dom";
-import { filterParams, readFilters } from "./portal/ventureFilters";
+import { filterParams, readFilters } from "./ventureSearch";
 
 /**
  * The venture filters in the address, and `change`, which takes the fields that change, or a

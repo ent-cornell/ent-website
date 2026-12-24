@@ -41,6 +41,7 @@ where the repo says nothing.
 | ------------------------ | ------------------------------------------------------------------------- |
 | Routes and shared layout | `src/App.jsx`                                                             |
 | Pages and components     | `src/components/*.jsx` (each with its `.css`)                             |
+| Used by site and portal  | `src/shared/` (the site and the portal never import from each other)      |
 | Content                  | `src/components/*Data.js`, `recruitmentEvents.js`, `applicationConfig.js` |
 | Static files and images  | `public/`                                                                 |
 | Hosting config           | `vercel.json`                                                             |
