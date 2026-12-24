@@ -1075,7 +1075,7 @@ to do once a year, so the chapter can keep it alive without them.
 
 | Piece                      | Where it lives                                                                                                                                                                                                       | Owned today by                                                                                   | Should move to                                                                                                |
 | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
-| Code                       | `portal-api/` in the public repo `entcornell/ent-website`                                                                                                                                                            | ENT's GitHub organization                                                                        | Stays                                                                                                         |
+| Code                       | `portal-api/` in the public repo `ent-cornell/ent-website`                                                                                                                                                           | ENT's GitHub organization                                                                        | Stays                                                                                                         |
 | Hosting                    | Vercel project `ent-portal-api` (Hobby plan, Node 24), deployed by hand with the Vercel CLI                                                                                                                          | The builder's personal Vercel                                                                    | ENT's Vercel team (the one that serves www.entcornell.com), with git deploys from `main`                      |
 | Database                   | Neon Postgres attached to the project through the Vercel Marketplace                                                                                                                                                 | The builder's personal Vercel                                                                    | Moves with the project into the club's Neon organization ([move](#move-hosting-and-the-database-to-the-club)) |
 | Google sign-in client      | An OAuth web client in a Google Cloud project ([setup](#set-up-google-sign-in))                                                                                                                                      | The builder's Google account, with ent.cornell@gmail.com invited as a second owner (Dec 18 2026) | Stays in this project once the club address accepts; it is already a contact on the consent screen            |
@@ -1083,7 +1083,7 @@ to do once a year, so the chapter can keep it alive without them.
 | Admin break-glass password | Its hash in `PORTAL_ADMIN_PASSWORD_HASH`, or in the database once changed from the admin page; the password itself with whoever set it                                                                               | The builder                                                                                      | The exec board's shared password manager, never a chat or a doc                                               |
 | Backups                    | The private Blob store `ent-portal`, `backups/`, the newest 35 backups ([Backups](#backups))                                                                                                                         | The builder's personal Vercel                                                                    | A private Blob store in ENT's Vercel team                                                                     |
 | Health alerts              | [`.github/workflows/portal-health.yml`](../.github/workflows/portal-health.yml): issues labeled `portal-down`                                                                                                        | ENT's GitHub organization                                                                        | Stays; the exec board watches the repo's issues                                                               |
-| Dependency updates         | [`.github/dependabot.yml`](../.github/dependabot.yml): one pull request a month with the minor and patch updates of `portal-api/`                                                                                    | ENT's GitHub organization                                                                        | Stays; whoever owns the repo merges them once CI is green                                                     |
+| Dependency updates         | [`.github/dependabot.yml`](../.github/dependabot.yml): one pull request a month with the minor and patch updates of `portal-api/`                                                                                    | ENT's GitHub organization                                                                        | Stays; the VP of Tech merges them once CI is green                                                            |
 
 ### Deploy
 
@@ -1100,7 +1100,7 @@ migration ([Set up production](#set-up-production)), then check
 never between the migration and the deploy.
 
 **After the move** to ENT's Vercel team, connect the project to the GitHub repo
-`entcornell/ent-website` with `portal-api` as its root directory and `main` as its production
+`ent-cornell/ent-website` with `portal-api` as its root directory and `main` as its production
 branch. Every merge to `main` then deploys, and pull requests get preview deployments. The
 `ignoreCommand` in [`vercel.json`](vercel.json) skips a git deploy only when there is a last
 deployed commit (`VERCEL_GIT_PREVIOUS_SHA`), it is another commit than this one
@@ -1134,7 +1134,7 @@ Vercel account (the one that serves www.entcornell.com, signed in with ent.corne
    to the project (that replaces `BLOB_READ_WRITE_TOKEN`), redeploy with "Use project's Ignore
    Build Step" unchecked ([Deploy](#deploy)) and check that the next backup lands (the Cron Jobs
    tab, View Logs). Old backups stay in the builder's store; download the newest one first.
-4. **Deploys**: connect the project to `entcornell/ent-website` with `portal-api` as its root
+4. **Deploys**: connect the project to `ent-cornell/ent-website` with `portal-api` as its root
    directory and `main` as its production branch ([Deploy](#deploy)). Every merge to `main`
    then deploys, so nobody's laptop is needed.
 5. **Google sign-in**: ent.cornell@gmail.com was invited as an owner of the Google Cloud project
