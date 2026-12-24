@@ -6,33 +6,39 @@ import { describe, expect, it } from "vitest";
 // the patterns below are what these sources compile to, so the expected routing is checked
 // here without a deployment.
 const vercel = JSON.parse(readFileSync(join(import.meta.dirname, "..", "vercel.json"), "utf8"));
-const API_SOURCE = /^\/api\/portal\/(.*)$/;
+const FEED_SOURCE = /^\/api\/portal\/public\/(.*)$/;
 const SPA_SOURCE = /^\/((?!api\/).*)$/;
 
 describe("vercel.json", () => {
-  it("sends every /api/portal/ path to the API, trailing slash included", () => {
-    const [api, spa] = vercel.rewrites;
-    expect(api).toEqual({
-      source: "/api/portal/:path(.*)",
-      destination: "https://ent-portal-api.vercel.app/api/portal/:path",
+  it("gets the portal's public feeds, and nothing else of its API, from the portal", () => {
+    const [feeds, spa] = vercel.rewrites;
+    expect(feeds).toEqual({
+      source: "/api/portal/public/:path(.*)",
+      destination: "https://portal.entcornell.com/api/portal/public/:path",
     });
     expect(spa).toEqual({ source: "/((?!api/).*)", destination: "/index.html" });
-    for (const path of ["/api/portal/", "/api/portal/bootstrap/", "/api/portal/photos/abc"]) {
-      expect(path).toMatch(API_SOURCE);
+    for (const path of ["/api/portal/public/people", "/api/portal/public/ventures/v_a/logo"]) {
+      expect(path).toMatch(FEED_SOURCE);
     }
-    // API paths never get the site's HTML, so a wrong API path answers 404, not a page.
-    for (const path of ["/api/portal/", "/api/portal/bootstrap/", "/api/other"]) {
+    // The rest of the API answers 404 here, never the site's HTML.
+    for (const path of ["/api/portal/people", "/api/portal/auth/login", "/api/other"]) {
+      expect(path).not.toMatch(FEED_SOURCE);
       expect(path).not.toMatch(SPA_SOURCE);
     }
-    for (const path of [
-      "/",
-      "/brothers",
-      "/brothers/ada-example",
-      "/portal/join",
-      "/newsletter/3",
-    ]) {
+    for (const path of ["/", "/brothers", "/brothers/ada-example", "/newsletter/3"]) {
       expect(path).toMatch(SPA_SOURCE);
     }
+  });
+
+  it("redirects the portal's old address to its own, page included", () => {
+    expect(vercel.redirects).toEqual([
+      { source: "/portal", destination: "https://portal.entcornell.com", permanent: false },
+      {
+        source: "/portal/:path*",
+        destination: "https://portal.entcornell.com/:path*",
+        permanent: false,
+      },
+    ]);
   });
 
   it("sends a referrer policy, nosniff and no framing by other sites on every response", () => {

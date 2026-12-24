@@ -1,5 +1,5 @@
 // App.jsx
-import React, { Suspense, lazy, useLayoutEffect, useRef } from "react";
+import React, { Suspense, lazy, useEffect, useLayoutEffect, useRef } from "react";
 import {
   BrowserRouter,
   Routes,
@@ -20,29 +20,15 @@ import About from "./components/About";
 import Values from "./components/Values";
 import EventPopUp from "./components/EventPopUp";
 import FoundersHome from "./components/founders/FoundersHome";
+import { portalAddress } from "./portalAddress";
 import "./index.css";
 
 // A brother's own page, opened from their card on /brothers: its own download.
 const BrotherProfile = lazy(() => import("./components/BrotherProfile"));
 // Few visitors open the privacy page, so it is its own download too.
 const Privacy = lazy(() => import("./components/Privacy"));
-// Its own download, with the venture options it shares with the portal.
+// Its own download too.
 const StudentVentures = lazy(() => import("./components/StudentVentures"));
-// The portal's gate is its own download: most visitors never open it.
-const Portal = lazy(() => import("./components/portal/Portal"));
-// Only downloaded after signing in to the portal: they carry the alumni data.
-const PortalDirectory = lazy(() => import("./components/portal/Directory"));
-const PortalConnections = lazy(() => import("./components/portal/Connections"));
-const PortalHistory = lazy(() => import("./components/portal/History"));
-const PortalProfile = lazy(() => import("./components/portal/Profile"));
-const PortalAccount = lazy(() => import("./components/portal/Account"));
-const PortalVentures = lazy(() => import("./components/portal/Ventures"));
-const PortalProfessionals = lazy(() => import("./components/portal/Professionals"));
-const PortalLineage = lazy(() => import("./components/portal/Lineage"));
-const PortalMatch = lazy(() => import("./components/portal/Match"));
-const PortalResources = lazy(() => import("./components/portal/Resources"));
-const PortalAdmin = lazy(() => import("./components/portal/Admin"));
-
 // A new page starts at the top, as after a full load, unless the link names a spot (#id). A
 // layout effect runs before the pages' own effects, so a page that scrolls somewhere itself,
 // such as /recruitment opened from the event popup, still gets there.
@@ -57,25 +43,27 @@ function ScrollToTop() {
   return null;
 }
 
-// Any address no route knows: an old or mistyped link. In the portal it stays in the frame.
-function NotFound({ portal = false }) {
-  // The portal's frame already has a <main>.
-  const Box = portal ? "div" : "main";
+// The member portal has its own address. vercel.json redirects a visit to /portal; this covers a
+// link opened inside the site.
+function ToPortal() {
+  const { pathname, search, hash } = useLocation();
+  useEffect(() => {
+    window.location.replace(portalAddress({ pathname, search, hash }));
+  }, [pathname, search, hash]);
+  return null;
+}
+
+// Any address no route knows: an old or mistyped link.
+function NotFound() {
   return (
-    <Box className={portal ? "not-found is-portal" : "not-found"}>
+    <main className="not-found">
       <h1>Page not found</h1>
       <p>This page doesn't exist or has moved.</p>
       <p className="not-found-links">
-        {portal ? (
-          <Link to="/portal">Member Directory</Link>
-        ) : (
-          <>
-            <Link to="/">Home</Link>
-            <Link to="/studentVentures">Student Ventures</Link>
-          </>
-        )}
+        <Link to="/">Home</Link>
+        <Link to="/studentVentures">Student Ventures</Link>
       </p>
-    </Box>
+    </main>
   );
 }
 
@@ -117,22 +105,7 @@ export default function App() {
           <Route path="/about" element={<About />} />
           <Route path="/Values" element={<Values />} />
           <Route path="/privacy" element={<Privacy />} />
-          <Route path="/portal" element={<Portal />}>
-            <Route index element={<PortalDirectory />} />
-            <Route path="/portal/profile" element={<PortalProfile />} />
-            <Route path="/portal/ventures" element={<PortalVentures />} />
-            <Route path="/portal/professionals" element={<PortalProfessionals />} />
-            <Route path="/portal/lineage" element={<PortalLineage />} />
-            <Route path="/portal/match" element={<PortalMatch />} />
-            <Route path="/portal/resources" element={<PortalResources />} />
-            <Route path="/portal/connections" element={<PortalConnections />} />
-            <Route path="/portal/history" element={<PortalHistory />} />
-            <Route path="/portal/account" element={<PortalAccount />} />
-            <Route path="/portal/admin" element={<PortalAdmin />} />
-            {/* Invite links from the API land here; the portal takes the invite out first. */}
-            <Route path="/portal/join" element={<Navigate to="/portal" replace />} />
-            <Route path="/portal/*" element={<NotFound portal />} />
-          </Route>
+          <Route path="/portal/*" element={<ToPortal />} />
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>

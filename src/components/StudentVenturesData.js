@@ -6,7 +6,7 @@
 // Its order also sets the page's: feed ventures named here come first, in this order (see
 // studentVenturesFeed.js). Join founders with " & ", written as in BrothersData.js. `link` and
 // `sectors` are optional. `sectors` takes up to three, most important first, from
-// VENTURE_SECTORS in portal-api/lib/schema.js (portal/ventureOptions.js explains each one);
+// VENTURE_SECTORS in src/shared/contract.js;
 // the page's filters show a venture under each of its sectors.
 export const studentventures = [
   {

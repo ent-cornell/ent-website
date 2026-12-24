@@ -18,8 +18,8 @@ they pass on when the position does.
 
 ### Who approves
 
-**The VP of Tech approves every change, and nobody else does.** That covers content, code, the
-portal and these rules, whoever wrote the change.
+**The VP of Tech approves every change, and nobody else does.** That covers content, code
+and these rules, whoever wrote the change.
 
 - Open a pull request, get CI green and wait for the VP of Tech's approval. The VP of Tech
   merges it.
@@ -35,7 +35,7 @@ portal and these rules, whoever wrote the change.
 
 An organization owner sets this in Settings → Rules → Rulesets, for the default branch: require
 a pull request with one approval and review from Code Owners, dismiss approvals when new commits
-are pushed, require the `verify` and `portal-api` checks, allow squash merges only, and block
+are pushed, require the `verify` check, allow squash merges only, and block
 force pushes and deletions. The repository admin role can bypass it for pull requests only, so
 the VP of Tech can merge their own.
 
@@ -46,8 +46,8 @@ At the start of each semester, and whenever a position changes hands, the VP of 
 1. Removes the access of anyone who left or no longer needs it.
 2. Updates the names in this file and in `.github/CODEOWNERS`, and the organization's owners.
    It always has two: the VP of Tech and `entcornell`.
-3. Hands over the hosted pieces of the portal
-   ([Keeping it running](portal-api/README.md#keeping-it-running)).
+3. Hands over the club's accounts, the portal's included
+   ([Keeping it running](https://github.com/ent-cornell/ent-portal/blob/main/server/README.md#keeping-it-running)).
 
 A VP of Tech names the next one and does this with them before leaving. The chapter's
 exec board keeps the `entcornell` login and its recovery codes.

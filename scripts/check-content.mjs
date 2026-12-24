@@ -17,12 +17,9 @@ const FULL_CHECK = "npm run check && npm run build";
 // The content files src/readme.test.js makes the README list. That test writes the same rule
 // out on its own: change the two together.
 const CONTENT_FILE =
-  /^src\/components\/(?:founders\/|portal\/)?(?:[^/]*Data|recruitmentEvents|applicationConfig)\.js$/;
+  /^src\/components\/(?:founders\/)?(?:[^/]*Data|recruitmentEvents|applicationConfig)\.js$/;
 // These read the repo from disk, so no import ties them to a changed file: they always run.
 const ALWAYS_TESTED = ["src/content.test.js", "src/readme.test.js"];
-// The portal's tests render the whole site through App.jsx (see src/test/memberApi.jsx), so
-// every content file looks related to them. Of the content, they only cover the portal's own.
-const PORTAL = "src/components/portal/";
 
 export function isContentPath(path) {
   return (
@@ -46,7 +43,6 @@ export function planCheck(changed, { exists, deleted = [] }) {
     fullCheck,
     formatFiles: present,
     testFiles: [...ALWAYS_TESTED, ...content],
-    skipPortalTests: !content.some((path) => path.startsWith(PORTAL)),
   };
 }
 
@@ -124,13 +120,12 @@ export function main(root = ROOT, run = (command, args) => runTool(root, command
 
   say(`Content-only change (${paths.length} files): ${paths.join(", ")}`);
   const prettier = ["--check", "--ignore-unknown", "--no-error-on-unmatched-pattern"];
-  const portal = plan.skipPortalTests ? ["--exclude", `${PORTAL}**`] : [];
   const steps = [
     ["lint", "npm", ["run", "--silent", "lint"]],
     ...(plan.formatFiles.length > 0
       ? [["format", bin("prettier"), [...prettier, ...plan.formatFiles]]]
       : []),
-    ["tests", bin("vitest"), ["related", "--run", ...portal, ...plan.testFiles]],
+    ["tests", bin("vitest"), ["related", "--run", ...plan.testFiles]],
     ["dead code", "npm", ["run", "--silent", "deadcode"]],
     ["build", "npm", ["run", "--silent", "build"]],
   ];
