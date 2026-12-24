@@ -21,7 +21,7 @@
     "hash-password": "node scripts/hash-password.mjs"
   },
   "dependencies": {
-    "@vercel/blob": "^2.9.0",
+    "@vercel/blob": "^3.0.1",
     "@vercel/functions": "^4.0.0",
     "jose": "^6.3.1",
     "pg": "^8.23.1"
