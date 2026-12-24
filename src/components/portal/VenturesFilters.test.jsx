@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "../../App";
-import { VENTURE_SECTORS } from "./ventureOptions";
+import { VENTURE_SECTORS } from "../../shared/contract";
 
 // The Ventures page's filters, in their popup. A fake portal API with made-up names and ids:
 // the repository is public. The popup's own behavior is the same on /studentVentures

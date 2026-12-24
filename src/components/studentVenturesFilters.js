@@ -1,7 +1,7 @@
 // Search, filters and sort for /studentVentures. They live in the address as the portal's do
-// (?q=, ?sector=, ?program=, ?status=, ?hiring=1, ?sort=; see portal/ventureFilters.js), so a
+// (?q=, ?sector=, ?program=, ?status=, ?hiring=1, ?sort=; see shared/ventureSearch.js), so a
 // filtered list can be shared as a link. The page loads this file only when it opens.
-import { matchesFilters } from "./portal/ventureFilters";
+import { matchesFilters } from "../shared/ventureSearch";
 
 // The page's usual order first: it is the default and stays out of the address.
 export const PUBLIC_SORTS = [

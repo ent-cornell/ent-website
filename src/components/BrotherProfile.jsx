@@ -1,7 +1,7 @@
 import React from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import "./Brothers.css";
-import BrotherDetails from "./BrotherDetails";
+import BrotherDetails from "../shared/BrotherDetails";
 import { findBrother, useBrothersPage } from "./brothersPage";
 
 /**

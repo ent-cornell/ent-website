@@ -3,7 +3,7 @@
 // founders or an admin can change a portal venture or show it, and names are unique, so the feed
 // is the public list. StudentVenturesData.js is the fallback, shown while the feed loads and
 // whenever it can't be read or is empty. The page loads this file only when it opens.
-import { VENTURE_STATUSES, ventureNameKey } from "../../portal-api/lib/schema.js";
+import { VENTURE_STATUSES, ventureNameKey } from "../shared/contract";
 import { safeImage, safeLink } from "./ventureLinks";
 
 const FEED = "/api/portal/public/ventures";

@@ -1,19 +1,18 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { api, photoUrl } from "./api";
 import DeleteRecord from "./DeleteRecord";
-import VentureImage from "../VentureImage";
+import VentureImage from "../../shared/VentureImage";
 import { usePortal } from "./PortalContext";
 import { siteStatus } from "./siteApproval";
-import { programName, sectorsOf, statusOf } from "./ventureFilters";
+import { programName, sectorsOf, statusOf } from "../../shared/ventureSearch";
 import { ventureNameKey } from "../../../portal-api/lib/schema.js";
 import {
   MAX_SECTORS,
   PROGRAM_SUGGESTIONS,
-  SECTOR_RUBRIC,
-  STAGE_OPTIONS,
   VENTURE_SECTORS,
   VENTURE_STATUSES,
-} from "./ventureOptions";
+} from "../../shared/contract";
+import { SECTOR_RUBRIC, STAGE_OPTIONS } from "./ventureOptions";
 import { useModalDialog } from "./useModalDialog";
 import { fieldMessage } from "./fieldMessages";
 import { IMAGE_ACCEPT, prepareImage } from "./imageUpload";

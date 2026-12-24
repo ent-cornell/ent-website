@@ -4,21 +4,6 @@
 // neither adds to the download of every other page.
 import { useEffect, useState } from "react";
 
-// What a card with no photo shows (brothersFeed.js, the Profile page's preview): the club's
-// emblem, shown whole instead of cropped to fill the box like a photo.
-export const EMBLEM = "/emblem.svg";
-
-/**
- * The line under a name on /brothers: "Hotel Administration '30", the major alone, "Class of
- * 2030" with no major, or nothing.
- */
-export function cardLine(major, year) {
-  const [subject, grad] = [String(major ?? "").trim(), String(year ?? "").trim()];
-  if (!subject) return grad ? `Class of ${grad}` : "";
-  // A no-break space keeps the year with the last word of the major.
-  return /^\d{4}$/.test(grad) ? `${subject}\u00a0'${grad.slice(2)}` : subject;
-}
-
 /**
  * A brother's address on the site: their name in lowercase ASCII letters and digits joined by
  * hyphens, so "Abe Zinn-Lippard" is /brothers/abe-zinn-lippard. Accents are dropped first.

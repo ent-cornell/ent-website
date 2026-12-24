@@ -3,7 +3,8 @@
 // chose to show their card. BrothersData.js is the fallback, shown
 // whenever the feed can't be read in time or lists nobody. The page loads this file only when it
 // opens.
-import { GREEK_LETTERS, ID_PREFIX, classIndex, isSitePhoto } from "../../portal-api/lib/schema.js";
+import { classTitle } from "../shared/classTitle";
+import { ID_PREFIX, classIndex, isSitePhoto } from "../shared/contract";
 
 const FEED = "/api/portal/public/people";
 // How long the page waits for the feed before it shows the static list.
@@ -62,22 +63,6 @@ const byName = (a, b) =>
 
 // Within a class: the card's class order (siteOrder) first, then cards without one, by name.
 const inClass = (a, b) => a.classOrder - b.classOrder || byName(a, b);
-
-// "Xi" is shown as "Xi Class", the way the page names its classes (also the preview on the
-// portal's Profile page). Greek letters are written as the page writes them whatever their
-// letter case ("kappa" is "Kappa Class"), and runs of spaces count as one, so however the portal
-// spells a class, its people share one heading.
-export function classTitle(name) {
-  const given = String(name ?? "")
-    .trim()
-    .replace(/\s+/g, " ");
-  const base = given.replace(/(?:^| )class$/i, "");
-  if (!base) return given;
-  const letters = base
-    .split(" ")
-    .map((word) => GREEK_LETTERS.find((letter) => letter.toLowerCase() === word.toLowerCase()));
-  return `${letters.every(Boolean) ? letters.join(" ") : base} Class`;
-}
 
 // Oldest class first, as the page lists them (classIndex: Theta before Iota), then names that
 // aren't Greek letters, then people with no class.

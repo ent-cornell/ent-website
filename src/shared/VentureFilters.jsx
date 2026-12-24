@@ -1,9 +1,9 @@
 // The venture filters both ventures pages use: /studentVentures and the portal's Ventures page.
 // A Filters button opens them in a popup (a panel under the button, a sheet from the bottom on
 // phones), and the filters that are on show as small chips that remove themselves. Each page
-// keeps the choices in its address (portal/ventureFilters.js) with useVentureFilters.js.
+// keeps the choices in its address (ventureSearch.js) with useVentureFilters.js.
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { clearedFilters, programName, statusLabel } from "./portal/ventureFilters";
+import { clearedFilters, programName, statusLabel } from "./ventureSearch";
 import "./VentureFilters.css";
 
 // Phones get the sheet from the bottom (VentureFilters.css), modal, with the page held still

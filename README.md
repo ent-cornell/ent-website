@@ -260,10 +260,10 @@ is the fallback: the page shows it at once while the feed loads, and keeps it, w
 when the portal can't be reached, answers something unexpected or lists no venture. A venture opens as a modal dialog: focus moves into
 it, the page behind it is inert, and closing it gives focus back to the card. The home page's wall of ventures reads only the static list.
 
-Every venture image goes through `src/components/VentureImage.jsx`: the cards on both ventures
+Every venture image goes through `src/shared/VentureImage.jsx`: the cards on both ventures
 pages, the `/studentVentures` dialog, the logo preview in the portal's venture form and the
 Admin page's entcornell.com list. The cards' boxes are 3:2 (square on `/studentVentures` on
-phones). Once the image loads, `src/components/imageFit.js` reads it on a 64 px canvas and
+phones). Once the image loads, `src/shared/imageFit.js` reads it on a 64 px canvas and
 decides how it fills its box. A photo (an edge of many colors) fills it, unless it is a banner
 2.4:1 or wider, which shows whole on its edges' mean color. A logo fills the box only when
 filling it cuts nothing off the mark and leaves it room at the box's sides; otherwise it shows
@@ -287,7 +287,7 @@ cached the same way): current members (active, new members and those away) who t
 The Profile page says exactly what the card shows (name, photo, pledge class, graduation year,
 majors and minors, campus involvement and hobbies, an e-board role if they hold one, and the
 email only if they choose it), shows a preview of the card and of the page it opens
-(`src/components/BrotherCard.jsx` and `BrotherDetails.jsx`, the site's own), a choice to show their email and a Contact button, a slider for where the
+(`src/shared/BrotherCard.jsx` and `BrotherDetails.jsx`, the ones the site uses), a choice to show their email and a Contact button, a slider for where the
 photo is cropped (`photoFocus`, 0 for its top to 100 for its bottom) and the card's status: on
 the site, turned on but not shown while the profile is hidden or the member is alumni, or off.
 Turning it on, every change to the card and turning it off show on the page within a few
@@ -330,7 +330,7 @@ while it reads the feed again; the static list is never kept that way. `npm run 
 file's people into the portal once (portal-api README, "Brothers page").
 
 Both ventures pages, `/studentVentures` and the portal's `/portal/ventures`, filter the same way
-(`src/components/VentureFilters.jsx`). A search box and a Filters button, which shows how many
+(`src/shared/VentureFilters.jsx`). A search box and a Filters button, which shows how many
 filters are on, sit above the list; the filters that are on show under them as small chips, each
 with an × that removes it. The button opens a popup: a panel under it on wide screens, a sheet
 from the bottom on phones (600 px and narrower), and it follows that width while open, so turning
@@ -354,8 +354,8 @@ founded year, and A to Z. The feed comes A to Z, so with it the usual order and 
 and most recent moves only the ventures with a founded year (the static list has none). The
 portal offers every sector and status and sorts by most recent,
 recently added or A to Z. Both keep the choices in the address (`?q=`, `?sector=`, `?program=`,
-`?status=`, `?hiring=1`, `?sort=`, read and written by `src/components/portal/ventureFilters.js`
-through `src/components/useVentureFilters.js`), so a filtered list can be shared as a link. A sector
+`?status=`, `?hiring=1`, `?sort=`, read and written by `src/shared/ventureSearch.js`
+through `src/shared/useVentureFilters.js`), so a filtered list can be shared as a link. A sector
 or status that no venture can have, as in a mistyped address, is left out.
 
 <table>
@@ -676,6 +676,8 @@ ent-website/
 │   ├── index.css           Global styles
 │   ├── components/         One .jsx per page or component, each with its own .css;
 │   │                       the *Data.js content files; their *.test.* files
+│   ├── shared/             What the site and the portal both use; imports from neither
+│   ├── boundaries.test.js  The site and the portal don't import from each other
 │   ├── content.test.js     Image paths and sizes
 │   ├── readme.test.js      This README stays in sync with the code
 │   ├── hosting.test.js     vercel.json: the API rewrite, the SPA fallback and headers

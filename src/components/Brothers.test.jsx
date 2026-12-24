@@ -2,11 +2,13 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Link, MemoryRouter, Route, Routes, useNavigate } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import BrotherCard from "./BrotherCard";
+import BrotherCard from "../shared/BrotherCard";
 import BrotherProfile from "./BrotherProfile";
 import Brothers from "./Brothers";
-import { classTitle, feedBrothers, safePhoto } from "./brothersFeed";
-import { cardLine, forgetBrothersPage } from "./brothersPage";
+import { cardLine } from "../shared/brotherText";
+import { classTitle } from "../shared/classTitle";
+import { feedBrothers, safePhoto } from "./brothersFeed";
+import { forgetBrothersPage } from "./brothersPage";
 
 // Made-up people: the repository is public. The page reads this list in place of
 // BrothersData.js when the feed fails or is empty: an e-board member who is also in their

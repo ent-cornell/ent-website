@@ -1,6 +1,6 @@
 // What the Student Ventures page may render from a venture: links that open over http(s) and
 // images on this site. The portal's public feed is checked by the API, and checked again here.
-import { ID_PREFIX, isSitePhoto } from "../../portal-api/lib/schema.js";
+import { ID_PREFIX, isSitePhoto } from "../shared/contract";
 
 /** An http(s) link, with https:// added when it has no scheme ("venture.com"), or undefined. */
 export function safeLink(value) {

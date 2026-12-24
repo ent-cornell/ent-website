@@ -6,7 +6,7 @@ import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import StudentVentures from "./StudentVentures";
 import { feedVentures } from "./studentVenturesFeed";
-import { MAX_SECTORS, VENTURE_SECTORS } from "./portal/ventureOptions";
+import { MAX_SECTORS, VENTURE_SECTORS } from "../shared/contract";
 import { loadImage, mockCanvas, paintPixels, wordmark } from "../test/images";
 
 // Made-up ventures and founders: the repository is public. The page reads this list in place
@@ -538,7 +538,7 @@ describe("Student Ventures page", () => {
     const chip = within(screen.getByRole("list", { name: "Filters on" })).getAllByRole("button")[0];
     expect(chip).toHaveAccessibleName(`Remove ${"Lab".repeat(20)}`);
     // And a long chip wraps instead of running off the page.
-    const css = readFileSync(join(import.meta.dirname, "VentureFilters.css"), "utf8");
+    const css = readFileSync(join(import.meta.dirname, "../shared/VentureFilters.css"), "utf8");
     expect(css).toMatch(/\.filter-tag \{[^}]*overflow-wrap: anywhere;/);
     expect(css).toMatch(/\.filter-tags li \{[^}]*max-width: 100%;/);
   });

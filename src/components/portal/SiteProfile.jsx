@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
-import BrotherCard from "../BrotherCard";
-import BrotherDetails from "../BrotherDetails";
-import { classTitle } from "../brothersFeed";
+import BrotherCard from "../../shared/BrotherCard";
+import BrotherDetails from "../../shared/BrotherDetails";
+import { classTitle } from "../../shared/classTitle";
 import { api, photoUrl, waitMessage } from "./api";
 import { SITE_PERSON_STATUSES } from "../../../portal-api/lib/schema.js";
 import { personSiteStatus } from "./siteApproval";

@@ -1,6 +1,7 @@
 import React from "react";
 import { Link } from "react-router-dom";
-import { EMBLEM, cardLine } from "./brothersPage";
+import { EMBLEM, cardLine } from "./brotherText";
+import "./BrotherCard.css";
 
 const filled = (value) => String(value ?? "").trim() !== "";
 
