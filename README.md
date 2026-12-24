@@ -102,34 +102,33 @@ flowchart LR
 
 ## ◆ Pages
 
-| Route                   | File                                       | What it shows                                                                        |
-| ----------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------ |
-| `/`                     | `src/components/founders/FoundersHome.jsx` | Home: scroll-driven hero, ventures, a year at ENT, the chapter, recruitment          |
-| `/about`                | `src/components/About.jsx`                 | Our story, mission and new-member education                                          |
-| `/Values`               | `src/components/Values.jsx`                | Brotherhood, authenticity, passion, mentoring                                        |
-| `/studentVentures`      | `src/components/StudentVentures.jsx`       | Member ventures; search, filters in a popup, a responsive 4/3/2-column grid          |
-| `/SBC`                  | `src/components/SBC.jsx`                   | Small Business Collective, links to [sbc.entcornell.com](https://sbc.entcornell.com) |
-| `/recruitment`          | `src/components/Recruitment.jsx`           | Recruitment timeline, application rounds and FAQ                                     |
-| `/brothers`             | `src/components/Brothers.jsx`              | Executive board, members by pledge class, from the portal's feed                     |
-| `/brothers/:slug`       | `src/components/BrotherProfile.jsx`        | One brother's page, opened from their card on `/brothers`                            |
-| `/newsletter`           | `src/components/Newsletter.jsx`            | Newsletter archive (hidden from the navbar, linked from the footer)                  |
-| `/privacy`              | `src/components/Privacy.jsx`               | What the member portal stores and who sees it (linked from the footer)               |
-| `/new`                  | `src/App.jsx`                              | Old preview link of the redesign; redirects to `/`                                   |
-| `/portal`               | `src/components/portal/Directory.jsx`      | Member portal (sign-in below): directory of brothers and alumni, search and filters  |
-| `/portal/profile`       | `src/components/portal/Profile.jsx`        | Your profile: photo, details, contact email and your card on entcornell.com          |
-| `/portal/ventures`      | `src/components/portal/Ventures.jsx`       | Ventures founded by members                                                          |
-| `/portal/professionals` | `src/components/portal/Professionals.jsx`  | Professionals ENT has worked with, and every time we did; members add and edit them  |
-| `/portal/lineage`       | `src/components/portal/Lineage.jsx`        | Bigs, littles and families                                                           |
-| `/portal/match`         | `src/components/portal/Match.jsx`          | Brothers and professionals who share your interests                                  |
-| `/portal/resources`     | `src/components/portal/Resources.jsx`      | Useful links and documents; members add and edit them                                |
-| `/portal/connections`   | `src/components/portal/Connections.jsx`    | Graph of who shares interests, ventures, majors, classes and e-boards                |
-| `/portal/history`       | `src/components/portal/History.jsx`        | Past e-boards, pitch comps and pledge classes                                        |
-| `/portal/account`       | `src/components/portal/Account.jsx`        | The Google account you sign in with; sign out                                        |
-| `/portal/admin`         | `src/components/portal/Admin.jsx`          | Accounts, entcornell.com review, invites, pledge classes, settings; admins only      |
-| `/portal/join`          | `src/App.jsx`                              | Invite links land here; the portal keeps the invite and redirects to `/portal`       |
-| `/newsletter/:id`       | `src/components/NewsletterPage.jsx`        | One issue, with a full-screen reader                                                 |
-| `/portal/*`             | `src/App.jsx`                              | Any other portal address: "Page not found" inside the portal, with the portal's nav  |
-| `*`                     | `src/App.jsx`                              | Any other address: "Page not found" with the navbar, the footer and links back       |
+| Route                   | File                                       | What it shows                                                                       |
+| ----------------------- | ------------------------------------------ | ----------------------------------------------------------------------------------- |
+| `/`                     | `src/components/founders/FoundersHome.jsx` | Home: scroll-driven hero, ventures, a year at ENT, the chapter, recruitment         |
+| `/about`                | `src/components/About.jsx`                 | Our story, mission and new-member education                                         |
+| `/Values`               | `src/components/Values.jsx`                | Brotherhood, authenticity, passion, mentoring                                       |
+| `/studentVentures`      | `src/components/StudentVentures.jsx`       | Member ventures; search, filters in a popup, a responsive 4/3/2-column grid         |
+| `/recruitment`          | `src/components/Recruitment.jsx`           | Recruitment timeline, application rounds and FAQ                                    |
+| `/brothers`             | `src/components/Brothers.jsx`              | Executive board, members by pledge class, from the portal's feed                    |
+| `/brothers/:slug`       | `src/components/BrotherProfile.jsx`        | One brother's page, opened from their card on `/brothers`                           |
+| `/newsletter`           | `src/components/Newsletter.jsx`            | Newsletter archive (hidden from the navbar, linked from the footer)                 |
+| `/privacy`              | `src/components/Privacy.jsx`               | What the member portal stores and who sees it (linked from the footer)              |
+| `/new`                  | `src/App.jsx`                              | Old preview link of the redesign; redirects to `/`                                  |
+| `/portal`               | `src/components/portal/Directory.jsx`      | Member portal (sign-in below): directory of brothers and alumni, search and filters |
+| `/portal/profile`       | `src/components/portal/Profile.jsx`        | Your profile: photo, details, contact email and your card on entcornell.com         |
+| `/portal/ventures`      | `src/components/portal/Ventures.jsx`       | Ventures founded by members                                                         |
+| `/portal/professionals` | `src/components/portal/Professionals.jsx`  | Professionals ENT has worked with, and every time we did; members add and edit them |
+| `/portal/lineage`       | `src/components/portal/Lineage.jsx`        | Bigs, littles and families                                                          |
+| `/portal/match`         | `src/components/portal/Match.jsx`          | Brothers and professionals who share your interests                                 |
+| `/portal/resources`     | `src/components/portal/Resources.jsx`      | Useful links and documents; members add and edit them                               |
+| `/portal/connections`   | `src/components/portal/Connections.jsx`    | Graph of who shares interests, ventures, majors, classes and e-boards               |
+| `/portal/history`       | `src/components/portal/History.jsx`        | Past e-boards, pitch comps and pledge classes                                       |
+| `/portal/account`       | `src/components/portal/Account.jsx`        | The Google account you sign in with; sign out                                       |
+| `/portal/admin`         | `src/components/portal/Admin.jsx`          | Accounts, entcornell.com review, invites, pledge classes, settings; admins only     |
+| `/portal/join`          | `src/App.jsx`                              | Invite links land here; the portal keeps the invite and redirects to `/portal`      |
+| `/newsletter/:id`       | `src/components/NewsletterPage.jsx`        | One issue, with a full-screen reader                                                |
+| `/portal/*`             | `src/App.jsx`                              | Any other portal address: "Page not found" inside the portal, with the portal's nav |
+| `*`                     | `src/App.jsx`                              | Any other address: "Page not found" with the navbar, the footer and links back      |
 
 `/members` redirects to `/brothers`. Every page shares the navbar, the footer and the
 upcoming-event popup, wired in `src/App.jsx`, and opens at its top (`ScrollToTop` there) unless

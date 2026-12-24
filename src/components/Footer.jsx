@@ -38,7 +38,6 @@ const Footer = () => {
             {/* Pages the navbar leaves out: this is the only way to reach them. */}
             <div className="footer-links">
               <Link to="/Values">Values</Link>
-              <Link to="/SBC">SBC</Link>
               <Link to="/newsletter">Newsletter</Link>
               <Link to="/privacy">Privacy</Link>
             </div>
