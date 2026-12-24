@@ -303,6 +303,8 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 
 ### Removed
 
+- Dependabot. The portal's dependencies are updated by hand at the start of each semester, as
+  "Keeping it running" in `portal-api/README.md` says.
 - The footer's "Member Portal" link and the privacy page's link to `/portal`, which gave away the
   secret way in. The privacy page still names the portal, and a test checks that no public page
   links to it.
