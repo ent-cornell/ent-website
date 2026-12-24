@@ -317,6 +317,10 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 
 ### Changed
 
+- The member portal has its own repo, `ent-cornell/ent-portal`, and its own address,
+  `portal.entcornell.com`, on the club's accounts. `/portal` and every page under it redirect
+  there. `/brothers` and `/studentVentures` read its public feeds from the new address and look the
+  same. The site forwards only those feeds: the rest of the API is no longer reachable here.
 - The code the site and the portal both use lives in `src/shared/`, and neither imports from the
   other any more (`src/boundaries.test.js` checks it), so the portal can move to its own repo.
   `src/shared/contract.js` is the only file outside the portal that reads `portal-api/`. The

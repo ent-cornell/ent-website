@@ -57,7 +57,7 @@ function repo(files) {
 
 describe("isContentPath", () => {
   it("agrees with src/readme.test.js on every .js file in src/components", () => {
-    const files = ["", "founders/", "portal/"].flatMap((dir) =>
+    const files = ["", "founders/"].flatMap((dir) =>
       readdirSync(join(ROOT, "src/components", dir), { withFileTypes: true })
         .filter((entry) => entry.isFile() && entry.name.endsWith(".js"))
         .map((entry) => `src/components/${dir}${entry.name}`),
@@ -65,7 +65,7 @@ describe("isContentPath", () => {
     const listedInReadme = (path) =>
       /Data\.js$/.test(path) || /\/(recruitmentEvents|applicationConfig)\.js$/.test(path);
     expect(files.filter((path) => isContentPath(path) !== listedInReadme(path))).toEqual([]);
-    expect(files.filter(isContentPath).length).toBeGreaterThan(5);
+    expect(files.filter(isContentPath).length).toBeGreaterThan(4);
   });
 
   it("counts public/, docs/ and Markdown as content", () => {
@@ -75,7 +75,6 @@ describe("isContentPath", () => {
       "docs/readme/home.webp",
       "README.md",
       "CHANGELOG.md",
-      "portal-api/README.md",
     ];
     expect(paths.filter((path) => !isContentPath(path))).toEqual([]);
   });
@@ -86,7 +85,7 @@ describe("isContentPath", () => {
       "src/components/Newsletter.jsx",
       "src/components/TeamData.jsx",
       "src/components/Newsletter.css",
-      "src/components/portal/api.js",
+      "src/components/brothersFeed.js",
       "src/components/BrothersData.test.js",
       "src/components/deeper/moreData.js",
       "src/content.test.js",
@@ -113,15 +112,7 @@ describe("planCheck", () => {
       fullCheck: [],
       formatFiles: ["README.md", "public/new.webp", "src/components/NewsletterData.js"],
       testFiles: ["src/content.test.js", "src/readme.test.js", "src/components/NewsletterData.js"],
-      skipPortalTests: true,
     });
-  });
-
-  it("runs the portal's tests only when the portal's own content changed", () => {
-    const exists = () => true;
-    expect(planCheck(["src/components/BrothersData.js"], { exists }).skipPortalTests).toBe(true);
-    const history = planCheck(["src/components/portal/historyData.js"], { exists });
-    expect(history.skipPortalTests).toBe(false);
   });
 
   it("asks for the full check for code, and for a content file deleted on disk or in git", () => {
@@ -204,7 +195,7 @@ describe("main", () => {
       "README.md",
       "src/App.jsx",
       "src/components/NewsletterData.js",
-      "src/components/portal/historyData.js",
+      "src/components/founders/foundersData.js",
     ];
     const clone = repo(files);
     clone.write(".gitignore", "node_modules\n");
@@ -245,8 +236,6 @@ describe("main", () => {
         [
           "related",
           "--run",
-          "--exclude",
-          "src/components/portal/**",
           "src/content.test.js",
           "src/readme.test.js",
           "src/components/NewsletterData.js",

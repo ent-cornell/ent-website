@@ -13,7 +13,6 @@ const ROUTES = [
   ["/brothers", /brothers/i],
   ["/brothers/nobody-example", /brother not found/i],
   ["/newsletter", /newsletter/i],
-  ["/portal", /member portal/i],
 ];
 
 describe("App routes", () => {
@@ -24,7 +23,7 @@ describe("App routes", () => {
   });
 
   // The way in is a secret (founders/Portrait.jsx): no public page links to the portal.
-  it.each([...ROUTES.filter(([path]) => path !== "/portal"), ["/privacy", /privacy/i]])(
+  it.each([...ROUTES, ["/privacy", /privacy/i]])(
     "has no link to the portal on %s",
     async (path, heading) => {
       window.history.pushState({}, "", path);
@@ -32,7 +31,7 @@ describe("App routes", () => {
       await screen.findAllByRole("heading", { level: 1, name: heading });
       const links = [...document.querySelectorAll("a[href]")].map((a) => a.getAttribute("href"));
       expect(links.length).toBeGreaterThan(0);
-      expect(links.filter((href) => /^(https?:\/\/[^/]*)?\/portal/i.test(href))).toEqual([]);
+      expect(links.filter((href) => /\/\/portal\.|\/portal/i.test(href))).toEqual([]);
     },
   );
 

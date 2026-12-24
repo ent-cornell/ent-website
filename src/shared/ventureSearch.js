@@ -9,7 +9,7 @@ import {
   VENTURE_STATUSES,
 } from "./contract";
 
-export const SORTS = [
+const SORTS = [
   { id: "recent", label: "Most recent" },
   { id: "added", label: "Recently added" },
   { id: "name", label: "A to Z" },

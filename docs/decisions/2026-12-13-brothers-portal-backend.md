@@ -1,5 +1,8 @@
 # Brothers portal backend: Postgres, Vercel Functions and Google sign-in
 
+> The portal moved to [ent-portal](https://github.com/ent-cornell/ent-portal) on December 24, 2026.
+> This is kept as history: the paths below are the old ones.
+
 ## Context
 
 The chapter wants a private brothers portal: a directory of members and alumni, their

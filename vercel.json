@@ -8,18 +8,45 @@
     {
       "source": "/(.*)",
       "headers": [
-        { "key": "Referrer-Policy", "value": "strict-origin" },
-        { "key": "X-Content-Type-Options", "value": "nosniff" },
-        { "key": "X-Frame-Options", "value": "SAMEORIGIN" },
-        { "key": "Content-Security-Policy", "value": "frame-ancestors 'self'" }
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "SAMEORIGIN"
+        },
+        {
+          "key": "Content-Security-Policy",
+          "value": "frame-ancestors 'self'"
+        }
       ]
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/portal",
+      "destination": "https://portal.entcornell.com",
+      "permanent": false
+    },
+    {
+      "source": "/portal/:path*",
+      "destination": "https://portal.entcornell.com/:path*",
+      "permanent": false
     }
   ],
   "rewrites": [
     {
-      "source": "/api/portal/:path(.*)",
-      "destination": "https://ent-portal-api.vercel.app/api/portal/:path"
+      "source": "/api/portal/public/:path(.*)",
+      "destination": "https://portal.entcornell.com/api/portal/public/:path"
     },
-    { "source": "/((?!api/).*)", "destination": "/index.html" }
+    {
+      "source": "/((?!api/).*)",
+      "destination": "/index.html"
+    }
   ]
 }

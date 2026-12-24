@@ -1,3 +1,0 @@
-# The portal API has no pages. Vercel serves this folder, and nothing else, as static files.
-User-agent: *
-Disallow: /

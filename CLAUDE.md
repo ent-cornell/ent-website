@@ -3,16 +3,15 @@
 The public website of Epsilon Nu Tau, Cornell (www.entcornell.com): a static React SPA built
 with Vite and deployed by Vercel.
 
-**It is not:** an application system. The public pages are static: their content lives in
+**It is not:** an application system, nor the member portal. The portal is `ent-cornell/ent-portal`,
+at portal.entcornell.com. The public pages here are static: their content lives in
 `src/components/**/*Data.js` and `recruitmentEvents.js`, except `/studentVentures` and
 `/brothers`, which show the portal's public feeds (ventures their founders chose to show, and
 current members who chose to show their card, as soon as they turn it on) and fall back to
 their static lists when the portal can't be reached or lists none (`/studentVentures` also
 while loading; `/brothers` shows no cards while loading). Each card on `/brothers` opens that
-brother's page, `/brothers/<name>`, from the same list. `/portal` is the
-member portal; its data and sign-in come from the portal API, a separate project in
-`portal-api/` (see its README). Who owns each hosted piece of the portal, how to move it to the
-club and the yearly checklist are in that README's "Keeping it running" section.
+brother's page, `/brothers/<name>`, from the same list. `vercel.json` forwards the two feeds and
+redirects `/portal` to the portal.
 
 The rules for everyone, roles and approvals included, are in `CONTRIBUTING.md`; this file adds
 what an agent needs and never loosens them. Personal standards on someone's machine apply only
@@ -41,7 +40,7 @@ where the repo says nothing.
 | ------------------------ | ------------------------------------------------------------------------- |
 | Routes and shared layout | `src/App.jsx`                                                             |
 | Pages and components     | `src/components/*.jsx` (each with its `.css`)                             |
-| Used by site and portal  | `src/shared/` (the site and the portal never import from each other)      |
+| Copied in the portal too | `src/shared/` (change both repos; `contract.js` mirrors its schema)       |
 | Content                  | `src/components/*Data.js`, `recruitmentEvents.js`, `applicationConfig.js` |
 | Static files and images  | `public/`                                                                 |
 | Hosting config           | `vercel.json`                                                             |

@@ -16,8 +16,8 @@ describe("README", () => {
   });
 
   it("documents every content file", () => {
-    // Content lives in src/components and in the home's and the portal's own folders.
-    const contentFiles = ["", "founders/", "portal/"].flatMap((dir) =>
+    // Content lives in src/components and in the home's own folder.
+    const contentFiles = ["", "founders/"].flatMap((dir) =>
       readdirSync(join(ROOT, "src/components", dir))
         .filter(
           (name) =>
