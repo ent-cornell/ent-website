@@ -13,7 +13,6 @@ import {
 import Newsletter from "./components/Newsletter";
 import Brothers from "./components/Brothers";
 import Recruitment from "./components/Recruitment";
-import SBC from "./components/SBC";
 import NewsletterPage from "./components/NewsletterPage";
 import NavBar from "./components/NavBar";
 import Footer from "./components/Footer";
@@ -116,7 +115,6 @@ export default function App() {
           <Route path="/recruitment" element={<Recruitment />} />
           <Route path="/studentVentures" element={<StudentVentures />} />
           <Route path="/about" element={<About />} />
-          <Route path="/SBC" element={<SBC />} />
           <Route path="/Values" element={<Values />} />
           <Route path="/privacy" element={<Privacy />} />
           <Route path="/portal" element={<Portal />}>

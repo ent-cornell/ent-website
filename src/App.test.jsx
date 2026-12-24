@@ -9,7 +9,6 @@ const ROUTES = [
   ["/about", /about us/i],
   ["/Values", /values/i],
   ["/studentVentures", /student ventures/i],
-  ["/SBC", /small business collective/i],
   ["/recruitment", /fall \d{4}/i],
   ["/brothers", /brothers/i],
   ["/brothers/nobody-example", /brother not found/i],
@@ -109,9 +108,9 @@ describe("App routes", () => {
 
   it("opens a page from the footer at its top", async () => {
     const scrollTo = vi.spyOn(window, "scrollTo");
-    window.history.pushState({}, "", "/SBC");
+    window.history.pushState({}, "", "/newsletter/3");
     render(<App />);
-    await screen.findByRole("heading", { level: 1, name: /small business collective/i });
+    await screen.findByRole("heading", { level: 1 });
     scrollTo.mockClear();
     const footer = screen.getByRole("navigation", { name: "Footer" });
     await userEvent.click(within(footer).getByRole("link", { name: "Privacy" }));

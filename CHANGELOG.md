@@ -303,6 +303,7 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 
 ### Removed
 
+- The `/SBC` page and its footer link: the Small Business Collective no longer runs.
 - Dependabot. The portal's dependencies are updated by hand at the start of each semester, as
   "Keeping it running" in `portal-api/README.md` says.
 - The footer's "Member Portal" link and the privacy page's link to `/portal`, which gave away the
