@@ -8,6 +8,11 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 
 ### Added
 
+- Roles and approval rules in `CONTRIBUTING.md`: the chapter owns the repo and the VP of Tech
+  maintains it and approves every change, whoever makes it. `.github/CODEOWNERS` asks them for
+  the review. `CLAUDE.md` now points to these rules instead of a file on one person's machine.
+- The repo moved from the `entcornell` user account to the `ent-cornell` GitHub organization, so
+  people can hold roles without sharing a login. GitHub redirects the old links.
 - `npm run check:content`, the quick check for a content-only change (the data files in the
   README's Update the content table, `public/`, `docs/`, Markdown). It runs the same steps as
   the full check (lint, formatting, tests, dead code, build), but checks the formatting of the

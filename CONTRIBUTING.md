@@ -4,6 +4,62 @@ Thanks for helping keep the ENT website up to date. Most changes are content upd
 (members, events, ventures); the [README](README.md#-update-the-content) says which file to
 edit for each.
 
+## Roles
+
+This repo belongs to the chapter, not to whoever maintains it. Roles follow the position, so
+they pass on when the position does.
+
+| Role            | Who                                                                                                                                   | Can do                                                                        |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Owner           | The chapter, through the `ent-cornell` GitHub organization. Its owners are the VP of Tech and `entcornell`, the chapter's own account | Give and remove access, change the settings, hand the repo over               |
+| Maintainer      | VP of Tech: `@wagnersebastiandc`                                                                                                      | Decide the rules, the code and the priorities; approve and merge every change |
+| Tech team       | `@Umang3211`                                                                                                                          | Write code and comment on pull requests                                       |
+| Content editors | Everyone else with write access                                                                                                       | Propose content updates, and code changes too, through pull requests          |
+
+### Who approves
+
+**The VP of Tech approves every change, and nobody else does.** That covers content, code, the
+portal and these rules, whoever wrote the change.
+
+- Open a pull request, get CI green and wait for the VP of Tech's approval. The VP of Tech
+  merges it.
+- Reviews from anyone else are welcome, but they don't count as the approval.
+- An AI tool's review doesn't count either, and no AI tool approves or merges on its own.
+- The VP of Tech's own changes go through a pull request with green CI too. GitHub doesn't let
+  anyone approve their own pull request, so merging it is the approval.
+- [`.github/CODEOWNERS`](.github/CODEOWNERS) makes GitHub ask the VP of Tech for a review on
+  every pull request. It only blocks a merge once `main` is protected (below); until then we
+  follow this rule by agreement.
+
+### Protecting `main`
+
+An organization owner sets this in Settings → Rules → Rulesets, for the default branch: require
+a pull request with one approval and review from Code Owners, dismiss approvals when new commits
+are pushed, require the `verify` and `portal-api` checks, allow squash merges only, and block
+force pushes and deletions. The repository admin role can bypass it for pull requests only, so
+the VP of Tech can merge their own.
+
+### When people change
+
+At the start of each semester, and whenever a position changes hands, the VP of Tech:
+
+1. Removes the access of anyone who left or no longer needs it.
+2. Updates the names in this file and in `.github/CODEOWNERS`, and the organization's owners.
+   It always has two: the VP of Tech and `entcornell`.
+3. Hands over the hosted pieces of the portal
+   ([Keeping it running](portal-api/README.md#keeping-it-running)).
+
+A VP of Tech names the next one and does this with them before leaving. The chapter's
+exec board keeps the `entcornell` login and its recovery codes.
+
+### Which rule wins
+
+1. This file, for everyone.
+2. [`CLAUDE.md`](CLAUDE.md) and
+   [`.github/copilot-instructions.md`](.github/copilot-instructions.md), for AI tools. They
+   follow this file and can't loosen it.
+3. Anyone's personal settings or standards, only where the repo says nothing.
+
 ## Setup
 
 ```sh
@@ -29,7 +85,8 @@ npm run dev             # http://localhost:3000
    real check output under **Proof**.
 5. CI must be green. Open the **Vercel preview** linked on the PR and check the pages you
    changed.
-6. Merge with **squash**.
+6. Wait for the VP of Tech's approval ([Who approves](#who-approves)). The VP of Tech merges it
+   with **squash**.
 
 ## `main` is production
 

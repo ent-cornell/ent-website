@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://www.entcornell.com"><img alt="Live site" src="https://img.shields.io/website?url=https%3A%2F%2Fwww.entcornell.com&style=for-the-badge&label=www.entcornell.com&up_message=live&up_color=6E1010&down_color=555555"></a>
-  <a href="https://github.com/entcornell/ent-website/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/entcornell/ent-website/ci.yml?branch=main&style=for-the-badge&label=CI&color=6E1010"></a>
+  <a href="https://github.com/ent-cornell/ent-website/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/ent-cornell/ent-website/ci.yml?branch=main&style=for-the-badge&label=CI&color=6E1010"></a>
   <img alt="Deployed on Vercel" src="https://img.shields.io/badge/Vercel-deployed-111111?style=for-the-badge&logo=vercel&logoColor=white">
 </p>
 
@@ -377,7 +377,7 @@ You need [Node.js](https://nodejs.org) 24, pinned in `.nvmrc` (with
 [nvm](https://github.com/nvm-sh/nvm), run `nvm use`).
 
 ```sh
-git clone https://github.com/entcornell/ent-website.git
+git clone https://github.com/ent-cornell/ent-website.git
 cd ent-website
 npm ci                  # install the exact versions from package-lock.json
 npm run hooks:install   # once per clone: enables the commit guard
@@ -620,7 +620,9 @@ flowchart LR
    is enough ([Quality checks](#-quality-checks)); CI runs everything on the pull request.
 4. Push and open a pull request. Wait for CI, open the **Vercel preview** linked on the PR,
    and check the pages you changed.
-5. **Squash merge.** `main` is production: the merge publishes the site.
+5. Wait for the VP of Tech's approval: every change needs it
+   ([who approves](CONTRIBUTING.md#who-approves)).
+6. **Squash merge**, by the VP of Tech. `main` is production: the merge publishes the site.
 
 A tab that was open before the deploy keeps the old build. When it opens a page that loads on
 demand (a brother's page, the portal), that page's file from the old build is gone, so
@@ -687,7 +689,7 @@ ent-website/
 ├── docs/
 │   ├── decisions/          Why the project is set up the way it is
 │   └── readme/             Banner (banner.html is its source) and screenshots
-├── .github/                CI workflow, PR and issue templates, Copilot instructions
+├── .github/                CI workflow, code owners, PR and issue templates, Copilot instructions
 ├── vite.config.js          Build, dev server and test config
 └── vercel.json             Hosting config
 ```

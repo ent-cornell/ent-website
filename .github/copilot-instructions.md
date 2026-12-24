@@ -11,4 +11,5 @@ change:
 - Add a line to `CHANGELOG.md` under `[Unreleased]`, and update `README.md` when it describes
   what you changed.
 - Never push to `main`. Branch and open a pull request, then stop. Don't merge it: merging
-  publishes the site, so a person merges once CI is green and the Vercel preview looks right.
+  publishes the site, so the VP of Tech approves and merges it once CI is green and the Vercel preview
+  looks right.

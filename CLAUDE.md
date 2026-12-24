@@ -14,13 +14,15 @@ member portal; its data and sign-in come from the portal API, a separate project
 `portal-api/` (see its README). Who owns each hosted piece of the portal, how to move it to the
 club and the yearly checklist are in that README's "Keeping it running" section.
 
-Follows `~/.claude/standards/engineering.md`; anything below wins over it.
+The rules for everyone, roles and approvals included, are in `CONTRIBUTING.md`; this file adds
+what an agent needs and never loosens them. Personal standards on someone's machine apply only
+where the repo says nothing.
 
 ## Hard rules
 
 1. English everywhere in the repo. We talk in Spanish.
-2. `main` is production (Vercel). Never push to it: branch → PR → squash. Merge only on the
-   owner's go-ahead.
+2. `main` is production (Vercel). Never push to it: branch → PR → squash. The VP of Tech
+   approves every change (`CONTRIBUTING.md`): merge only when they ask for that merge.
 3. `npm run check && npm run build` pass before any PR. A content-only change (the data files
    in the README's Update the content table, `public/`, `docs/`, Markdown) can run
    `npm run check:content` instead; CI runs the full check on the PR either way.
@@ -42,6 +44,7 @@ Follows `~/.claude/standards/engineering.md`; anything below wins over it.
 | Content                  | `src/components/*Data.js`, `recruitmentEvents.js`, `applicationConfig.js` |
 | Static files and images  | `public/`                                                                 |
 | Hosting config           | `vercel.json`                                                             |
+| Roles and approvals      | `CONTRIBUTING.md`, `.github/CODEOWNERS`                                   |
 | Decisions                | `docs/decisions/`                                                         |
 
 ## Commands
