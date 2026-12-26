@@ -71,22 +71,36 @@
   margin-top: 8px;
 }
 
-.about-work {
+.about-story {
+  padding-top: 48px;
+}
+.about-story > p {
+  max-width: 21em;
+  margin-bottom: clamp(48px, 6vw, 88px);
+  font-size: clamp(28px, 3.4vw, 48px);
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+  color: var(--ent-ink);
+}
+
+.about-year {
   padding-bottom: 128px;
 }
-.about-work ul {
+.about-year ol {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 56px 32px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 52px 18px;
   margin: 48px 0 0;
   padding: 0;
   list-style: none;
 }
-.about-work h3 {
-  margin: 20px 0 8px;
+.about-year h3 {
+  margin-top: 16px;
 }
-.about-work li p {
-  max-width: 32em;
+.about-year .about-when {
+  margin-bottom: 6px;
+  color: var(--ent-ink);
 }
 
 .about-next {
@@ -110,18 +124,18 @@
   .about-nme {
     padding-block: 88px;
   }
+  .about-year ol,
   .about-values ul {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .about-values,
-  .about-work,
+  .about-year,
   .about-next {
     padding-bottom: 88px;
   }
 }
 @media (max-width: 600px) {
-  .about-work ul {
-    grid-template-columns: 1fr;
-    gap: 40px;
+  .about-year ol {
+    gap: 32px 14px;
   }
 }

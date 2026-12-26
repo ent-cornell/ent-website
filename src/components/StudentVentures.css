@@ -181,6 +181,9 @@
   margin: 10px 0 8px;
   color: var(--ent-ink);
 }
+.ventures-page .venture-programs {
+  margin: -4px 0 8px;
+}
 .venture-card .ent-link {
   position: relative;
   z-index: 2;

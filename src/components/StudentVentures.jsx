@@ -23,6 +23,9 @@ import { safeLink } from "./ventureLinks";
 import VentureImage from "../shared/VentureImage";
 import Words from "./Words";
 
+// "ENT Pitch Competition, Fall 2025 (Mu)" without the pledge class, which visitors don't know.
+const shortProgram = (program) => programName(program).replace(/\s*\([^)]*\)$/, "");
+
 function VentureCard({ venture, onOpen, cardRef }) {
   const ventureUrl = safeLink(venture.link);
   return (
@@ -49,6 +52,9 @@ function VentureCard({ venture, onOpen, cardRef }) {
       <h2 className="venture-caption">{venture.title}</h2>
       <p className="venture-line">{venture.tagline || venture.desc}</p>
       {venture.founder && <p className="venture-founder">Founded by {venture.founder}</p>}
+      {venture.programs && (
+        <p className="venture-programs">{venture.programs.map(shortProgram).join(", ")}</p>
+      )}
       {ventureUrl && (
         <a className="ent-link" href={ventureUrl} target="_blank" rel="noopener noreferrer">
           Learn more

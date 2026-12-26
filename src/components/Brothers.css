@@ -28,7 +28,8 @@
   width: 100%;
   height: clamp(260px, 36vw, 620px);
   object-fit: cover;
-  object-position: 50% 62%;
+  /* The people, rather than the sky. */
+  object-position: 50% 100%;
 }
 
 .m-container {

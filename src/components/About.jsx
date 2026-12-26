@@ -4,30 +4,63 @@ import NmeSteps from "./NmeSteps";
 import Words from "./Words";
 import "./About.css";
 
-const WORK = [
+// The chapter's year in order. Photos: public/images/about/year/<photo>.webp.
+const YEAR = [
   {
-    title: "Cornell Creators’ Market",
-    text: "We run a market where students from all over Cornell, in ENT or not, show and sell what they make.",
-    image: "/images/about/market.webp",
-    alt: "Students walking past the Creators’ Market stands on the Arts Quad",
+    when: "Every semester",
+    title: "Recruitment",
+    text: "Clubfest, info sessions, coffee chats and a barbecue.",
+    photo: "recruitment",
+    alt: "Three members at Clubfest under rocket balloons",
   },
   {
-    title: "Speakers and workshops",
-    text: "Founders, faculty and companies come to campus to talk, teach and work with our members.",
-    image: "/images/about/speakers.webp",
-    alt: "Four speakers on stage at ENT’s entrepreneurship faculty panel",
+    when: "Fall",
+    title: "Creators’ Market",
+    text: "Students from all over Cornell sell what they make at a market we run.",
+    photo: "market",
+    alt: "Students around the tables of the Creators’ Market",
   },
   {
+    when: "Fall",
+    title: "Speakers",
+    text: "Founders, faculty and investors come to campus to talk with us.",
+    photo: "speakers",
+    alt: "Speakers on stage at ENT’s entrepreneurship faculty panel",
+  },
+  {
+    when: "Fall",
     title: "Philanthropy",
-    text: "We raise money for good causes with events such as Pickle for a Purpose and our 5K.",
-    image: "/images/about/philanthropy.webp",
-    alt: "Five students together on the court at Pickle for a Purpose",
+    text: "A 5K, a pickleball tournament and more, for causes we care about.",
+    photo: "skirun",
+    alt: "Two members cheering in their Epsilon Nu Tau 5K shirts",
   },
   {
-    title: "Youth mentorship",
-    text: "Members mentor Ithaca’s young entrepreneurs and judge Fish Tank, their yearly pitch event.",
-    image: "/images/about/fish-tank.webp",
-    alt: "ENT members in maroon at the judges’ table at Fish Tank",
+    when: "Fall",
+    title: "New York trek",
+    text: "A weekend of founders and startup events in the city.",
+    photo: "new-york",
+    alt: "The chapter by the river with the Manhattan skyline behind",
+  },
+  {
+    when: "Fall",
+    title: "Pitch Competition",
+    text: "New members present what they built to a panel of judges.",
+    photo: "pitch",
+    alt: "A new member holding a certificate between two people in suits",
+  },
+  {
+    when: "Spring",
+    title: "Fish Tank",
+    text: "We mentor Ithaca’s young entrepreneurs with YEM and judge their pitches.",
+    photo: "fish-tank",
+    alt: "ENT members at the judges’ table at Fish Tank",
+  },
+  {
+    when: "Spring",
+    title: "Spring retreat",
+    text: "The whole chapter goes away for a weekend together.",
+    photo: "retreat",
+    alt: "The chapter cheering in a vineyard at sunset",
   },
 ];
 
@@ -48,8 +81,7 @@ export default function About() {
           </h1>
           <p className="about-lead">
             Epsilon Nu Tau is a co-ed professional organization. We help students launch and sustain
-            real businesses, through new member education, mentorship and a brotherhood that builds
-            together.
+            real businesses, through education, mentorship and a brotherhood that builds together.
           </p>
           <Link className="ent-button" to="/contact">
             Work with us
@@ -65,7 +97,11 @@ export default function About() {
         />
       </section>
 
-      <section>
+      <section className="about-story" aria-label="Our story">
+        <p>
+          Epsilon Nu Tau began in 2008 at the University of Dayton as the nation’s first
+          entrepreneurship fraternity. Our chapter, Tau, started at Cornell in 2020.
+        </p>
         <Facts />
       </section>
 
@@ -87,24 +123,31 @@ export default function About() {
         </div>
       </section>
 
+      <section className="about-year" aria-labelledby="about-year-title">
+        <h2 id="about-year-title">A year at ENT</h2>
+        <ol>
+          {YEAR.map(({ when, title, text, photo, alt }) => (
+            <li key={title} className="ent-rise">
+              <img
+                src={`/images/about/year/${photo}.webp`}
+                alt={alt}
+                width="900"
+                height="1125"
+                loading="lazy"
+              />
+              <h3>{title}</h3>
+              <p className="about-when">{when}</p>
+              <p>{text}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
+
       <section className="about-values" aria-labelledby="about-values-title">
         <h2 id="about-values-title">What we value</h2>
         <ul>
           {VALUES.map(({ title, text }) => (
             <li key={title}>
-              <h3>{title}</h3>
-              <p>{text}</p>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section className="about-work" aria-labelledby="about-work-title">
-        <h2 id="about-work-title">What we do for Cornell and Ithaca</h2>
-        <ul>
-          {WORK.map(({ title, text, image, alt }) => (
-            <li key={title} className="ent-rise">
-              <img src={image} alt={alt} width="1200" height="800" loading="lazy" />
               <h3>{title}</h3>
               <p>{text}</p>
             </li>
