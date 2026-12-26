@@ -16,6 +16,8 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 - `/studentVentures` shows each venture's line and founders under its logo, without a hover.
 - `/brothers` has links to each pledge class, and a photo that doesn't load shows the site's own copy or the emblem
   instead of a black square.
+- About tells where ENT comes from and shows a year of the chapter.
+- A brother's page lists the major and the minor on lines of their own.
 - `/recruitment` in the new look. It says that applications aren't open yet until
   `RECRUITMENT_OPEN` is turned on in `recruitmentEvents.js`, so a past season's dates and form no
   longer show. The Brothers page's button leads there instead of to the fall form.

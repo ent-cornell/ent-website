@@ -57,7 +57,8 @@ export default function BrotherDetails({
         <Heading className="m-profile-name">{name}</Heading>
         {filled(extra) && <p className="member-extra">{extra}</p>}
         {filled(classLine) && <p className="m-profile-class">{classLine}</p>}
-        <Line label="Major/Minor">{[major, minors].filter(filled).join("; ")}</Line>
+        <Line label="Major">{major}</Line>
+        <Line label="Minor">{minors}</Line>
         <Line label="Involvements">{involvement}</Line>
         <Line label="Hobbies">{hobbies}</Line>
         {email && (

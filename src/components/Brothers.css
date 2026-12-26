@@ -127,6 +127,8 @@
   color: var(--ent-ink);
 }
 .members-page .m-profile-body :is(.m-role, .member-extra) {
+  letter-spacing: normal;
+  text-transform: none;
   margin: 0 0 10px;
   font-size: 19px;
 }

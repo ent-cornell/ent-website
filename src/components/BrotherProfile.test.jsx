@@ -93,7 +93,8 @@ describe("BrotherProfile", () => {
     expect(screen.getByText("VP Finance")).toHaveClass("m-role");
     expect(screen.getByText("Currently Away")).toHaveClass("member-extra");
     expect(screen.getByText("Xi Class · Class of 2028")).toBeInTheDocument();
-    expect(line("Major/Minor")).toHaveTextContent("Major/Minor: Computer Science; Business");
+    expect(line("Major")).toHaveTextContent("Major: Computer Science");
+    expect(line("Minor")).toHaveTextContent("Minor: Business");
     expect(line("Involvements")).toHaveTextContent("Robotics");
     expect(line("Hobbies")).toHaveTextContent("Sailing");
     expect(within(line("Email")).getByRole("link")).toHaveAttribute(
@@ -114,7 +115,7 @@ describe("BrotherProfile", () => {
     open("/brothers/bo-example");
     expect(await screen.findByRole("heading", { level: 1, name: "Bo Example" })).toBeVisible();
     expect(screen.getByText("Theta Class")).toBeInTheDocument();
-    expect(line("Major/Minor")).toHaveTextContent("History");
+    expect(line("Major")).toHaveTextContent("History");
     for (const label of ["Involvements:", "Hobbies:", "Email:"]) {
       expect(screen.queryByText(label)).not.toBeInTheDocument();
     }
