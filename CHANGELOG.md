@@ -8,6 +8,24 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 
 ### Added
 
+- A new look on every page: white, one typeface (Host
+  Grotesk), red only in the logo, and the chapter inside the ENT shield, which
+  grows to fill the screen with a video on scroll. The home page shows a piece of each part of ENT and links to its page.
+  The old look was dated. The comparison with sixteen other sites behind it is in
+  `docs/decisions/2026-12-26-redesign.md`.
+- `/studentVentures` shows each venture's line and founders under its logo, without a hover.
+- `/brothers` has links to each pledge class, and a photo that doesn't load shows the site's own copy or the emblem
+  instead of a black square.
+- `/recruitment` in the new look. It says that applications aren't open yet until
+  `RECRUITMENT_OPEN` is turned on in `recruitmentEvents.js`, so a past season's dates and form no
+  longer show. The Brothers page's button leads there instead of to the fall form.
+- On Rotation, Kate Sahin's current venture, in place of Hotake on the home page and in the
+  Ventures page's fallback list, at her request.
+- The Values and Newsletter pages are gone; their addresses redirect to About and the home page.
+- A "Member portal" link in the footer. It used to be reachable only through the hidden portrait.
+- `/contact`, for clubs, companies, speakers and alumni. The portrait that opens the member
+  portal moved there from the home page.
+
 - Roles and approval rules in `CONTRIBUTING.md`: the chapter owns the repo and the VP of Tech
   maintains it and approves every change, whoever makes it. `.github/CODEOWNERS` asks them for
   the review. `CLAUDE.md` now points to these rules instead of a file on one person's machine.

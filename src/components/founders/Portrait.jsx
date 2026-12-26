@@ -6,7 +6,7 @@ import drawing from "./ezra-cornell.txt?raw";
 
 const COLS = 123;
 const ROWS = 142;
-const INK = "#b4655e";
+const INK = "#5b7386";
 const MARGIN = 4; // room around the drawing for characters that move, in cells
 const REACH = 24; // how far around the pointer the ripple goes, in cells
 const SETTLE_AFTER = 2600; // ms the ripple lasts after a tap
@@ -57,7 +57,8 @@ export default function Portrait() {
   const navigate = useNavigate();
 
   // Four quick taps on him, then one circle around his face with the mouse or a finger, open
-  // the member portal. There is no hint: brothers know.
+  // the member portal. There is no hint: brothers know. (The plain
+  // way in is the footer's link.)
   useEffect(() => {
     const canvas = canvasRef.current;
     let taps = 0;

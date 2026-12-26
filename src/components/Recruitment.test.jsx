@@ -3,12 +3,13 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import Recruitment from "./Recruitment";
+import { APPLICATION_FORM_URL } from "./applicationConfig";
 import { applicationRounds, recruitmentEvents } from "./recruitmentEvents";
 
-function renderPage() {
+function renderPage(open = true) {
   return render(
     <MemoryRouter>
-      <Recruitment />
+      <Recruitment open={open} />
     </MemoryRouter>,
   );
 }
@@ -47,5 +48,17 @@ describe("Recruitment timeline", () => {
       const links = screen.getAllByRole("link", { name: round.tag });
       expect(links.some((link) => link.getAttribute("href") === round.url)).toBe(true);
     }
+  });
+});
+
+describe("Recruitment while the season is closed", () => {
+  it("says applications aren't open, with no dates and no form", () => {
+    renderPage(false);
+    expect(screen.getByText(/applications aren’t open yet/i)).toBeInTheDocument();
+    for (const { title } of [...recruitmentEvents, ...applicationRounds]) {
+      expect(screen.queryByText(title)).not.toBeInTheDocument();
+    }
+    const links = screen.getAllByRole("link").map((link) => link.getAttribute("href"));
+    expect(links).not.toContain(APPLICATION_FORM_URL);
   });
 });

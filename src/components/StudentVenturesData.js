@@ -1,5 +1,5 @@
-// The ventures founded by ENT members that the site lists by hand: the wall of ventures on the
-// home page, and the Ventures page's fallback. That page shows the portal's public feed, where a
+// The ventures founded by ENT members that the site lists by hand: the Ventures page's
+// fallback. That page shows the portal's public feed, where a
 // venture's founders choose to show it, it shows within a few minutes, and unticking takes it
 // off just as fast; this
 // list shows there only while the feed loads or when the portal can't be reached or lists none.
@@ -226,13 +226,13 @@ export const studentventures = [
     sectors: ["AI", "B2B"],
   },
   {
-    title: "Hotake",
-    tagline: "Better vet visits start before arrival.",
-    desc: "Hotake is an AI-powered intake platform that helps veterinary teams get the right information before every appointment.",
-    img: "/studentbusinesses/Hotake.webp",
-    link: "https://www.hotake.tech",
+    title: "On Rotation",
+    tagline: "The closet you share with friends.",
+    desc: "On Rotation is a free closet-sharing app to borrow and lend clothes within your circle of friends. It launches at Cornell in Spring 2027.",
+    img: "/studentbusinesses/OnRotation.webp",
+    link: "https://onrotation.fashion",
     founder: "Kate Sahin",
-    sectors: ["AI", "B2B", "Healthcare"],
+    sectors: ["Consumer apps"],
   },
   {
     title: "Tempest",

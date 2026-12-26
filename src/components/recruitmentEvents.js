@@ -5,9 +5,14 @@
 */
 import { APPLICATION_FORM_URL } from "./applicationConfig";
 
+// Whether the season below is on. While it is false, /recruitment says that applications aren't
+// open yet and shows no dates and no form. Set it to true once the new dates and the new form
+// are in, and back to false when the season ends.
+export const RECRUITMENT_OPEN = false;
+
 export const RECRUITMENT_YEAR = 2026;
 
-// The season the home page invites people to. Separate from RECRUITMENT_YEAR, which dates
+// The season the home and recruitment pages name. Separate from RECRUITMENT_YEAR, which dates
 // the timeline below and only changes when the new events are in.
 export const NEXT_RECRUITMENT_SEASON = "Spring 2027";
 

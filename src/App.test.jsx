@@ -5,14 +5,13 @@ import App from "./App";
 
 // Every route and a heading that proves its page rendered, not just the layout.
 const ROUTES = [
-  ["/", /live in the future/i],
-  ["/about", /about us/i],
-  ["/Values", /values/i],
+  ["/", /founders find their people/i],
+  ["/about", /entrepreneurship fraternity/i],
+  ["/contact", /build something together/i],
   ["/studentVentures", /student ventures/i],
-  ["/recruitment", /fall \d{4}/i],
+  ["/recruitment", /recruitment/i],
   ["/brothers", /brothers/i],
   ["/brothers/nobody-example", /brother not found/i],
-  ["/newsletter", /newsletter/i],
 ];
 
 describe("App routes", () => {
@@ -22,16 +21,19 @@ describe("App routes", () => {
     expect((await screen.findAllByRole("heading", { level: 1, name: heading })).length).toBe(1);
   });
 
-  // The way in is a secret (founders/Portrait.jsx): no public page links to the portal.
+  // Brothers find the portal in the footer; nothing else on a page sends visitors there.
   it.each([...ROUTES, ["/privacy", /privacy/i]])(
-    "has no link to the portal on %s",
+    "links to the portal only from the footer on %s",
     async (path, heading) => {
       window.history.pushState({}, "", path);
       render(<App />);
       await screen.findAllByRole("heading", { level: 1, name: heading });
-      const links = [...document.querySelectorAll("a[href]")].map((a) => a.getAttribute("href"));
-      expect(links.length).toBeGreaterThan(0);
-      expect(links.filter((href) => /\/\/portal\.|\/portal/i.test(href))).toEqual([]);
+      const links = [...document.querySelectorAll("a[href]")].filter((a) =>
+        /\/\/portal\.|\/portal/i.test(a.getAttribute("href")),
+      );
+      expect(links.map((a) => a.textContent)).toEqual(["Member portal"]);
+      expect(links[0].closest("footer")).not.toBeNull();
+      expect(links[0]).toHaveAttribute("href", "https://portal.entcornell.com/");
     },
   );
 
@@ -39,9 +41,20 @@ describe("App routes", () => {
     window.history.pushState({}, "", "/new");
     render(<App />);
     expect(
-      await screen.findByRole("heading", { level: 1, name: /live in the future/i }),
+      await screen.findByRole("heading", { level: 1, name: /founders find their people/i }),
     ).toBeInTheDocument();
     expect(window.location.pathname).toBe("/");
+  });
+
+  it.each([
+    ["/Values", "/about"],
+    ["/newsletter", "/"],
+    ["/newsletter/3", "/"],
+  ])("sends the removed page %s to %s", async (from, to) => {
+    window.history.pushState({}, "", from);
+    render(<App />);
+    await screen.findByRole("heading", { level: 1 });
+    expect(window.location.pathname).toBe(to);
   });
 
   it("redirects /members to /brothers", async () => {
@@ -72,7 +85,7 @@ describe("App routes", () => {
   it("takes the navbar's logo to the home page and closes the phone menu", async () => {
     window.history.pushState({}, "", "/about");
     render(<App />);
-    await screen.findByRole("heading", { level: 1, name: /about us/i });
+    await screen.findByRole("heading", { level: 1, name: /entrepreneurship fraternity/i });
     const nav = document.querySelector("nav.navbar");
     const logo = within(nav).getByRole("link", { name: "ENT home" });
     expect(logo).toHaveAttribute("href", "/");
@@ -85,7 +98,7 @@ describe("App routes", () => {
     expect(menu).toHaveAttribute("aria-expanded", "true");
     await userEvent.click(logo);
     expect(
-      await screen.findByRole("heading", { level: 1, name: /live in the future/i }),
+      await screen.findByRole("heading", { level: 1, name: /founders find their people/i }),
     ).toBeInTheDocument();
     expect(window.location.pathname).toBe("/");
     expect(menu).toHaveAttribute("aria-expanded", "false");
@@ -95,7 +108,7 @@ describe("App routes", () => {
     const scrollTo = vi.spyOn(window, "scrollTo");
     window.history.pushState({}, "", "/");
     render(<App />);
-    await screen.findByRole("heading", { level: 1, name: /live in the future/i });
+    await screen.findByRole("heading", { level: 1, name: /founders find their people/i });
     const nav = document.querySelector("nav.navbar");
     expect(nav).toHaveClass("navbar-home");
     scrollTo.mockClear();
@@ -107,7 +120,7 @@ describe("App routes", () => {
 
   it("opens a page from the footer at its top", async () => {
     const scrollTo = vi.spyOn(window, "scrollTo");
-    window.history.pushState({}, "", "/newsletter/3");
+    window.history.pushState({}, "", "/about");
     render(<App />);
     await screen.findByRole("heading", { level: 1 });
     scrollTo.mockClear();

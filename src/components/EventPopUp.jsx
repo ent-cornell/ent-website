@@ -30,7 +30,7 @@ export default function EventPopUp() {
       if (sessionStorage.getItem(SESSION_KEY)) return;
       // On the home page it waits until the pinned hero has scrolled away, so it never covers
       // the hero's links and photos. The scroll listener asks again later.
-      const hero = document.querySelector(".fh-hero");
+      const hero = document.querySelector(".home-hero");
       if (hero && hero.getBoundingClientRect().bottom > window.innerHeight) return;
       shownRef.current = true;
       sessionStorage.setItem(SESSION_KEY, "1");

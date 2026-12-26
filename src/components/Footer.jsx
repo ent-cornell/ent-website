@@ -4,6 +4,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faEnvelope } from "@fortawesome/free-solid-svg-icons";
 import { faInstagram, faLinkedinIn } from "@fortawesome/free-brands-svg-icons";
 import { Link } from "react-router-dom";
+import { portalAddress } from "../portalAddress";
 
 const Footer = () => {
   return (
@@ -35,11 +36,11 @@ const Footer = () => {
               <Link to="/recruitment">Recruitment</Link>
               <Link to="/brothers">Brothers</Link>
             </div>
-            {/* Pages the navbar leaves out: this is the only way to reach them. */}
+            {/* What the navbar leaves out. The portal is for brothers, so visitors only find it here. */}
             <div className="footer-links">
-              <Link to="/Values">Values</Link>
-              <Link to="/newsletter">Newsletter</Link>
+              <Link to="/contact">Contact</Link>
               <Link to="/privacy">Privacy</Link>
+              <a href={portalAddress({ pathname: "/" })}>Member portal</a>
             </div>
           </nav>
 

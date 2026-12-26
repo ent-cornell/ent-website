@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import "./Brothers.css";
 import BrotherDetails from "../shared/BrotherDetails";
 import { findBrother, useBrothersPage } from "./brothersPage";
+import { backupPhoto } from "./backupPhoto";
 
 /**
  * /brothers/<name>: one brother's own page, opened from their card on /brothers, from the same
@@ -27,7 +28,7 @@ export default function BrotherProfile() {
   };
 
   return (
-    <div className="members-page">
+    <div className="ent-page members-page" onErrorCapture={backupPhoto}>
       <main className="m-container m-profile-page" aria-busy={page === null}>
         <Link className="m-back" to="/brothers" onClick={back}>
           All brothers

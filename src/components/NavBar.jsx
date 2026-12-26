@@ -5,7 +5,7 @@ import "./NavBar.css";
 export default function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
   const { pathname } = useLocation();
-  const [pastSpotlight, setPastSpotlight] = useState(false);
+  const [header, setHeader] = useState("page");
   const isHome = pathname === "/";
   const navRef = useRef(null);
   const menuButtonRef = useRef(null);
@@ -50,26 +50,25 @@ export default function Navbar() {
     return () => window.removeEventListener("resize", onResize);
   }, []);
 
-  // The hero writes its exit progress to the spotlight's --x. Watching that style, rather
-  // than the scroll, means the navbar never reads a value the hero has yet to update.
+  // The home page's hero says what the navbar lies on (`data-header`, ShieldHero.jsx). Watching
+  // that, rather than the scroll, keeps the two in step.
   useEffect(() => {
-    const spotlight = isHome ? document.querySelector(".fh-spot") : null;
-    if (!spotlight) return undefined;
-
-    const update = () => {
-      const exit = Number.parseFloat(spotlight.style.getPropertyValue("--x")) || 0;
-      setPastSpotlight(exit >= 0.99);
-    };
-
+    const hero = isHome ? document.querySelector(".home-hero") : null;
+    if (!hero) return undefined;
+    const update = () => setHeader(hero.dataset.header);
     update();
     const observer = new MutationObserver(update);
-    observer.observe(spotlight, { attributes: true, attributeFilter: ["style"] });
+    observer.observe(hero, { attributes: true, attributeFilter: ["data-header"] });
     return () => observer.disconnect();
   }, [isHome]);
 
   const classes = ["navbar"];
+  // The contact page is sky from the top of the window down.
+  if (/^\/contact\/?$/i.test(pathname)) classes.push("navbar-sky");
   if (isHome) classes.push("navbar-home");
-  if (isHome && (pastSpotlight || menuOpen)) classes.push("navbar-home-solid");
+  if (isHome && (header === "past" || menuOpen)) classes.push("navbar-home-solid");
+  else if (isHome && header === "photo") classes.push("navbar-home-photo");
+  else if (isHome && header === "menu") classes.push("navbar-home-menu");
 
   return (
     <nav ref={navRef} className={classes.join(" ")}>
@@ -105,41 +104,38 @@ export default function Navbar() {
       <ul id={menuId} className={`nav-links ${menuOpen ? "open" : ""}`}>
         <li>
           <NavLink to="/" end onClick={closeMenu}>
-            HOME
+            Home
           </NavLink>
         </li>
 
         <li>
           <NavLink to="/about" onClick={closeMenu}>
-            ABOUT
+            About
           </NavLink>
         </li>
 
         <li>
           <NavLink to="/studentVentures" onClick={closeMenu}>
-            VENTURES
+            Ventures
           </NavLink>
         </li>
 
         <li>
           <NavLink to="/recruitment" onClick={closeMenu}>
-            RECRUITMENT
+            Recruitment
           </NavLink>
         </li>
 
         <li>
           <NavLink to="/brothers" onClick={closeMenu}>
-            BROTHERS
+            Brothers
           </NavLink>
         </li>
-
-        {/*
         <li>
-          <NavLink to="/newsletter" onClick={closeMenu}>
-            NEWSLETTER
-          </NavLink>
+          <Link className="ent-button nav-contact" to="/contact" onClick={closeMenu}>
+            Contact us
+          </Link>
         </li>
-        */}
       </ul>
     </nav>
   );

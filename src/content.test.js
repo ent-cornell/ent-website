@@ -8,6 +8,8 @@ const ROOT = join(import.meta.dirname, "..");
 const IMAGE_PATH = /["'`(](\/?)([\w\-./ ']+\.(?:png|jpe?g|gif|svg|webp|ico))["'`)]/gi;
 // Phone photos are 3-15 MB; `npm run images` brings them to well under this.
 const MAX_IMAGE_BYTES = 1_000_000;
+// The home page's video. Longer or sharper ones slow the first visit down.
+const MAX_VIDEO_BYTES = 10_000_000;
 
 function sourceFiles(dir) {
   return readdirSync(dir, { withFileTypes: true, recursive: true })
@@ -33,16 +35,18 @@ describe("content", () => {
     expect(referencedImages().length).toBeGreaterThan(100);
   });
 
-  it("uses absolute image paths, which keep working on nested routes like /newsletter/3", () => {
+  it("uses absolute image paths, which keep working on nested routes like /brothers/<name>", () => {
     const relative = referencedImages().filter(({ absolute }) => !absolute);
     expect(relative).toEqual([]);
   });
 
-  it("keeps every image in public/ under 1 MB (run `npm run images`)", () => {
+  it("keeps every image in public/ under 1 MB (run `npm run images`) and every video under 10 MB", () => {
     const heavy = readdirSync(join(ROOT, "public"), { withFileTypes: true, recursive: true })
       .filter((entry) => entry.isFile())
       .map((entry) => join(entry.parentPath, entry.name))
-      .filter((file) => statSync(file).size > MAX_IMAGE_BYTES)
+      .filter(
+        (file) => statSync(file).size > (file.endsWith(".mp4") ? MAX_VIDEO_BYTES : MAX_IMAGE_BYTES),
+      )
       .map((file) => file.slice(ROOT.length + 1));
     expect(heavy).toEqual([]);
   });

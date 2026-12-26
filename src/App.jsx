@@ -10,14 +10,11 @@ import {
   useLocation,
 } from "react-router-dom";
 
-import Newsletter from "./components/Newsletter";
 import Brothers from "./components/Brothers";
 import Recruitment from "./components/Recruitment";
-import NewsletterPage from "./components/NewsletterPage";
 import NavBar from "./components/NavBar";
 import Footer from "./components/Footer";
 import About from "./components/About";
-import Values from "./components/Values";
 import EventPopUp from "./components/EventPopUp";
 import FoundersHome from "./components/founders/FoundersHome";
 import { portalAddress } from "./portalAddress";
@@ -25,6 +22,7 @@ import "./index.css";
 
 // A brother's own page, opened from their card on /brothers: its own download.
 const BrotherProfile = lazy(() => import("./components/BrotherProfile"));
+const Contact = lazy(() => import("./components/Contact"));
 // Few visitors open the privacy page, so it is its own download too.
 const Privacy = lazy(() => import("./components/Privacy"));
 // Its own download too.
@@ -95,15 +93,17 @@ export default function App() {
           <Route path="/" element={<FoundersHome />} />
           {/* The redesign was previewed at /new; old links land on the home. */}
           <Route path="/new" element={<Navigate to="/" replace />} />
-          <Route path="/newsletter" element={<Newsletter />} />
-          <Route path="/newsletter/:id" element={<NewsletterPage />} />
+          {/* Pages that no longer exist; old links land somewhere useful. */}
+          <Route path="/newsletter" element={<Navigate to="/" replace />} />
+          <Route path="/newsletter/:id" element={<Navigate to="/" replace />} />
           <Route path="/brothers" element={<Brothers />} />
           <Route path="/brothers/:slug" element={<BrotherProfile />} />
           <Route path="/members" element={<Navigate to="/brothers" replace />} />
           <Route path="/recruitment" element={<Recruitment />} />
           <Route path="/studentVentures" element={<StudentVentures />} />
           <Route path="/about" element={<About />} />
-          <Route path="/Values" element={<Values />} />
+          <Route path="/contact" element={<Contact />} />
+          <Route path="/Values" element={<Navigate to="/about" replace />} />
           <Route path="/privacy" element={<Privacy />} />
           <Route path="/portal/*" element={<ToPortal />} />
           <Route path="*" element={<NotFound />} />

@@ -37,9 +37,9 @@ describe("EventPopUp", () => {
   });
 
   it("waits on the home page until the pinned hero has scrolled away", () => {
-    open(<section className="fh-hero" />);
+    open(<section className="home-hero" />);
     let heroBottom = 5000;
-    vi.spyOn(document.querySelector(".fh-hero"), "getBoundingClientRect").mockImplementation(
+    vi.spyOn(document.querySelector(".home-hero"), "getBoundingClientRect").mockImplementation(
       () => ({ bottom: heroBottom }),
     );
     act(() => vi.advanceTimersByTime(10_000));

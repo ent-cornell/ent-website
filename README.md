@@ -100,27 +100,28 @@ flowchart LR
 
 ## ◆ Pages
 
-| Route              | File                                       | What it shows                                                                  |
-| ------------------ | ------------------------------------------ | ------------------------------------------------------------------------------ |
-| `/`                | `src/components/founders/FoundersHome.jsx` | Home: scroll-driven hero, ventures, a year at ENT, the chapter, recruitment    |
-| `/about`           | `src/components/About.jsx`                 | Our story, mission and new-member education                                    |
-| `/Values`          | `src/components/Values.jsx`                | Brotherhood, authenticity, passion, mentoring                                  |
-| `/studentVentures` | `src/components/StudentVentures.jsx`       | Member ventures; search, filters in a popup, a responsive 4/3/2-column grid    |
-| `/recruitment`     | `src/components/Recruitment.jsx`           | Recruitment timeline, application rounds and FAQ                               |
-| `/brothers`        | `src/components/Brothers.jsx`              | Executive board, members by pledge class, from the portal's feed               |
-| `/brothers/:slug`  | `src/components/BrotherProfile.jsx`        | One brother's page, opened from their card on `/brothers`                      |
-| `/newsletter`      | `src/components/Newsletter.jsx`            | Newsletter archive (hidden from the navbar, linked from the footer)            |
-| `/privacy`         | `src/components/Privacy.jsx`               | What the member portal stores and who sees it (linked from the footer)         |
-| `/new`             | `src/App.jsx`                              | Old preview link of the redesign; redirects to `/`                             |
-| `/newsletter/:id`  | `src/components/NewsletterPage.jsx`        | One issue, with a full-screen reader                                           |
-| `/portal/*`        | `src/App.jsx`                              | Sends the visitor to the member portal, portal.entcornell.com                  |
-| `*`                | `src/App.jsx`                              | Any other address: "Page not found" with the navbar, the footer and links back |
+| Route              | File                                       | What it shows                                                                                                                                                              |
+| ------------------ | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`                | `src/components/founders/FoundersHome.jsx` | Home: the chapter in the ENT shield, then a video of the semester (`public/videos/hero.mp4`, and `hero-phone.mp4` for phones), then a piece of each page with a link to it |
+| `/about`           | `src/components/About.jsx`                 | Who we are, new member education, and what we do on campus and in Ithaca                                                                                                   |
+| `/contact`         | `src/components/Contact.jsx`               | How to reach ENT: email, Instagram and LinkedIn                                                                                                                            |
+| `/Values`          | `src/App.jsx`                              | Removed page; redirects to `/about`                                                                                                                                        |
+| `/studentVentures` | `src/components/StudentVentures.jsx`       | Member ventures; search, filters in a popup, a responsive 4/3/2-column grid                                                                                                |
+| `/recruitment`     | `src/components/Recruitment.jsx`           | "Not open yet" until `RECRUITMENT_OPEN`; then the timeline, rounds and form. FAQ                                                                                           |
+| `/brothers`        | `src/components/Brothers.jsx`              | Executive board, members by pledge class, from the portal's feed                                                                                                           |
+| `/brothers/:slug`  | `src/components/BrotherProfile.jsx`        | One brother's page, opened from their card on `/brothers`                                                                                                                  |
+| `/newsletter`      | `src/App.jsx`                              | Removed page; redirects to `/`                                                                                                                                             |
+| `/privacy`         | `src/components/Privacy.jsx`               | What the member portal stores and who sees it (linked from the footer)                                                                                                     |
+| `/new`             | `src/App.jsx`                              | Old preview link of the redesign; redirects to `/`                                                                                                                         |
+| `/newsletter/:id`  | `src/App.jsx`                              | Removed page; redirects to `/`                                                                                                                                             |
+| `/portal/*`        | `src/App.jsx`                              | Sends the visitor to the member portal, portal.entcornell.com                                                                                                              |
+| `*`                | `src/App.jsx`                              | Any other address: "Page not found" with the navbar, the footer and links back                                                                                             |
 
 `/members` redirects to `/brothers`. Every page shares the navbar, the footer and the
 upcoming-event popup, wired in `src/App.jsx`, and opens at its top (`ScrollToTop` there) unless
 its link names a spot with `#`. The ENT logo in the navbar links to the home page (to its top when
-already there) and closes the phone menu. No public page links to `/portal`: the way in is the
-portrait in the home page's recruitment section (`src/components/founders/Portrait.jsx`), with
+already there) and closes the phone menu. Brothers reach the portal from the footer's "Member
+portal" link. There is also a hidden way in, the portrait on the contact page (`src/components/founders/Portrait.jsx`), with
 no hint on the page. Four quick taps or clicks on it, then, within six seconds, one circle traced
 around his face, with the mouse (just moving) or a finger (a drag), open `/portal`. The circle
 counts the angle the pointer turns around the face's center while it stays in a ring around the
@@ -148,7 +149,7 @@ images that are a file in the site's image folders (`isSitePhoto` in `src/shared
 by the same rule. `StudentVenturesData.js`
 is the fallback: the page shows it at once while the feed loads, and keeps it, with no error,
 when the portal can't be reached, answers something unexpected or lists no venture. A venture opens as a modal dialog: focus moves into
-it, the page behind it is inert, and closing it gives focus back to the card. The home page's wall of ventures reads only the static list.
+it, the page behind it is inert, and closing it gives focus back to the card.
 
 Every venture image goes through `src/shared/VentureImage.jsx`: the cards on both ventures
 pages, the `/studentVentures` dialog, the logo preview in the portal's venture form and the
@@ -303,19 +304,16 @@ flowchart LR
     events --> popup(["Event popup, every page"])
     config["applicationConfig.js"] --> apply(["Every Apply Here button"])
     ventures["StudentVenturesData.js"] --> p3(["/studentVentures"])
-    founders["founders/foundersData.js"] --> p4(["/ (home)"])
     ventures --> p4
-    news["NewsletterData.js"] --> p5(["/newsletter"])
 ```
 
-| To change…                    | Edit                                      | Notes                                                                                       |
-| ----------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------- |
-| Members and e-board           | `src/components/BrothersData.js`          | The page's fallback (the portal's feed wins); `eboard` and `brotherhood` by pledge class    |
-| Recruitment events and rounds | `src/components/recruitmentEvents.js`     | `recruitmentEvents`, `applicationRounds` and `RECRUITMENT_YEAR`; also feeds the event popup |
-| Application form link         | `src/components/applicationConfig.js`     | Used by every "Apply Here" button, including Round One                                      |
-| Student ventures              | `src/components/StudentVenturesData.js`   | The home page's wall, and the Ventures page's order and fallback (the portal's feed wins)   |
-| Home page                     | `src/components/founders/foundersData.js` | Hero spotlights, the wall of ventures, a year at ENT and the chapter photos                 |
-| Newsletter issues             | `src/components/NewsletterData.js`        | Newest issue first; pages in `public/newsletters/issueN/`                                   |
+| To change…                    | Edit                                    | Notes                                                                                         |
+| ----------------------------- | --------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Members and e-board           | `src/components/BrothersData.js`        | The page's fallback (the portal's feed wins); `eboard` and `brotherhood` by pledge class      |
+| Recruitment events and rounds | `src/components/recruitmentEvents.js`   | `recruitmentEvents`, `applicationRounds` and `RECRUITMENT_YEAR`; also feeds the event popup   |
+| Application form link         | `src/components/applicationConfig.js`   | Used by every "Apply Here" button, including Round One                                        |
+| Student ventures              | `src/components/StudentVenturesData.js` | The Ventures page's order and fallback (the portal's feed wins)                               |
+| Home page                     | `src/components/founders/homeData.js`   | The ventures it features and the moving photos; its figures are in `src/components/Facts.jsx` |
 
 <details>
 <summary><b>Add a member</b></summary>
@@ -365,10 +363,10 @@ alumni included, comes from the portal API, not from this file.
    `recruitmentEvents` and `applicationRounds`. Write dates like `"Sep 9"`; a test checks
    that every date can be read.
 2. Update the application link in `src/components/applicationConfig.js`.
-3. Update the season title (`FALL 2026`) at the top of `src/components/Recruitment.jsx`.
-   That file is a page, not a data file, so check this change with
-   `npm run check && npm run build`.
-4. Set `NEXT_RECRUITMENT_SEASON` in `recruitmentEvents.js`: the season the home page shows.
+3. Set `NEXT_RECRUITMENT_SEASON` in `recruitmentEvents.js`: the season the home and recruitment
+   pages name.
+4. Set `RECRUITMENT_OPEN` to `true` there. Until then `/recruitment` says that applications
+   aren't open yet. Set it back to `false` when the season ends.
 
 The popup on every page shows the **next event that hasn't happened yet**, once per visit,
 after 10 seconds or about a third of the way down the page. On the home page it waits until
@@ -382,8 +380,7 @@ every event is in the past it stays hidden, so an old season never advertises it
 
 The Ventures page lists what the portal's feed lists: a founder adds the venture in the portal
 and ticks "Show on entcornell.com", and it shows within a few minutes, with no change here.
-`StudentVenturesData.js` feeds the home page's wall,
-sets the Ventures page's order, and is the list that page shows when the portal can't be
+`StudentVenturesData.js` sets the Ventures page's order, and is the list that page shows when the portal can't be
 reached. To add a venture to it:
 
 1. Add its logo or photo to `public/studentbusinesses/` and run `npm run images` on it.
@@ -404,16 +401,6 @@ reached. To add a venture to it:
    is left out of the page's filters. While the feed answers, the Ventures page shows the portal's version
    of the venture, or leaves it off when its founders unticked it; an entry here then only sets
    its place in the order.
-
-</details>
-
-<details>
-<summary><b>Publish a newsletter issue</b></summary>
-
-1. Export the issue's pages as images into `public/newsletters/issueN/` (`1.png`, `2.png`,
-   …) with a headline image, and run `npm run images -- public/newsletters/issueN/*`.
-2. Add the issue **at the top** of `issues` in `src/components/NewsletterData.js`, with the
-   next `id`, `title`, `date`, `author`, `excerpt`, `image`, `pages` and `sources`.
 
 </details>
 
@@ -440,11 +427,10 @@ flowchart LR
 | `public/group-pics/`                                              | Group photos                                | 2000 px      |
 | `public/studentbusinesses/`                                       | Student venture logos and photos            | 1200 px      |
 | `public/endeavors/`                                               | Home page endeavor images                   | 1200 px      |
-| `public/newsletters/issueN/`                                      | Newsletter pages and headline image         | 1600 px      |
 
 - Everything in `public/` is served as-is: `public/images/home1.webp` is
   `/images/home1.webp`. **Always write paths with a leading `/`**; without it an image
-  breaks on nested pages like `/newsletter/3`.
+  breaks on nested pages like `/brothers/<name>`.
 - The script keeps the phone's rotation, deletes the original (git history keeps it) and
   updates every reference in the code.
 - The brand assets are `public/logo_new.svg` for the wordmark and `public/emblem.svg`
@@ -558,23 +544,21 @@ ent-website/
 
 ## ◆ Brand
 
-The site's own palette and type: the reference for this README and for any redesign.
+The look since December 2026, for any new page. The values are in `:root` in `src/index.css`.
 
-|                                                                                          | Color      | Hex       | Used for                                                |
-| ---------------------------------------------------------------------------------------- | ---------- | --------- | ------------------------------------------------------- |
-| <img src="https://img.shields.io/badge/-%20%20%20%20-6E1010?style=flat-square" alt="" /> | ENT maroon | `#6E1010` | Primary: section backgrounds, buttons, the hero chevron |
-| <img src="https://img.shields.io/badge/-%20%20%20%20-D62828?style=flat-square" alt="" /> | Signal red | `#D62828` | Accents, active links, hover states                     |
-| <img src="https://img.shields.io/badge/-%20%20%20%20-A91C1C?style=flat-square" alt="" /> | Deep red   | `#A91C1C` | Secondary accents                                       |
-| <img src="https://img.shields.io/badge/-%20%20%20%20-111111?style=flat-square" alt="" /> | Ink        | `#111111` | Body text                                               |
-| <img src="https://img.shields.io/badge/-%20%20%20%20-F7F7F7?style=flat-square" alt="" /> | Paper      | `#F7F7F7` | Light surfaces                                          |
+| Color | Hex       | Used for                        |
+| ----- | --------- | ------------------------------- |
+| White | `#FFFFFF` | Every page's background         |
+| Ink   | `#17191C` | Titles, text and buttons        |
+| Soft  | `#5D636B` | Secondary text                  |
+| Sky   | `#DCEAF5` | The footer and the contact page |
+| Red   | `#B31B1B` | The logo only                   |
 
-**Type:** serif throughout, from
-[Kaisei Decol](https://fonts.google.com/specimen/Kaisei+Decol),
-[Kaisei Opti](https://fonts.google.com/specimen/Kaisei+Opti) and
-[Dai Banna SIL](https://fonts.google.com/specimen/Dai+Banna+SIL), with
-[Montserrat](https://fonts.google.com/specimen/Montserrat) for labels and member cards.
-The About, Brothers and Founders home pages use Montserrat for page text and Kaisei Opti
-with black text for main section headings.
+**Type:** [Host Grotesk](https://fonts.google.com/specimen/Host+Grotesk) for everything.
+**Motion:** a page title's words rise in turn (`src/components/Words.jsx`) and photos settle in
+as they are scrolled to (`.ent-rise`). Nothing moves for visitors who ask for reduced motion.
+`src/shared/` keeps the portal's maroon and serif; `Brothers.css` and `StudentVentures.css` dress
+it for the site.
 **Logo:** `public/logo_new.svg`, with `public/emblem.svg` for the shield emblem.
 
 ## ◆ Troubleshooting

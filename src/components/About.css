@@ -1,474 +1,127 @@
-/* ============================= */
-/* GLOBAL RESET                  */
-/* ============================= */
-
-* {
+/* About: who ENT is, for people outside it. Shared type, colors and buttons are in
+   src/index.css; this file only lays the page out. */
+.about-page > section {
   box-sizing: border-box;
+  padding-inline: var(--ent-gutter);
 }
-
-body {
-  margin: 0;
-  background: #ffffff;
-  color: #111;
-  font-family: "Montserrat", system-ui, sans-serif;
-}
-
-/* ============================= */
-/* PAGE WRAPPER                  */
-/* ============================= */
-
-.about-page {
-  background: #fff;
-  color: #111;
-  font-family: "Montserrat", system-ui, sans-serif;
-}
-
-/* ============================= */
-/* HERO                          */
-/* ============================= */
-
-.about-hero {
-  position: relative;
-  width: 100%;
-  height: 320px;
-  overflow: hidden;
-}
-
-.about-hero-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center 40%;
-  filter: brightness(0.55);
-}
-
-.about-hero-overlay {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 1rem;
-}
-
-.about-hero-overlay h1 {
-  margin: 0;
-  color: white;
-  font-family: "Kaisei Decol", serif;
-  font-size: 3.7rem;
-  font-weight: 1000;
-  letter-spacing: 0.04em;
-  text-shadow: 0 0 12px rgba(0, 0, 0, 0.6);
-}
-
-/* ============================= */
-/* CONTAINER (MAIN CONTENT WIDTH)*/
-/* ============================= */
-
-.about-container {
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 2.5rem 2rem 4rem;
-}
-
-/* ============================= */
-/* OUR STORY                     */
-/* ============================= */
-
-.about-story {
-  padding: 0.5rem 0 1.6rem;
-}
-
-/* text left + image right */
-.about-story-grid {
-  display: grid;
-  grid-template-columns: 1.05fr 1fr;
-  gap: 2.8rem;
-  align-items: center;
-}
-
-/* story text */
-.about-story-text h2 {
-  margin: 0 0 12px;
-  font-family: "Kaisei Opti", serif;
-  font-size: clamp(1.8rem, 3vw, 2.2rem);
-  font-weight: 800;
-  color: #111;
-}
-
-.about-story-text p {
-  margin: 0;
-  max-width: 560px;
-  font-family: "Montserrat", system-ui, sans-serif;
-  font-size: 1.3rem;
-  line-height: 1.7;
-  color: #333;
-}
-
-/* image pushed to the right */
-.about-story-image {
-  justify-self: end;
-  width: 100%;
-}
-
-.about-story-image img {
-  width: min(720px, 100%);
-  height: 240px;
-  object-fit: cover;
-  border-radius: var(--ent-radius-card);
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.18);
+.about-page img {
   display: block;
-}
-
-/* ============================= */
-/* FULL WIDTH STATS STRIP        */
-/* ============================= */
-
-.about-stats {
   width: 100%;
-  background: #6f0d0d;
-}
-
-.about-stats-inner {
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 0 2rem;
-}
-
-/* 3 columns with 2 dividers */
-.about-stats-grid {
-  padding: 28px 20px;
-  display: grid;
-  grid-template-columns: 1fr auto 1fr auto 1fr;
-  align-items: center;
-  text-align: center;
-}
-
-.about-stat {
-  color: white;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-}
-
-.about-stat-icon {
-  font-size: 1.6rem;
-  color: white;
-}
-
-.about-stat-num {
-  font-family: "Kaisei Decol", serif;
-  font-size: 1.5rem;
-  font-weight: 900;
-}
-
-.about-stat-label {
-  font-family: "Montserrat", system-ui, sans-serif;
-  font-size: 1.3rem;
-  opacity: 0.95;
-}
-
-.about-stat-divider {
-  width: 1px;
-  height: 55px;
-  background: rgba(255, 255, 255, 0.55);
-}
-
-/* ============================= */
-/* QUOTE                         */
-/* ============================= */
-
-.about-quote {
-  padding: 3.2rem 0 2.4rem;
-  text-align: center;
-}
-
-.about-quote-text {
-  margin: 0;
-  font-family: "Kaisei Decol", serif;
-  font-size: clamp(2.8rem, 5vw, 3.2rem);
-  font-weight: 900;
-  line-height: 1.15;
-}
-
-.about-quote-src {
-  margin: 10px 0 0;
-  font-family: "Montserrat", system-ui, sans-serif;
-  font-size: 1rem;
-  opacity: 0.75;
-}
-
-.about-redrule {
-  width: 200px;
-  height: 5px;
-  background: #d62828;
-  margin: 18px auto 20px;
-}
-
-.about-quote-desc {
-  max-width: 900px;
-  margin: 0 auto;
-  font-family: "Montserrat", system-ui, sans-serif;
-  font-size: 1.3rem;
-  line-height: 1.7;
-  color: #333;
-}
-
-/* ============================= */
-/* FULL WIDTH JOURNEY (GRAY)     */
-/* ============================= */
-
-.about-journey {
-  width: 100%;
-  background: #eeeeee;
-  padding: 3.2rem 0;
-}
-
-/* keep content centered */
-.about-journey-inner {
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 0 2rem;
-}
-
-.about-journey-grid {
-  margin-top: 15px;
-  margin-bottom: 15px;
-  display: grid;
-  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-  gap: 3rem;
-  align-items: center;
-}
-
-.about-journey-image {
-  width: 100%;
-  height: 100%;
-  min-height: 320px;
-  max-height: 420px;
+  height: auto;
   object-fit: cover;
-  border-radius: var(--ent-radius-card);
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.18);
+  border-radius: var(--ent-radius-photo);
+}
+.about-text,
+.about-lead {
+  max-width: 34em;
+  margin: 24px 0 0;
+  font-size: 17px;
+  line-height: 1.65;
+  color: var(--ent-soft);
+}
+.about-lead {
+  font-size: 19px;
 }
 
-.about-journey-content {
+/* Opening: the words beside the whole chapter. */
+.about-intro {
+  display: grid;
+  grid-template-columns: 1fr 1.15fr;
+  align-items: center;
+  gap: 72px;
+  padding-block: 64px;
+}
+.about-intro h1 {
+  font-size: clamp(44px, 5.2vw, 76px);
+}
+.about-page .about-intro-photo {
+  max-height: 760px;
+}
+.about-intro .ent-button {
+  margin-top: 36px;
+}
+
+.about-nme {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr;
+  align-items: center;
+  gap: 72px;
+  padding-block: 128px;
+}
+.about-nme .nme-steps {
+  margin-top: 40px;
+}
+
+.about-values {
+  padding-bottom: 128px;
+}
+.about-values ul {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 32px;
+  margin: 44px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.about-values li {
+  padding-top: 20px;
+  border-top: 1.5px solid var(--ent-ink);
+}
+.about-values li p {
+  margin-top: 8px;
+}
+
+.about-work {
+  padding-bottom: 128px;
+}
+.about-work ul {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 56px 32px;
+  margin: 48px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.about-work h3 {
+  margin: 20px 0 8px;
+}
+.about-work li p {
+  max-width: 32em;
+}
+
+.about-next {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
   gap: 24px;
+  padding-bottom: 128px;
 }
 
-.about-journey-text h2 {
-  margin: 0 0 22px;
-  font-family: "Kaisei Opti", serif;
-  font-size: 1.8rem;
-  font-weight: 800;
-  color: #111;
-}
-
-.about-journey-text p {
-  margin: 0;
-  font-family: "Montserrat", system-ui, sans-serif;
-  font-size: 1.3rem;
-  line-height: 1.7;
-  color: #333;
-  max-width: 540px;
-}
-
-/* steps on right */
-.about-journey-steps {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 18px;
-}
-
-.about-step {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-family: "Kaisei Opti", serif;
-  font-size: 1.3rem;
-  font-weight: 900;
-}
-
-.about-hex {
-  width: 36px;
-  height: 36px;
-  display: grid;
-  place-items: center;
-  background: #d62828;
-  color: white;
-  clip-path: polygon(50% 0%, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%);
-  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.2);
-}
-
-/* ============================= */
-/* FULL WIDTH IMAGE BANNER       */
-/* + DARK GLASS BOX              */
-/* ============================= */
-
-.about-banner {
-  width: 100%;
-  position: relative;
-  height: 420px;
-  overflow: hidden;
-}
-
-.about-banner-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  filter: brightness(0.7);
-  display: block;
-  object-position: center 50%;
-}
-
-/* center overlay */
-.about-banner-overlay {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  padding: 2rem;
-}
-
-/* dark glass box */
-.about-banner-glass {
-  max-width: 1100px;
-  padding: 35px 40px;
-  background: rgba(0, 0, 0, 0.45);
-  backdrop-filter: blur(0.1px);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
-  text-align: center;
-  color: white;
-}
-
-.about-banner-glass h2 {
-  margin: 0 0 12px;
-  font-family: "Kaisei Opti", serif;
-  font-size: 1.8rem;
-  font-weight: 800;
-  color: white;
-}
-
-.about-banner-glass p {
-  margin: 0;
-  font-family: "Montserrat", system-ui, sans-serif;
-  font-size: 1.5rem;
-  line-height: 1.7;
-  opacity: 0.95;
-}
-
-/* ============================= */
-/* RESPONSIVE                    */
-/* ============================= */
-
-@media (max-width: 900px) {
-  .about-container {
-    padding: 2.2rem 1.2rem 3.5rem;
-  }
-
-  .about-story-grid {
+@media (max-width: 860px) {
+  .about-intro,
+  .about-nme {
     grid-template-columns: 1fr;
-    gap: 1.5rem;
+    gap: 40px;
   }
-
-  .about-story-image img {
-    width: 100%;
-    height: 260px;
+  .about-intro {
+    padding-block: 40px 56px;
   }
-
-  /* stats becomes stacked */
-  .about-stats-grid {
-    grid-template-columns: 1fr;
-    gap: 18px;
-    padding: 22px 0;
+  .about-nme {
+    padding-block: 88px;
   }
-
-  .about-stat-divider {
-    display: none;
+  .about-values ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-
-  /* journey stacks */
-  .about-journey-inner {
-    padding: 0 1.2rem;
-  }
-
-  .about-journey-grid {
-    grid-template-columns: 1fr;
-    gap: 2rem;
-  }
-
-  .about-journey-image {
-    height: 260px;
-    min-height: 0;
-  }
-
-  .about-journey-steps {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  /* banner becomes taller */
-  .about-banner {
-    height: 420px;
-  }
-
-  .about-banner-glass {
-    padding: 22px 18px;
+  .about-values,
+  .about-work,
+  .about-next {
+    padding-bottom: 88px;
   }
 }
-
-/* ============================= */
-/* MOBILE FIX (keeps desktop same)*/
-/* ============================= */
-
-@media (max-width: 520px) {
-  /* prevent any horizontal overflow on tiny screens */
-  .about-page {
-    overflow-x: hidden;
-  }
-
-  .about-journey-steps {
-    gap: 12px;
-  }
-
-  /* slightly tighten big type on small phones */
-  .about-story-text p,
-  .about-quote-desc,
-  .about-journey-text p {
-    font-size: 1.15rem;
-  }
-
-  .about-banner-glass p {
-    font-size: 1.2rem;
-  }
-
-  /* keep hero title from feeling too huge on very small devices */
-  .about-hero-overlay h1 {
-    font-size: clamp(2.2rem, 9vw, 3rem);
-    line-height: 1.05;
-  }
-
-  /* a bit more breathing room in banner glass */
-  .about-banner-overlay {
-    padding: 1.2rem;
-  }
-
-  /* the banner grows with its text, so a narrow phone never cuts its last line */
-  .about-banner {
-    height: auto;
-    min-height: 420px;
-  }
-
-  .about-banner-img {
-    position: absolute;
-    inset: 0;
-  }
-
-  .about-banner-overlay {
-    position: relative;
-    min-height: 420px;
+@media (max-width: 600px) {
+  .about-work ul {
+    grid-template-columns: 1fr;
+    gap: 40px;
   }
 }

@@ -120,7 +120,7 @@ describe("Brothers", () => {
     expect(init.credentials).toBe("omit");
     expect(screen.queryByText("Pat Static")).not.toBeInTheDocument();
 
-    const eboard = section("EXECUTIVE BOARD");
+    const eboard = section("Executive board");
     expect(names(eboard)).toEqual(["Bo Example", "Ada Example"]);
     expect([...eboard.querySelectorAll(".m-role")].map((role) => role.textContent)).toEqual([
       "President",
@@ -169,7 +169,7 @@ describe("Brothers", () => {
     ]) {
       const fetch = open(answer);
       await waitFor(() => expect(fetch).toHaveBeenCalled());
-      expect(names(await waitFor(() => section("EXECUTIVE BOARD")))).toEqual(["Pat Static"]);
+      expect(names(await waitFor(() => section("Executive board")))).toEqual(["Pat Static"]);
       expect(names(section("Theta Class"))).toEqual(["Pat Static"]);
       expect(screen.queryByText("Hid Static")).not.toBeInTheDocument();
       expect(section("Theta Class").querySelector("a")).toHaveAttribute(

@@ -1,293 +1,107 @@
-/* ========== NAVBAR ========== */
 .navbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 1rem 2rem;
-  background: #6e1010;
-  border-bottom: 1px solid #6e1010;
-  font-family: "Montserrat", system-ui, sans-serif;
   position: sticky;
   top: 0;
   z-index: 1000;
-  font-weight: 600;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 76px;
+  padding: 0 var(--ent-gutter);
+  font-family: var(--ent-font);
+  font-weight: 500;
+  color: var(--ent-ink);
+  background: #fff;
+  transition: color 0.3s;
 }
-
+/* Over the hero there is no bar, only the links: dark on the page, white on the photo. */
 .navbar-home {
   position: fixed;
   left: 0;
   right: 0;
   background: transparent;
-  border-bottom-color: transparent;
 }
-
-/* The hero runs from pale pink to a deep rose: only a near-black maroon reads on both. */
-.navbar-home .nav-links a,
-.navbar-home .nav-links a.active {
-  color: #2b0707;
+.navbar-home-photo,
+.navbar-home-menu .nav-links,
+.navbar-home-menu .hamburger {
+  color: #fff;
 }
-
-.navbar .hamburger .bar {
-  background: white;
-}
-
-.navbar .logo-img {
-  filter: brightness(0) invert(1);
-}
-
-.navbar-home .hamburger .bar {
-  background: #2b0707;
-}
-
-.navbar-home .logo-img {
-  filter: brightness(0.24) saturate(1.25);
-}
-
-/* Solid once the venture wall takes over, and whenever the phone menu is open. */
 .navbar-home-solid {
-  background: #6e1010;
-  border-bottom-color: #6e1010;
+  background: #fff;
 }
 
-.navbar-home-solid .nav-links a,
-.navbar-home-solid .nav-links a.active {
-  color: white;
+.navbar-sky {
+  background: var(--ent-sky);
 }
 
-.navbar-home-solid .hamburger .bar {
-  background: white;
-}
-
-.navbar-home-solid .logo-img {
-  filter: brightness(0) invert(1);
-}
-
-.nav-left {
-  display: flex;
-  align-items: center;
-}
-
-/* The logo links home. It keeps the image's size, and its focus ring takes the header's text
-   color, so it shows on the maroon bar and on the home page's see-through one alike. */
 .nav-logo {
   display: block;
-  border-radius: var(--ent-radius-card);
-  color: white;
+  border-radius: 6px;
 }
-
-.navbar-home .nav-logo {
-  color: #2b0707;
+.logo-img {
+  display: block;
+  width: 122px;
+  height: 46px;
+  object-fit: contain;
 }
-
-.navbar-home-solid .nav-logo {
-  color: white;
+.navbar-home-photo .logo-img {
+  filter: brightness(0) invert(1);
 }
-
-.nav-logo:focus-visible {
+.navbar a:focus-visible,
+.hamburger:focus-visible {
   outline: 3px solid currentColor;
   outline-offset: 4px;
 }
 
-.logo-img {
-  height: 46px;
-  width: 122px;
-  object-fit: contain;
-  display: block;
-  filter: brightness(0.55) saturate(1.25);
-}
-
-/* DESKTOP: hover opens dropdown */
-@media (max-width: 768px) {
-  .nav-dropdown .dropdown-menu {
-    display: block;
-  }
-}
-
-@media (max-width: 768px) {
-  .dropdown-menu {
-    padding-left: 1.2rem;
-    margin-top: 0.5rem;
-  }
-
-  .dropdown-menu li {
-    padding: 8px 0;
-  }
-}
-
-/* Desktop: open on hover, and on keyboard focus so Tab reaches the sub-pages. */
-@media (min-width: 769px) {
-  .nav-dropdown:hover .dropdown-menu,
-  .nav-dropdown:focus-within .dropdown-menu {
-    display: block;
-  }
-}
-
-/* ========== NAV LINKS ========== */
 .nav-links {
   display: flex;
-  gap: 1.5rem;
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.nav-links li {
-  position: relative;
-  font-size: clamp(1.2rem, 1.6vw, 1rem);
-}
-
-/* links */
-.nav-links a,
-.nav-links .nav-link {
-  position: relative;
-  color: white;
-  text-decoration: none;
-  cursor: pointer;
-  transition: none;
-}
-
-.nav-links a::after,
-.nav-links .nav-link::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  bottom: -6px;
-  width: 0;
-  height: 2px;
-  background: currentColor;
-  transition: width 0.25s ease;
-}
-
-.nav-links a:hover::after,
-.nav-links .nav-link:hover::after {
-  width: 100%;
-}
-
-.nav-links a.active {
-  color: white;
-  font-weight: bold;
-}
-
-.nav-links a.active::after {
-  width: 100%;
-}
-
-/* ========== DROPDOWN (DESKTOP) ========== */
-.nav-dropdown {
-  position: relative;
-}
-
-.dropdown-menu {
-  list-style: none;
-  margin: 0;
-  padding-left: 0;
-}
-
-/* hidden by default */
-.dropdown-menu {
-  display: none;
-  position: absolute;
-  top: 100%;
-  left: 0;
-
-  background: #6e1010;
-  min-width: 180px;
-  padding: 0.4rem 0;
-
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.15);
-  border-radius: 6px;
-  z-index: 1000;
-}
-
-/* dropdown items */
-.dropdown-menu li {
-  padding: 0;
-}
-
-.dropdown-menu a {
-  display: block;
-  padding: 0.6rem 1rem;
-  color: white;
-  font-size: 0.95rem;
-}
-
-.dropdown-menu a:hover {
-  background: #7d1717;
-  color: white;
-}
-
-.nav-link-btn {
-  all: unset;
-  font-family: "Montserrat", system-ui, sans-serif;
-  font-size: clamp(1.2rem, 1.6vw, 1rem);
-  color: white;
-  cursor: pointer;
-  transition: color 0.3s ease;
-}
-
-.nav-link-btn:hover {
-  color: #ffd6d6;
-}
-
-.nav-dropdown {
-  display: flex;
   align-items: center;
+  gap: 30px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nav-links a:not(.ent-button) {
+  color: inherit;
+  font-size: 16px;
+  text-decoration: none;
+  text-underline-offset: 7px;
+  text-decoration-thickness: 1.5px;
+}
+.nav-links a:not(.ent-button):hover,
+.nav-links a.active {
+  text-decoration-line: underline;
+}
+.navbar-home-photo .nav-contact,
+.navbar-home-menu .nav-contact {
+  color: var(--ent-ink);
+  background: #fff;
 }
 
-/* SHOW DROPDOWN ONLY ON DESKTOP HOVER */
-@media (max-width: 768px) {
-  .nav-dropdown {
-    width: 100%;
-  }
-
-  .dropdown-menu {
-    position: static;
-    border: none;
-    background: transparent;
-    padding-left: 1.2rem;
-    display: none;
-  }
-
-  .nav-dropdown.open .dropdown-menu {
-    display: block;
-  }
-
-  .dropdown-menu li {
-    padding: 10px 0;
-  }
-
-  .dropdown-menu li a {
-    font-size: 1rem;
-  }
-}
-
-/* ========== HAMBURGER ========== */
 .hamburger {
   display: none;
-  background: transparent;
-  border: 0;
-  padding: 10px;
-  cursor: pointer;
-  border-radius: 10px;
   min-width: 44px;
   min-height: 44px;
+  padding: 10px;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 10px;
+  cursor: pointer;
 }
-
 .hamburger .bar {
   display: block;
-  width: 28px;
-  height: 3px;
-  background: #000;
+  width: 26px;
+  height: 2px;
+  background: currentColor;
   border-radius: 2px;
   transition:
     transform 0.2s ease,
     opacity 0.2s ease;
 }
-
 .hamburger .bar + .bar {
-  margin-top: 6px;
+  margin-top: 7px;
 }
-
 .hamburger.is-open .bar:nth-child(1) {
   transform: translateY(9px) rotate(45deg);
 }
@@ -298,127 +112,39 @@
   transform: translateY(-9px) rotate(-45deg);
 }
 
-/* ========== MOBILE MENU ========== */
+/* NavBar.jsx closes the menu above this same width. */
 @media (max-width: 768px) {
   .hamburger {
     display: block;
+    margin-right: -10px;
   }
-
-  /* Mobile nav container */
   .nav-links {
     position: fixed;
-    top: 64px;
+    top: 76px;
     left: 0;
     right: 0;
-    background: #6e1010;
     display: none;
-    flex-direction: column;
-    gap: 0;
-    padding: 0.5rem 1rem;
-    box-shadow: 0 10px 20px rgba(0, 0, 0, 0.25);
-    z-index: 999;
+    max-height: calc(100svh - 76px);
+    padding: 8px 24px 28px;
+    overflow-y: auto;
+    background: #fff;
+    border-bottom: 1px solid var(--ent-line);
   }
-
-  /* Each link fills its row's height, so a tap just above or below the text still lands on
-     it. The underline stays 6px under the text. */
-  .nav-links a {
-    display: block;
-    width: fit-content;
-    padding: 12px 0;
+  .navbar-sky .nav-links {
+    background: var(--ent-sky);
+    border-bottom-color: #c3d6e6;
   }
-
-  .nav-links a::after {
-    bottom: 6px;
-  }
-
   .nav-links.open {
-    display: flex;
-  }
-
-  /* Top-level items */
-  .nav-links > li {
-    border-bottom: 1px solid rgba(255, 255, 255, 0.18);
-  }
-
-  /* ABOUT button */
-  .nav-link-btn {
-    all: unset;
-    display: inline-flex;
-    align-items: center;
-    font-family: "Montserrat", system-ui, sans-serif;
-    font-size: clamp(1.2rem, 1.6vw, 1rem);
-    color: white;
-    cursor: pointer;
-    line-height: 1;
-    font-weight: 700;
-    transition: color 0.3s ease;
-  }
-
-  .nav-link-btn:hover {
-    color: #ffd6d6;
-  }
-
-  /* Dropdown menu under About */
-  .dropdown-menu {
-    background: transparent;
-    box-shadow: none;
-    border-radius: 0;
-  }
-
-  /* Show only when About is open */
-  .nav-dropdown.open .dropdown-menu {
     display: block;
   }
-
-  /* Dropdown items */
-  .dropdown-menu li {
-    padding: 6px 0;
+  /* The whole row takes a tap. */
+  .nav-links a:not(.ent-button) {
+    display: block;
+    padding: 13px 0;
+    font-size: 24px;
+    letter-spacing: -0.02em;
   }
-
-  .dropdown-menu a {
-    font-size: 0.95rem;
-    font-weight: 600;
-    color: white;
-  }
-
-  .dropdown-menu a:hover {
-    color: #ffd6d6;
-  }
-}
-
-/* ============================= */
-/* PHONE / MOBILE PATCH (keeps desktop same) */
-/* ============================= */
-@media (max-width: 768px) {
-  /* Make menu sit directly under the sticky navbar reliably */
-  .nav-links {
-    top: 72px; /* a safer default than 64px with your padding/logo */
-  }
-}
-
-/* Extra-small phones */
-@media (max-width: 520px) {
-  .navbar {
-    padding: 0.85rem 1rem;
-  }
-
-  .logo-img {
-    height: 40px;
-    width: 84px;
-  }
-
-  .nav-links {
-    padding: 0.5rem 0.9rem;
-  }
-
-  .dropdown-menu {
-    padding-left: 1rem;
-  }
-
-  /* prevent long text from causing sideways scroll */
-  .nav-links a,
-  .nav-link-btn {
-    overflow-wrap: anywhere;
-    word-break: break-word;
+  .nav-contact {
+    margin-top: 14px;
   }
 }
