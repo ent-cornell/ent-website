@@ -116,7 +116,7 @@ export default function Members() {
         </div>
       </section>
 
-      {/* An image's error event doesn't bubble, so it is caught on its way down to the card. */}
+      {/* Every photo's error passes through here, so the shared cards need no handler. */}
       <main className="m-container" aria-busy={page === null} onErrorCapture={onPhotoError}>
         {page === null && <p className="m-loading">Loading the brotherhood.</p>}
         {page?.failed && (

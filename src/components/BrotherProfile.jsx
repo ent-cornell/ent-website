@@ -28,7 +28,7 @@ export default function BrotherProfile() {
 
   return (
     <div className="members-page">
-      {/* As on /brothers: caught on its way down, since an image's error event doesn't bubble. */}
+      {/* The photo's error passes through here, as every photo's does on /brothers. */}
       <main
         className="m-container m-profile-page"
         aria-busy={page === null}

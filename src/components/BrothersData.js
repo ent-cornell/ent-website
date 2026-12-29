@@ -1,4 +1,4 @@
-// Members shown on /brothers when the portal can't be reached. When the portal can, someone's
+// Members shown on /brothers when the portal can't be reached or lists nobody. Otherwise, someone's
 // `image` here still shows if the photo they uploaded there doesn't load.
 // Images live in public/; paths are relative to it.
 // To take someone off the page and keep their details, add `hidden: true` to their entry.
