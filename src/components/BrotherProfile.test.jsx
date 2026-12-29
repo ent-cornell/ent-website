@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import BrotherDetails from "../shared/BrotherDetails";
@@ -108,6 +108,19 @@ describe("BrotherProfile", () => {
     expect(photo).toHaveAttribute("src", "/api/portal/public/people/p_aaaaaaaaaa/photo");
     expect(photo.style.objectPosition).toBe("center 30%");
     expect(screen.getByRole("link", { name: "All brothers" })).toHaveAttribute("href", "/brothers");
+  });
+
+  it("shows the static list's headshot in place of an upload that doesn't load", async () => {
+    const photoUrl = "/api/portal/public/people/p_hhhhhhhhhh/photo";
+    const lost = { id: "p_hhhhhhhhhh", name: "Pat Static", pledgeClass: "Xi", photoUrl };
+    open("/brothers/pat-static", json({ people: [...FEED, lost] }));
+    const photo = await screen.findByRole("img", { name: "Pat Static" });
+    expect(photo).toHaveAttribute("src", photoUrl);
+    fireEvent.error(photo);
+    await waitFor(() => expect(photo).toHaveAttribute("src", "/headshots-fall2026/pat.webp"));
+    // Only the photo comes from the static list.
+    expect(screen.getByText("Xi Class")).toBeInTheDocument();
+    expect(screen.queryByText("President")).not.toBeInTheDocument();
   });
 
   it("leaves out what a brother left empty, the email included", async () => {

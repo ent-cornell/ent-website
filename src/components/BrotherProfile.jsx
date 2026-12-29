@@ -13,7 +13,7 @@ export default function BrotherProfile() {
   const { slug } = useParams();
   const { state } = useLocation();
   const navigate = useNavigate();
-  const page = useBrothersPage();
+  const [page, onPhotoError] = useBrothersPage();
   const brother = page && !page.failed ? findBrother(page, slug) : null;
 
   // Opened from a card on /brothers (BrotherCard), "All brothers" goes back the way the
@@ -28,7 +28,12 @@ export default function BrotherProfile() {
 
   return (
     <div className="members-page">
-      <main className="m-container m-profile-page" aria-busy={page === null}>
+      {/* The photo's error passes through here, as every photo's does on /brothers. */}
+      <main
+        className="m-container m-profile-page"
+        aria-busy={page === null}
+        onErrorCapture={onPhotoError}
+      >
         <Link className="m-back" to="/brothers" onClick={back}>
           All brothers
         </Link>

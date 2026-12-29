@@ -70,7 +70,7 @@ export default function Members() {
   // The portal's public feed, or the static list when the feed fails or lists nobody
   // (brothersPage.js). Nothing shows while it loads, unless the feed gave a list earlier in the
   // tab.
-  const page = useBrothersPage();
+  const [page, onPhotoError] = useBrothersPage();
   const arrival = useNavigationType();
   const { key } = useLocation();
 
@@ -116,7 +116,8 @@ export default function Members() {
         </div>
       </section>
 
-      <main className="m-container" aria-busy={page === null}>
+      {/* Every photo's error passes through here, so the shared cards need no handler. */}
+      <main className="m-container" aria-busy={page === null} onErrorCapture={onPhotoError}>
         {page === null && <p className="m-loading">Loading the brotherhood.</p>}
         {page?.failed && (
           <p className="m-loading">

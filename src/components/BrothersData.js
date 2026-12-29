@@ -1,4 +1,6 @@
-// Members shown on /brothers. Images live in public/; paths are relative to it.
+// Members shown on /brothers when the portal can't be reached or lists nobody. Otherwise, someone's
+// `image` here still shows if the photo they uploaded there doesn't load.
+// Images live in public/; paths are relative to it.
 // To take someone off the page and keep their details, add `hidden: true` to their entry.
 // E-board members are also listed in their pledge class: hide both entries.
 
@@ -742,7 +744,7 @@ export const brotherhood = [
         year: "2030",
         major: "Urban and Regional Studies",
         image: "/headshots-fall2026/LinaBhatia-HeadshotFA26.webp",
-        style: { objectPosition: "center 40%" },
+        style: { objectPosition: "center 33%" },
       },
       {
         name: "Robert Lee",
