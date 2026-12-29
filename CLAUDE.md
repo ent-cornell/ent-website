@@ -20,8 +20,8 @@ where the repo says nothing.
 ## Hard rules
 
 1. English everywhere in the repo. We talk in Spanish.
-2. `main` is production (Vercel). Never push to it: branch → PR → squash. The VP of Tech
-   approves every change (`CONTRIBUTING.md`): merge only when they ask for that merge.
+2. `main` is production (Vercel). Never push to it: branch → PR → squash. Every change needs one
+   approver's approval (`CONTRIBUTING.md`): merge only when that approver asks for the merge.
 3. `npm run check && npm run build` pass before any PR. A content-only change (the data files
    in the README's Update the content table, `public/`, `docs/`, Markdown) can run
    `npm run check:content` instead; CI runs the full check on the PR either way.

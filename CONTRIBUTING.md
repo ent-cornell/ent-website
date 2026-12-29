@@ -9,27 +9,38 @@ edit for each.
 This repo belongs to the chapter, not to whoever maintains it. Roles follow the position, so
 they pass on when the position does.
 
-| Role            | Who                                                                                                                                   | Can do                                                                        |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| Owner           | The chapter, through the `ent-cornell` GitHub organization. Its owners are the VP of Tech and `entcornell`, the chapter's own account | Give and remove access, change the settings, hand the repo over               |
-| Maintainer      | VP of Tech: `@wagnersebastiandc`                                                                                                      | Decide the rules, the code and the priorities; approve and merge every change |
-| Tech team       | `@Umang3211`                                                                                                                          | Write code and comment on pull requests                                       |
-| Content editors | Everyone else with write access                                                                                                       | Propose content updates, and code changes too, through pull requests          |
+| Role            | Who                                                                                                                                   | Can do                                                               |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| Owner           | The chapter, through the `ent-cornell` GitHub organization. Its owners are the VP of Tech and `entcornell`, the chapter's own account | Give and remove access, change the settings, hand the repo over      |
+| Maintainer      | VP of Tech: `@wagnersebastiandc`                                                                                                      | Look after the code, the rules and the priorities                    |
+| Approvers       | `@wagnersebastiandc` (VP of Tech), `@Umang3211` (Director of Tech) and each exec member once they're [added](#adding-an-approver)     | Approve and merge anyone else's change                               |
+| Content editors | Everyone else with write access                                                                                                       | Propose content updates, and code changes too, through pull requests |
 
 ### Who approves
 
-**The VP of Tech approves every change, and nobody else does.** That covers content, code
-and these rules, whoever wrote the change.
+**Any approver can approve anyone else's change**, whether it's content, code or these rules.
+Approvers are the people listed by username in [`.github/CODEOWNERS`](.github/CODEOWNERS): the
+VP of Tech, the Director of Tech and each exec member once they're added.
 
-- Open a pull request, get CI green and wait for the VP of Tech's approval. The VP of Tech
-  merges it.
+- Open a pull request, get CI green and wait for one approver's approval. They merge it.
+- GitHub doesn't let anyone approve their own pull request, so an approver's own change needs
+  another approver. The VP of Tech can still merge their own with green CI, through the admin
+  bypass below.
 - Reviews from anyone else are welcome, but they don't count as the approval.
 - An AI tool's review doesn't count either, and no AI tool approves or merges on its own.
-- The VP of Tech's own changes go through a pull request with green CI too. GitHub doesn't let
-  anyone approve their own pull request, so merging it is the approval.
-- [`.github/CODEOWNERS`](.github/CODEOWNERS) makes GitHub ask the VP of Tech for a review on
-  every pull request. It only blocks a merge once `main` is protected (below); until then we
-  follow this rule by agreement.
+- GitHub asks every approver except the author for a review, and the protection on `main` (below)
+  blocks the merge until one of them approves.
+
+### Adding an approver
+
+When someone on the exec board gets a GitHub account:
+
+1. An organization owner invites them to `ent-cornell` and gives them write access to this repo
+   and [ent-portal](https://github.com/ent-cornell/ent-portal). GitHub only counts an approval
+   from someone with write access, so they have to accept the invitation first.
+2. Add `@` and their username to the last line of `.github/CODEOWNERS` in both repos, with a pull
+   request that an approver approves. Before merging, open that file on the branch on GitHub: it
+   shows an error when a name is wrong or has no write access.
 
 ### Protecting `main`
 
@@ -85,8 +96,8 @@ npm run dev             # http://localhost:3000
    real check output under **Proof**.
 5. CI must be green. Open the **Vercel preview** linked on the PR and check the pages you
    changed.
-6. Wait for the VP of Tech's approval ([Who approves](#who-approves)). The VP of Tech merges it
-   with **squash**.
+6. Wait for one approver's approval ([Who approves](#who-approves)). They merge it with
+   **squash**.
 
 ## `main` is production
 

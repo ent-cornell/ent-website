@@ -1,3 +1,4 @@
-# Every change needs the VP of Tech's approval, whoever makes it (see CONTRIBUTING.md).
-# When someone takes over the position, change the name here.
-* @wagnersebastiandc
+# One of these people approves every change, whoever makes it (see CONTRIBUTING.md).
+# To add an exec member, follow "Adding an approver" in CONTRIBUTING.md: write access first, then
+# @ and their username on the line below, in both repos. When they leave the position, take it off.
+* @wagnersebastiandc @Umang3211

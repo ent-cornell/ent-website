@@ -506,9 +506,9 @@ flowchart LR
    is enough ([Quality checks](#-quality-checks)); CI runs everything on the pull request.
 4. Push and open a pull request. Wait for CI, open the **Vercel preview** linked on the PR,
    and check the pages you changed.
-5. Wait for the VP of Tech's approval: every change needs it
+5. Wait for one approver's approval: every change needs it
    ([who approves](CONTRIBUTING.md#who-approves)).
-6. **Squash merge**, by the VP of Tech. `main` is production: the merge publishes the site.
+6. **Squash merge**, by that approver. `main` is production: the merge publishes the site.
 
 A tab that was open before the deploy keeps the old build. When it opens a page that loads on
 demand (a brother's page, the ventures), that page's file from the old build is gone, so
