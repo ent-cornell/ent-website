@@ -14,8 +14,7 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
   The old look was dated. The comparison with sixteen other sites behind it is in
   `docs/decisions/2026-12-26-redesign.md`.
 - `/studentVentures` shows each venture's line and founders under its logo, without a hover.
-- `/brothers` has links to each pledge class, and a photo that doesn't load shows the site's own copy or the emblem
-  instead of a black square.
+- `/brothers` has links to each pledge class.
 - About tells where ENT comes from and shows a year of the chapter.
 - A brother's page lists the major and the minor on lines of their own.
 - `/recruitment` in the new look. It says that applications aren't open yet until
@@ -596,6 +595,11 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 
 ### Fixed
 
+- A photo that doesn't load on `/brothers` or on a brother's own page shows their headshot from
+  `BrothersData.js`, or the club's emblem when that list has none, instead of a black box. The
+  portal's move to its new database left uploaded photos behind, which emptied two cards. One of
+  the two headshots here was older than the photo its owner had picked for their card, so it is
+  now that photo. A new upload to the portal shows as before.
 - CONTRIBUTING's links to the README's Update the content and Images sections open those
   sections instead of the top of the README.
 - On the portal's Profile page each part says it is saved under its own button, and the profile

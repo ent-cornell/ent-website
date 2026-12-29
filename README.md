@@ -204,7 +204,10 @@ a grid of square photos (`BrotherCard.jsx`), four a row on a wide screen, three 
 and two on a phone, each with the name and one line under it: the e-board role on the Executive
 Board, elsewhere the major and graduation year ("Information Science '30"), and the card's note
 (`siteNote`) under that. A photo comes only from the site's image folders or
-`/api/portal/public/people/<id>/photo`, and a card with none shows the club's emblem. Each card
+`/api/portal/public/people/<id>/photo`, and a card with none shows the club's emblem. When a photo
+doesn't load, such as an upload the portal no longer has, the card and the brother's page show
+their headshot from `BrothersData.js` with its own crop, or the emblem when that list has none
+(`onPhotoError` in `src/components/brothersPage.js`). Each card
 opens the brother's own page, `/brothers/<name>` (`BrotherProfile.jsx`, `BrotherDetails.jsx`):
 the name in lowercase letters and digits joined by hyphens (`brotherSlug` in
 `src/components/brothersPage.js`, so "Abe Zinn-Lippard" is `/brothers/abe-zinn-lippard`), `-2`
@@ -322,7 +325,8 @@ Once the portal's feed lists anyone, `/brothers` shows the feed: a member adds t
 from the portal's Profile page ("Show my profile on entcornell.com"), and it shows within a few
 minutes. Admins set e-board roles from the person's dialog. The steps below
 change the fallback list, which shows when the portal can't be reached in time or lists
-nobody.
+nobody. Someone's headshot there also shows when the photo they uploaded to the portal doesn't
+load.
 
 1. Put their headshot in `public/headshots-fall2026/` and shrink it:
 

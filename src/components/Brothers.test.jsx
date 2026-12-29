@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Link, MemoryRouter, Route, Routes, useNavigate } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -12,7 +12,7 @@ import { forgetBrothersPage } from "./brothersPage";
 
 // Made-up people: the repository is public. The page reads this list in place of
 // BrothersData.js when the feed fails or is empty: an e-board member who is also in their
-// class, and an entry the static list hides.
+// class, with another photo there, an entry the static list hides, and one with no headshot.
 vi.mock("./BrothersData", () => ({
   eboard: [
     {
@@ -24,6 +24,7 @@ vi.mock("./BrothersData", () => ({
       involvement: "Debate",
       hobbies: "Chess",
       image: "/headshots-fall2026/pat.webp",
+      style: { objectPosition: "center 12%" },
     },
   ],
   brotherhood: [
@@ -33,11 +34,12 @@ vi.mock("./BrothersData", () => ({
         {
           name: "Pat Static",
           email: "ps1@example.com",
-          image: "/headshots-fall2026/pat.webp",
+          image: "/headshots-fall2025/pat.webp",
         },
         { name: "Hid Static", email: "hs1@example.com", hidden: true, image: "/x.webp" },
       ],
     },
+    { className: "Iota Class", members: [{ name: "Nim Static" }] },
   ],
 }));
 
@@ -178,6 +180,98 @@ describe("Brothers", () => {
       );
       cleanup();
     }
+  });
+
+  // The portal's move to a new database left two uploaded photos behind, and their cards were
+  // black boxes on the live page.
+  it("shows the static list's headshot in place of an upload that doesn't load", async () => {
+    const lost = {
+      id: "p_ffffffffff",
+      name: "Pat Static",
+      pledgeClass: "Xi",
+      siteRole: "Treasurer",
+      siteRoleOrder: 3,
+      photoFocus: 70,
+      photoUrl: "/api/portal/public/people/p_ffffffffff/photo",
+    };
+    open(json({ people: [...FEED, lost] }));
+    await screen.findByRole("heading", { name: "Xi Class" });
+    const photos = () =>
+      [...document.querySelectorAll(".m-card")]
+        .filter((card) => card.querySelector(".m-name").textContent === "Pat Static")
+        .map((card) => card.querySelector("img"));
+    expect(photos().map((image) => image.getAttribute("src"))).toEqual([
+      lost.photoUrl,
+      lost.photoUrl,
+    ]);
+
+    // One failed load changes both of their cards, and the headshot comes with its own crop.
+    fireEvent.error(photos()[0]);
+    await waitFor(() => {
+      for (const image of photos()) {
+        expect(image).toHaveAttribute("src", "/headshots-fall2026/pat.webp");
+        expect(image.style.objectPosition).toBe("center 12%");
+      }
+    });
+    // Nobody else's card changes, and the card keeps what the feed says about them.
+    const [bo, ada, pat] = section("Executive board").querySelectorAll(".m-card");
+    expect(bo.querySelector("img")).toHaveAttribute("src", "/headshots-fall2026/bo.webp");
+    expect(ada.querySelector("img")).toHaveAttribute("src", FEED[0].photoUrl);
+    expect(pat.querySelector(".m-role")).toHaveTextContent("Treasurer");
+
+    // When the headshot doesn't load either, the emblem shows, and it stays if that fails too.
+    fireEvent.error(photos()[1]);
+    await waitFor(() => {
+      for (const image of photos()) expect(image).toHaveAttribute("src", "/emblem.svg");
+    });
+    await act(async () => fireEvent.error(photos()[0]));
+    expect(photos()[0]).toHaveAttribute("src", "/emblem.svg");
+  });
+
+  it("shows the emblem for a lost photo when the static list has no headshot to show", async () => {
+    const photoUrl = (id) => `/api/portal/public/people/${id}/photo`;
+    const lost = [
+      // Not on the static list, hidden there, and there with no headshot.
+      { id: "p_ffffffffff", name: "Ann Example", photoFocus: 30 },
+      { id: "p_gggggggggg", name: "Hid Static" },
+      { id: "p_hhhhhhhhhh", name: "Nim Static" },
+    ].map((person) => ({ ...person, pledgeClass: "Iota", photoUrl: photoUrl(person.id) }));
+    open(json({ people: lost }));
+    await screen.findByRole("heading", { name: "Iota Class" });
+    const photos = () => [...section("Iota Class").querySelectorAll("img")];
+    expect(names(section("Iota Class"))).toEqual(["Ann Example", "Hid Static", "Nim Static"]);
+    for (const image of photos()) fireEvent.error(image);
+    await waitFor(() => {
+      for (const image of photos()) {
+        expect(image).toHaveAttribute("src", "/emblem.svg");
+        expect(image).toHaveClass("m-card-emblem");
+        expect(image.style.objectPosition).toBe("");
+      }
+    });
+  });
+
+  it("gives each brother their own stand-in when two cards share a lost photo", async () => {
+    const photoUrl = "/headshots-fall2026/soon.webp";
+    const people = [
+      { id: "p_ffffffffff", name: "Ann Example", pledgeClass: "Iota", photoUrl },
+      { id: "p_gggggggggg", name: "Pat Static", pledgeClass: "Iota", photoUrl },
+    ];
+    open(json({ people }));
+    await screen.findByRole("heading", { name: "Iota Class" });
+    const [ann, pat] = section("Iota Class").querySelectorAll("img");
+    fireEvent.error(pat);
+    await waitFor(() => expect(pat).toHaveAttribute("src", "/headshots-fall2026/pat.webp"));
+    expect(ann).toHaveAttribute("src", "/emblem.svg");
+  });
+
+  it("leaves a brother's other photo alone when only one of the two doesn't load", async () => {
+    open(json({ people: [] }));
+    await screen.findByRole("heading", { name: "Theta Class" });
+    const onBoard = section("Executive board").querySelector("img");
+    const inClass = section("Theta Class").querySelector("img");
+    fireEvent.error(onBoard);
+    await waitFor(() => expect(onBoard).toHaveAttribute("src", "/emblem.svg"));
+    expect(inClass).toHaveAttribute("src", "/headshots-fall2025/pat.webp");
   });
 
   it("returns to the same spot on the page after Back from a brother's page", async () => {

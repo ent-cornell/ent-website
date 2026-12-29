@@ -3,7 +3,6 @@ import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import "./Brothers.css";
 import BrotherDetails from "../shared/BrotherDetails";
 import { findBrother, useBrothersPage } from "./brothersPage";
-import { backupPhoto } from "./backupPhoto";
 
 /**
  * /brothers/<name>: one brother's own page, opened from their card on /brothers, from the same
@@ -14,7 +13,7 @@ export default function BrotherProfile() {
   const { slug } = useParams();
   const { state } = useLocation();
   const navigate = useNavigate();
-  const page = useBrothersPage();
+  const [page, onPhotoError] = useBrothersPage();
   const brother = page && !page.failed ? findBrother(page, slug) : null;
 
   // Opened from a card on /brothers (BrotherCard), "All brothers" goes back the way the
@@ -28,8 +27,13 @@ export default function BrotherProfile() {
   };
 
   return (
-    <div className="ent-page members-page" onErrorCapture={backupPhoto}>
-      <main className="m-container m-profile-page" aria-busy={page === null}>
+    <div className="ent-page members-page">
+      {/* The photo's error passes through here, as every photo's does on /brothers. */}
+      <main
+        className="m-container m-profile-page"
+        aria-busy={page === null}
+        onErrorCapture={onPhotoError}
+      >
         <Link className="m-back" to="/brothers" onClick={back}>
           All brothers
         </Link>
