@@ -90,10 +90,17 @@ async function standInFor({ slug, image }) {
     : { image: EMBLEM, style: undefined };
 }
 
-/** The page with the photo of each brother in `standIns`, by their slug, replaced. */
+// Two brothers can share a photo's address, and one can have a different photo on each card.
+const photoKey = ({ slug, image }) => `${slug} ${image}`;
+
+/** The page with each photo in `standIns`, by its photoKey, replaced. */
 function withStandIns(page, standIns) {
   if (!page || standIns.size === 0) return page;
-  const swap = (person) => ({ ...person, ...standIns.get(person.slug) });
+  // Again for a stand-in that didn't load either: an upload, then the headshot, then the emblem.
+  const swap = (person) => {
+    const standIn = standIns.get(photoKey(person));
+    return standIn ? swap({ ...person, ...standIn }) : person;
+  };
   return {
     ...page,
     eboard: page.eboard.map(swap),
@@ -109,7 +116,7 @@ function withStandIns(page, standIns) {
  */
 export function useBrothersPage() {
   const [loaded, setLoaded] = useState(lastFromFeed);
-  // What shows for each brother whose photo didn't load, by their slug.
+  // What shows in place of each photo that didn't load, by its photoKey.
   const [standIns, setStandIns] = useState(() => new Map());
   useEffect(() => {
     let live = true;
@@ -128,7 +135,7 @@ export function useBrothersPage() {
     const found = await Promise.all(
       people
         .filter(({ image }) => image === lost)
-        .map(async (person) => [person.slug, await standInFor(person)]),
+        .map(async (person) => [photoKey(person), await standInFor(person)]),
     );
     setStandIns((known) => new Map([...known, ...found]));
   };

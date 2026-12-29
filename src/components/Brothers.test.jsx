@@ -12,7 +12,7 @@ import { forgetBrothersPage } from "./brothersPage";
 
 // Made-up people: the repository is public. The page reads this list in place of
 // BrothersData.js when the feed fails or is empty: an e-board member who is also in their
-// class, an entry the static list hides, and one with no headshot.
+// class, with another photo there, an entry the static list hides, and one with no headshot.
 vi.mock("./BrothersData", () => ({
   eboard: [
     {
@@ -34,7 +34,7 @@ vi.mock("./BrothersData", () => ({
         {
           name: "Pat Static",
           email: "ps1@example.com",
-          image: "/headshots-fall2026/pat.webp",
+          image: "/headshots-fall2025/pat.webp",
         },
         { name: "Hid Static", email: "hs1@example.com", hidden: true, image: "/x.webp" },
       ],
@@ -262,6 +262,16 @@ describe("Brothers", () => {
     fireEvent.error(pat);
     await waitFor(() => expect(pat).toHaveAttribute("src", "/headshots-fall2026/pat.webp"));
     expect(ann).toHaveAttribute("src", "/emblem.svg");
+  });
+
+  it("leaves a brother's other photo alone when only one of the two doesn't load", async () => {
+    open(json({ people: [] }));
+    await screen.findByRole("heading", { name: "Theta Class" });
+    const onBoard = section("EXECUTIVE BOARD").querySelector("img");
+    const inClass = section("Theta Class").querySelector("img");
+    fireEvent.error(onBoard);
+    await waitFor(() => expect(onBoard).toHaveAttribute("src", "/emblem.svg"));
+    expect(inClass).toHaveAttribute("src", "/headshots-fall2025/pat.webp");
   });
 
   it("returns to the same spot on the page after Back from a brother's page", async () => {
