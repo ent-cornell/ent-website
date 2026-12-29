@@ -1,8 +1,10 @@
 // What /brothers and each brother's own page (/brothers/<name>, BrotherProfile.jsx) show: the
 // portal's public feed (brothersFeed.js), or the static list (BrothersData.js) when the feed
 // can't be read in time or lists nobody. Both load only when one of these pages opens, so
-// neither adds to the download of every other page.
-import { useEffect, useState } from "react";
+// neither adds to the download of every other page. The static list also has the headshot a card
+// shows when its own photo doesn't load.
+import { useEffect, useMemo, useState } from "react";
+import { EMBLEM } from "../shared/brotherText";
 
 /**
  * A brother's address on the site: their name in lowercase ASCII letters and digits joined by
@@ -62,6 +64,10 @@ function loadBrothersPage() {
       .then((shown) => {
         if (!shown) return import("./BrothersData").then(withLinks);
         lastFromFeed = withLinks(shown);
+        // The headshots standInFor needs. They load now, not when a photo fails: a page file that
+        // can't load reloads the tab (reloadAfterDeploy.js), so a visitor whose connection
+        // dropped would lose the page they were reading.
+        import("./BrothersData").catch(() => {});
         return lastFromFeed;
       })
       // The static list can't load either only when the site's own files can't: offline, or a
@@ -71,20 +77,62 @@ function loadBrothersPage() {
 }
 
 /**
- * The brothers once they load, null while they do (or the feed's last list in this tab, until
- * the feed answers again). Nothing shows from the static list while the feed loads, so a member
- * who turned their card off is never shown on the way.
+ * What shows in place of a photo that doesn't load, such as an upload the portal no longer has:
+ * the same brother's headshot on the static list, or the club's emblem when that list has none.
+ */
+async function standInFor({ slug, image }) {
+  const known = await import("./BrothersData")
+    .then((list) => findBrother(withLinks(list), slug))
+    .catch(() => null);
+  // The crop goes with the photo it was set for.
+  return known?.image && known.image !== image
+    ? { image: known.image, style: known.style }
+    : { image: EMBLEM, style: undefined };
+}
+
+/** The page with the photo of each brother in `standIns`, by their slug, replaced. */
+function withStandIns(page, standIns) {
+  if (!page || standIns.size === 0) return page;
+  const swap = (person) => ({ ...person, ...standIns.get(person.slug) });
+  return {
+    ...page,
+    eboard: page.eboard.map(swap),
+    brotherhood: page.brotherhood.map((group) => ({ ...group, members: group.members.map(swap) })),
+  };
+}
+
+/**
+ * [page, onPhotoError]. `page` is the brothers once they load, null while they do (or the feed's
+ * last list in this tab, until the feed answers again). No card comes from the static list while
+ * the feed loads, so a member who turned theirs off is never shown on the way.
+ * `onPhotoError` takes the error event of a photo on the page and shows its stand-in.
  */
 export function useBrothersPage() {
-  const [page, setPage] = useState(lastFromFeed);
+  const [loaded, setLoaded] = useState(lastFromFeed);
+  // What shows for each brother whose photo didn't load, by their slug.
+  const [standIns, setStandIns] = useState(() => new Map());
   useEffect(() => {
     let live = true;
-    loadBrothersPage().then((shown) => live && setPage(shown));
+    loadBrothersPage().then((shown) => live && setLoaded(shown));
     return () => {
       live = false;
     };
   }, []);
-  return page;
+  const page = useMemo(() => withStandIns(loaded, standIns), [loaded, standIns]);
+
+  const onPhotoError = async (event) => {
+    const lost = event.target.getAttribute("src");
+    // The emblem is the last resort: nothing stands in for it.
+    if (lost === EMBLEM) return;
+    const people = [...page.eboard, ...page.brotherhood.flatMap((group) => group.members)];
+    const found = await Promise.all(
+      people
+        .filter(({ image }) => image === lost)
+        .map(async (person) => [person.slug, await standInFor(person)]),
+    );
+    setStandIns((known) => new Map([...known, ...found]));
+  };
+  return [page, onPhotoError];
 }
 
 const given = (person) =>

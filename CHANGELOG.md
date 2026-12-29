@@ -576,6 +576,11 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 
 ### Fixed
 
+- A photo that doesn't load on `/brothers` or on a brother's own page shows their headshot from
+  `BrothersData.js`, or the club's emblem when that list has none, instead of a black box. The
+  portal's move to its new database left uploaded photos behind, which emptied two cards. One of
+  the two headshots here was older than the photo its owner had picked for their card, so it is
+  now that photo. A new upload to the portal shows as before.
 - CONTRIBUTING's links to the README's Update the content and Images sections open those
   sections instead of the top of the README.
 - On the portal's Profile page each part says it is saved under its own button, and the profile
