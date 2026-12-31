@@ -114,6 +114,18 @@
 
 /* NavBar.jsx closes the menu above this same width. */
 @media (max-width: 768px) {
+  /* The home page's words scroll under the bar, until the video does. */
+  .navbar-home:not(.navbar-home-photo) {
+    background: #fff;
+  }
+  .nav-logo {
+    /* 44px to tap around the smaller logo. */
+    padding-block: 3px;
+  }
+  .logo-img {
+    width: 100px;
+    height: 38px;
+  }
   .hamburger {
     display: block;
     margin-right: -10px;

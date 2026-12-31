@@ -32,7 +32,8 @@
   padding-block: 64px;
 }
 .about-intro h1 {
-  font-size: clamp(44px, 5.2vw, 76px);
+  /* Smaller on the narrowest phones, where "entrepreneurship" is wider than the page. */
+  font-size: clamp(min(44px, 11.5vw), 5.2vw, 76px);
 }
 .about-page .about-intro-photo {
   max-height: 760px;

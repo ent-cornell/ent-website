@@ -14,7 +14,19 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
   The old look was dated. The comparison with sixteen other sites behind it is in
   `docs/decisions/2026-12-26-redesign.md`.
 - `/studentVentures` shows each venture's line and founders under its logo, without a hover.
-- `/brothers` has links to each pledge class.
+- On phones, the home page's shield holds the whole chapter and the video frames each scene on its
+  people. The video replaces the photos in one quick fade instead of showing through them.
+- On phones, the About title fits the narrowest screens, the LinkedIn buttons cover less of the photo and
+  text links are easier to tap.
+- `/brothers` lists the newest pledge class first and has links to each one.
+- A tab icon that reads on dark tabs and in Google: the emblem in white on red (`public/favicon.svg`),
+  with a clearer page title, description and site name for search results.
+- Dhruvpratap Singh is in the Nu class.
+- Thirty-two brothers have their portrait from the Fall 2026 photo session, all framed alike.
+  The other portraits are cropped again from their full-size originals to match them, and JP Coogan has a photo.
+- The Spring 2027 executive board, with a LinkedIn button on each card. `/brothers` takes the board and who is hidden from
+  `BrothersData.js`, not from the portal, until the portal's redesign. Pradhi, who graduated, is off
+  the page.
 - About tells where ENT comes from and shows a year of the chapter.
 - A brother's page lists the major and the minor on lines of their own.
 - `/recruitment` in the new look. It says that applications aren't open yet until

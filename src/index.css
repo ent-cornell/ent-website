@@ -86,6 +86,17 @@ code {
   text-underline-offset: 5px;
   text-decoration-thickness: 1.5px;
 }
+/* On a touch screen, 9px more to tap above and below the words. */
+@media (pointer: coarse) {
+  .ent-link {
+    position: relative;
+  }
+  .ent-link::after {
+    content: "";
+    position: absolute;
+    inset: -9px 0;
+  }
+}
 
 /* Subtle motion: a title's words rise one after another (Words.jsx), and `.ent-rise` blocks
    settle into place as they are scrolled in. */

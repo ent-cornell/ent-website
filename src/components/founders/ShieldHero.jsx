@@ -50,8 +50,9 @@ const PARTNERS = [
   },
 ];
 
-const VIDEO_FROM = 0.12; // share of the scroll at which the video starts to show
-const VIDEO_BY = 0.24; // and at which it has covered the photos
+const VIDEO_FROM = 0.13; // share of the scroll at which the video takes over from the photos
+const PHONE_FRAME = 1.25; // the photos' side on a phone, in shield heights: all the group fits
+const COPY_FADE = 4.5; // how fast the words fade: gone before the shield reaches them
 const SHIELD_HALF = 1175; // half the width of the drawn shield, in its own units
 const BELOW_CENTER = 22; // px: the middle of the room under the menu, not of the screen
 const GROWN_AT = 0.6; // share of the scroll by which the photo fills the screen
@@ -122,24 +123,33 @@ export default function ShieldHero() {
       const end = Math.max(width / (SHIELD.width * 0.65), height / (SHIELD.height * 0.5));
       const scale = start * (end / start) ** grown;
       const shift = 1 - grown;
-      photo.style.transform = `translate(${side * shift}px, ${down * shift}px)`;
-      photo.style.clipPath = grown === 1 ? "none" : shieldPath(width / 2, height / 2, scale);
-      const covered = clamp((progress - VIDEO_FROM) / (VIDEO_BY - VIDEO_FROM));
-      hero.style.setProperty("--video", covered);
-      setOnVideo(covered > 0);
-      hero.style.setProperty("--copy", clamp(1 - progress * 3.2));
+      // Off center, the picture would end before the shield does and show a straight edge: it
+      // grows just enough to fill all of the shield that is on the screen.
+      const reach = (half, offset, room) => Math.min(half * scale, room + Math.abs(offset)) / room;
+      const fill = Math.max(
+        1,
+        reach(SHIELD_HALF, side * shift, width / 2),
+        reach(SHIELD.height / 2, down * shift, height / 2),
+      );
+      photo.style.transform = `translate(${side * shift}px, ${down * shift}px) scale(${fill})`;
+      photo.style.clipPath = grown === 1 ? "none" : shieldPath(width / 2, height / 2, scale / fill);
+      // On a phone the photos grow with the shield, so the whole group stays inside it.
+      const frame = (SHIELD.height * scale * PHONE_FRAME) / fill;
+      photo.style.setProperty("--frame", `${frame.toFixed(1)}px`);
+      setOnVideo(progress > VIDEO_FROM);
+      const words = clamp(1 - progress * COPY_FADE);
+      hero.style.setProperty("--copy", words);
+      // On a phone the shield comes up from under the words, so they scroll away ahead of it.
+      copy.style.transform = phone && run > 0 ? `translateY(${-scrollY}px)` : "";
       // Faded out, its links must not catch clicks or the keyboard.
-      copy.style.visibility = progress * 3.2 >= 1 ? "hidden" : "visible";
+      copy.style.visibility = words === 0 ? "hidden" : "visible";
       hero.style.setProperty("--caption", clamp((progress - GROWN_AT) / 0.2));
       if (scrollY > hero.offsetHeight - 70) hero.dataset.header = "past";
       else {
         // The shield reaches the menu, on the right, well before the logo.
         const shoulders = height / 2 + down * shift + (525 - SHIELD.height / 2) * scale;
-        // The left edge of what shows: the shield's side, or the video's own once it is wider.
-        const left = Math.max(width / 2 + side * shift - SHIELD_HALF * scale, side * shift);
-        const overMenu = phone
-          ? shoulders < 20 && down * shift < 12
-          : shoulders < 0.13 * height && left < width * 0.5;
+        const left = width / 2 + side * shift - SHIELD_HALF * scale;
+        const overMenu = phone ? shoulders < 20 : shoulders < 0.13 * height && left < width * 0.5;
         const overLogo = overMenu && (phone || left < width * 0.09);
         hero.dataset.header = overLogo ? "photo" : overMenu ? "menu" : "page";
       }
@@ -160,8 +170,10 @@ export default function ShieldHero() {
       <div className="home-hero-pin">
         <div ref={photoRef} className="home-hero-photo">
           <ChapterPhotos playing={playing && !onVideo} />
-          {/* Comes in over the photos as the shield grows. No sound. */}
+          {/* Takes over from the photos as the shield grows. No sound. It starts at the scene of
+              members facing the camera (#t), like the photos; after a loop, at its beginning. */}
           <video
+            className={onVideo ? "is-on" : undefined}
             ref={videoRef}
             width="1280"
             height="720"
@@ -171,13 +183,13 @@ export default function ShieldHero() {
             playsInline
             aria-label="ENT members at pitches, on a trip to New York and together on campus"
           >
-            {/* A phone shows only the middle of the picture, so it gets a crop a third the size. */}
+            {/* A phone's screen is upright: its own cut of the video, each scene framed on its people. */}
             <source
               media="(max-width: 600px) and (orientation: portrait)"
-              src="/videos/hero-phone.mp4"
+              src="/videos/hero-phone.mp4#t=0.85"
               type="video/mp4"
             />
-            <source src="/videos/hero.mp4" type="video/mp4" />
+            <source src="/videos/hero.mp4#t=0.85" type="video/mp4" />
           </video>
         </div>
         <div ref={copyRef} className="home-hero-copy">

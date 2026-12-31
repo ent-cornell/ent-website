@@ -27,8 +27,14 @@
 .home-hero-photo img {
   object-position: 50% 60%;
 }
+/* A quick fade of its own, not tied to the scroll: stopping halfway never leaves faces from the
+   photo showing through the video. */
 .home-hero-photo video {
-  opacity: var(--video, 0);
+  opacity: 0;
+  transition: opacity 0.35s;
+}
+.home-hero-photo video.is-on {
+  opacity: 1;
 }
 /* Darkens the video's top once it is under the menu, so the menu reads. */
 .home-hero-photo::before {
@@ -343,6 +349,13 @@
     right: 24px;
     width: auto;
     transform: none;
+  }
+  .home-hero-photo img {
+    /* --frame: ShieldHero.jsx */
+    inset: 50% auto auto 50%;
+    width: var(--frame);
+    height: var(--frame);
+    transform: translate(-50%, -50%);
   }
   .home-hero h1 {
     font-size: clamp(38px, 11.6vw, 52px);

@@ -187,6 +187,13 @@ asks for them with Edit profile, since a card without them looks empty. Admins l
 changed cards afterwards, on the Admin page (entcornell.com, above). Admins set the e-board role
 and its order, the card's note (such as "Currently Away") and its place in the
 pledge class from the person's dialog in the portal (`AdminSiteRole.jsx`).
+For now the site decides the board itself: `eboard` in `BrothersData.js` gives who is on it, their
+role and the order, and a class entry with `hidden: true` keeps that person off the page
+(`withSiteBoard` in `src/components/brothersPage.js`). One with
+`show: true` puts someone who agreed to it on the page while the portal doesn't list them, and `sitePhoto: true` shows the photo in
+`BrothersData.js` instead of the portal's. The rest of each card is the feed's, and
+someone whose card is off stays off the board. The portal's e-board roles show only while the feed
+lists nobody from that board. The board goes back to the portal's roles with the portal's redesign.
 Statuses change on their own as semesters end: when a pledge class's semester ends (Fall on
 January 1, Spring on June 1, Summer on September 1), its new members become active brothers, and
 on June 1 of their graduation year current members become alumni and leave the page. The
@@ -195,8 +202,7 @@ the Admin page's Pledge classes section (`AdminClasses.jsx`). The details are in
 [ent-portal's server README](https://github.com/ent-cornell/ent-portal/blob/main/server/README.md),
 "Semester update".
 `src/components/brothersFeed.js`, loaded only with the page, lays the feed out as
-`BrothersData.js` does: the Executive Board first (everyone with a role, by its order then
-name), then every pledge class, oldest first (`classIndex`), people in a class by their class order
+`BrothersData.js` does: the Executive Board first, then every pledge class, newest first (`classIndex`), people in a class by their class order
 (`siteOrder`) and then by name, and people with no class last under "More brothers". A class is
 one heading however the portal spells it ("Kappa", "kappa class"), its Greek letters written the
 usual way (`classTitle`). The page is
@@ -312,7 +318,7 @@ flowchart LR
 
 | To change…                    | Edit                                    | Notes                                                                                         |
 | ----------------------------- | --------------------------------------- | --------------------------------------------------------------------------------------------- |
-| Members and e-board           | `src/components/BrothersData.js`        | The page's fallback (the portal's feed wins); `eboard` and `brotherhood` by pledge class      |
+| Members and e-board           | `src/components/BrothersData.js`        | `eboard` is the board the page shows; `brotherhood`, by pledge class, is the fallback         |
 | Recruitment events and rounds | `src/components/recruitmentEvents.js`   | `recruitmentEvents`, `applicationRounds` and `RECRUITMENT_YEAR`; also feeds the event popup   |
 | Application form link         | `src/components/applicationConfig.js`   | Used by every "Apply Here" button, including Round One                                        |
 | Student ventures              | `src/components/StudentVenturesData.js` | The Ventures page's order and fallback (the portal's feed wins)                               |
@@ -323,7 +329,7 @@ flowchart LR
 
 Once the portal's feed lists anyone, `/brothers` shows the feed: a member adds their own card
 from the portal's Profile page ("Show my profile on entcornell.com"), and it shows within a few
-minutes. Admins set e-board roles from the person's dialog. The steps below
+minutes. The Executive Board is `eboard` in `BrothersData.js`. The steps below
 change the fallback list, which shows when the portal can't be reached in time or lists
 nobody. Someone's headshot there also shows when the photo they uploaded to the portal doesn't
 load.
@@ -349,13 +355,14 @@ load.
    },
    ```
 
-   E-board entries also take a `role`, for example `"VP Recruitment"`.
+   E-board entries also take a `role`, for example `"VP Recruitment"`, and a `linkedin`, the address of
+   their profile.
 
 3. Run `npm run dev` and check the card on `/brothers` and the page it opens.
    `npm run check:content` fails if the image path doesn't match a file in `public/`.
 
 To take someone off the page without deleting their details, add `hidden: true` to their
-entry. E-board members are also in their pledge class, so hide both. The portal's directory,
+entry, which also hides the card the portal's feed has for them. E-board members are also in their pledge class, so hide both. The portal's directory,
 alumni included, comes from the portal API, not from this file.
 
 </details>
@@ -438,7 +445,8 @@ flowchart LR
 - The script keeps the phone's rotation, deletes the original (git history keeps it) and
   updates every reference in the code.
 - The brand assets are `public/logo_new.svg` for the wordmark and `public/emblem.svg`
-  for the emblem. PNG sizes are generated for the app icon and Apple touch icon.
+  for the emblem. The tab icon is `public/favicon.svg`, the emblem in white on red so it reads on
+  any tab color; `favicon.ico`, `emblem-*.png` and `apple-touch-icon.png` are the same drawing.
 - Name files `FirstLast-Headshot.jpg`, without spaces. When you replace a photo, delete the
   old one.
 
@@ -519,7 +527,7 @@ needs Google sign-in and the fonts tested on a preview deployment first. The ful
 
 ```
 ent-website/
-├── index.html              Page title, description and link-preview (Open Graph) tags
+├── index.html              Page title, description, link-preview (Open Graph) tags and Google's site name
 ├── public/                 Static files served as-is: favicon, logos, photos
 ├── src/
 │   ├── index.jsx           Entry point, mounts <App />
