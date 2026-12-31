@@ -25,7 +25,6 @@ const QUALITY = 78;
 const MAX_WIDTH = [
   ["headshots", 800],
   ["studentbusinesses", 1200],
-  ["endeavors", 1200],
   ["newsletters", 1600],
   ["", 2000], // heroes and gallery photos
 ];

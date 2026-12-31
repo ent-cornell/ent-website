@@ -91,12 +91,17 @@ function withSiteBoard(shown, list) {
       .filter((group) => group.className === className)
       .flatMap((group) => group.members)
       .filter((entry) => entry.show && stays(entry) && !inFeed.has(brotherSlug(entry.name)));
+  const siteBoard = board.length > 0;
+  // With the site's board, the feed's roles are last semester's: nobody's own page shows one.
+  // Whoever is on the board gets their role from it (findBrother).
+  const inClass = (person) =>
+    siteBoard ? { ...withPhoto(person), role: undefined } : withPhoto(person);
   return {
-    eboard: board.length > 0 ? board : shown.eboard.filter(stays).map(withPhoto),
+    eboard: siteBoard ? board : shown.eboard.filter(stays).map(withPhoto),
     brotherhood: shown.brotherhood
       .map((group) => ({
         ...group,
-        members: [...group.members.filter(stays).map(withPhoto), ...added(group.className)],
+        members: [...group.members.filter(stays).map(inClass), ...added(group.className)],
       }))
       .filter((group) => group.members.length > 0),
   };

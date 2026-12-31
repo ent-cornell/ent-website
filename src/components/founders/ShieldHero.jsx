@@ -80,6 +80,7 @@ export default function ShieldHero() {
   const photoRef = useRef(null);
   const videoRef = useRef(null);
   const copyRef = useRef(null);
+  const toggleRef = useRef(null);
   // The photos and the video move unless the visitor pauses them or asks for reduced motion.
   const [playing, setPlaying] = useState(
     () => !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches,
@@ -103,7 +104,8 @@ export default function ShieldHero() {
     const hero = heroRef.current;
     const photo = photoRef.current;
     const update = () => {
-      const { innerWidth: width, innerHeight: height, scrollY } = window;
+      const { innerWidth: width, scrollY } = window;
+      const height = photo.offsetHeight;
       const phone = width <= PHONE_WIDTH;
       const run = hero.offsetHeight - height;
       const progress = run > 0 ? clamp(scrollY / run) : 0;
@@ -114,7 +116,10 @@ export default function ShieldHero() {
       // them.
       const copy = copyRef.current;
       const top = copy.offsetTop + copy.offsetHeight + 16;
-      const tall = phone ? Math.max(190, height - 20 - top) : 0.8 * height;
+      // It ends level with the pause button, which stays clear of a phone's address bar.
+      const button = toggleRef.current;
+      const foot = button.offsetTop + button.offsetHeight + 8;
+      const tall = phone ? Math.max(190, foot - top) : 0.8 * height;
       const down = phone ? top + tall / 2 - height / 2 : BELOW_CENTER;
       const start = tall / SHIELD.height;
       // Its right side lines up with the menu's. The words start at the page's left margin, and the
@@ -220,7 +225,12 @@ export default function ShieldHero() {
           </div>
         </div>
         <p className="home-hero-caption">The people behind Cornell’s next companies</p>
-        <button type="button" className="home-hero-toggle" onClick={() => setPlaying((p) => !p)}>
+        <button
+          ref={toggleRef}
+          type="button"
+          className="home-hero-toggle"
+          onClick={() => setPlaying((p) => !p)}
+        >
           <FontAwesomeIcon icon={playing ? faPause : faPlay} />
           <span className="home-hero-toggle-label">{playing ? "Pause motion" : "Play motion"}</span>
         </button>

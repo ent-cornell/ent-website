@@ -8,9 +8,17 @@
 .home-hero-pin {
   position: sticky;
   top: 0;
+  /* The whole screen once a phone's address bar hides, so no page shows under the video. What must
+     stay in view while the bar is there keeps clear of --bar, the bar's height. */
+  --bar: 0px;
   height: 100vh;
-  height: 100svh;
   overflow: hidden;
+}
+@supports (height: 100lvh) {
+  .home-hero-pin {
+    --bar: calc(100lvh - 100svh);
+    height: 100lvh;
+  }
 }
 .home-hero-photo {
   position: absolute;
@@ -95,7 +103,7 @@
 .home-hero .home-hero-caption {
   position: absolute;
   left: var(--ent-gutter);
-  bottom: 52px;
+  bottom: calc(52px + var(--bar));
   max-width: min(11em, 100% - 2 * var(--ent-gutter) - 60px);
   font-size: clamp(36px, 5vw, 76px);
   font-weight: 500;
@@ -110,7 +118,7 @@
 .home-hero-toggle {
   position: absolute;
   right: var(--ent-gutter);
-  bottom: 28px;
+  bottom: calc(28px + var(--bar));
   display: grid;
   place-items: center;
   width: 44px;
@@ -403,7 +411,9 @@
 }
 /* No growing shield: the photo stays in it and the page moves on. */
 @media (prefers-reduced-motion: reduce) {
-  .home-hero {
+  .home-hero,
+  .home-hero-pin {
+    --bar: 0px;
     height: 100vh;
     height: 100svh;
   }

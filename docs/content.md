@@ -39,7 +39,7 @@ load.
 3. Run `npm run dev` and check the card on `/brothers` and the page it opens.
    `npm run check:content` fails if the image path doesn't match a file in `public/`.
 
-To take someone off the page without deleting their details, add `hidden: true` to their
+To take someone off the page, add `hidden: true` to their
 entry, which also hides the card the portal's feed has for them. E-board members are also in their pledge class, so hide both. The portal's directory,
 alumni included, comes from the portal API, not from this file.
 
@@ -94,9 +94,7 @@ through `npm run images` before it is committed.
 | ----------------------------------------------------------------- | ------------------------------------------- | ------------ |
 | `public/images/`                                                  | Page heroes, backgrounds and gallery photos | 2000 px wide |
 | `public/headshots-fall2026/`, `headshots-fall2025/`, `headshots/` | Member headshots by season                  | 800 px       |
-| `public/group-pics/`                                              | Group photos                                | 2000 px      |
 | `public/studentbusinesses/`                                       | Student venture logos and photos            | 1200 px      |
-| `public/endeavors/`                                               | Home page endeavor images                   | 1200 px      |
 
 - Everything in `public/` is served as-is: `public/images/home1.webp` is
   `/images/home1.webp`. **Always write paths with a leading `/`**; without it an image

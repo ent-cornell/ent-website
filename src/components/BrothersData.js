@@ -4,7 +4,8 @@
 // Its optional `linkedin` puts a button to that profile on the board card.
 // `brotherhood` goes from the newest pledge class to the oldest: add a new class at the top.
 // Images live in public/; paths are relative to it.
-// To take someone off the page and keep their details, add `hidden: true` to their entry.
+// To take someone off the page, add `hidden: true` to their entry. This file is public: for someone
+// who left, keep only their `name` and `hidden`.
 // E-board members are also listed in their pledge class: hide both entries.
 // `show: true` on a class entry puts someone on the page though the portal doesn't list them. Only
 // for people who said yes; delete it once their card is on in the portal.
@@ -264,7 +265,6 @@ export const brotherhood = [
     members: [
       {
         name: "Saanvi Rastogi",
-        email: "saanvirastogi14@gmail.com",
         year: "2029",
         major: "Hotel Administration, Entrepreneurship",
         involvement:
@@ -611,13 +611,6 @@ export const brotherhood = [
       {
         name: "Pradhi Pakkerakari",
         hidden: true,
-        email: "sp2362@cornell.edu",
-        year: "2027",
-        major: "Computer Science, Data Science",
-        involvement: "Cornell Speech & Debate, Armada, Engineers Without Borders, Cornell Sitara",
-        hobbies: "Cooking, Cars, Gardening, AgriTech",
-        image: "/headshots-fall2025/PradhiPakkerakari.webp",
-        style: { objectPosition: "center 30%" },
       },
       {
         name: "Mac Dorward",

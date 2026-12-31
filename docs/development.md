@@ -20,7 +20,7 @@ What the tests protect:
 - **The event popup** picks the right next event, and every timeline date is readable.
 - **Every image path** in the code points to a file that exists and uses a leading `/`, and
   no image in `public/` is over 1 MB.
-- **This README** lists every route, content file, npm script and screenshot
+- **The README** lists every route, content file, npm script and screenshot
   ([below](../CONTRIBUTING.md#standards)).
 
 For a change that only touches content (the data files in the table under

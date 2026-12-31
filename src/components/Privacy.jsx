@@ -79,8 +79,9 @@ export default function Privacy() {
             choose to show it. Cards start off, alumni and hidden profiles never show, an admin can
             take a card off the page at any time, and turning the card off takes it off that page
             within a few minutes. When the portal can't be reached or lists nobody, the page shows a
-            list the club keeps by hand on the site instead; a member on that list can ask an admin
-            to take them off it. Nothing else in the portal is public.
+            list the club keeps by hand on the site instead. The club can also add a card by hand
+            for a member who asks for one. A member can ask an admin to take either off the page.
+            Nothing else in the portal is public.
           </p>
         </section>
 

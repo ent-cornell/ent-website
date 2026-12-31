@@ -133,7 +133,7 @@ describe("App routes", () => {
 
   it("names the page in the tab, and only the site on the home page", async () => {
     const user = userEvent.setup();
-    window.history.pushState({}, "", "/recruitment/");
+    window.history.pushState({}, "", "/Recruitment/");
     render(<App />);
     expect(document.title).toBe("Recruitment | ENT at Cornell");
     await user.click(screen.getByRole("link", { name: "ENT home" }));

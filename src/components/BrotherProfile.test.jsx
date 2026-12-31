@@ -125,6 +125,13 @@ describe("BrotherProfile", () => {
     expect(screen.queryByText("Economics")).not.toBeInTheDocument();
   });
 
+  it("shows no role from the portal for someone who isn't on the site's board", async () => {
+    const pat = { id: "p_hhhhhhhhhh", name: "Pat Static", pledgeClass: "Xi", siteRole: "VP Tech" };
+    open("/brothers/ada-example", json({ people: [...FEED, pat] }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Ada Example" })).toBeVisible();
+    expect(screen.queryByText("VP Finance")).not.toBeInTheDocument();
+  });
+
   it("leaves out what a brother left empty, the email included", async () => {
     open("/brothers/bo-example");
     expect(await screen.findByRole("heading", { level: 1, name: "Bo Example" })).toBeVisible();

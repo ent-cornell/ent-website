@@ -30,6 +30,13 @@
   background: #fff;
 }
 
+/* No photo grows under it there: the page scrolls under the bar. */
+@media (prefers-reduced-motion: reduce) {
+  .navbar-home {
+    background: #fff;
+  }
+}
+
 .navbar-sky {
   background: var(--ent-sky);
 }

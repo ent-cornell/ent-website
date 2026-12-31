@@ -46,7 +46,10 @@ function ScrollToTop() {
 function PageTitle() {
   const { pathname } = useLocation();
   useEffect(() => {
-    document.title = tabTitle(PAGE_META[pathname.replace(/\/+$/, "")]?.title);
+    // Like the routes, whatever the letter case.
+    const path = pathname.replace(/\/+$/, "").toLowerCase();
+    const page = Object.keys(PAGE_META).find((key) => key.toLowerCase() === path);
+    document.title = tabTitle(PAGE_META[page]?.title);
   }, [pathname]);
   return null;
 }
