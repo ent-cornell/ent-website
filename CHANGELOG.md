@@ -8,6 +8,9 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 
 ### Added
 
+- Visitor statistics without cookies (Vercel Web Analytics), and what they record on the privacy page.
+- `/apply`, a short address that opens the application form, so the statistics show how many people go
+  on to apply.
 - A new look on every page: white, one typeface (Host
   Grotesk), red only in the logo, and the chapter inside the ENT shield, which
   grows to fill the screen with a video on scroll. The home page shows a piece of each part of ENT and links to its page.

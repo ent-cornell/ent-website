@@ -67,16 +67,17 @@ ventures, these files set the board and the order, and are what shows if the por
 
 ## Pages
 
-| Route              | Page                                                      |
-| ------------------ | --------------------------------------------------------- |
-| `/`                | Home                                                      |
-| `/about`           | Our story, new member education, a year at ENT and values |
-| `/brothers`        | The executive board and members by pledge class           |
-| `/brothers/:slug`  | One brother                                               |
-| `/studentVentures` | Ventures started by members, with search and filters      |
-| `/recruitment`     | How to join                                               |
-| `/contact`         | How to reach us                                           |
-| `/privacy`         | What the member portal keeps                              |
+| Route              | Page                                                          |
+| ------------------ | ------------------------------------------------------------- |
+| `/`                | Home                                                          |
+| `/about`           | Our story, new member education, a year at ENT and values     |
+| `/brothers`        | The executive board and members by pledge class               |
+| `/brothers/:slug`  | One brother                                                   |
+| `/studentVentures` | Ventures started by members, with search and filters          |
+| `/recruitment`     | How to join                                                   |
+| `/apply`           | Opens the application form; `/recruitment` while it is closed |
+| `/contact`         | How to reach us                                               |
+| `/privacy`         | What the member portal keeps                                  |
 
 Any other address (`*`) shows "Page not found". Old addresses redirect: `/members` to `/brothers`,
 `/Values` to `/about`, `/new`, `/newsletter` and `/newsletter/:id` to the home page, and `/portal/*`

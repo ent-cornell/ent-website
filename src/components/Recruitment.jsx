@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { APPLICATION_FORM_URL } from "./applicationConfig";
 import {
   applicationRounds,
   NEXT_RECRUITMENT_SEASON,
@@ -133,14 +132,9 @@ export default function Recruitment({ open = RECRUITMENT_OPEN }) {
           {open ? (
             <>
               <p>You don’t need a company to join. Come meet us, then apply.</p>
-              <a
-                className="ent-button"
-                href={APPLICATION_FORM_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
+              <Link className="ent-button" to="/apply">
                 Apply to ENT
-              </a>
+              </Link>
             </>
           ) : (
             <>

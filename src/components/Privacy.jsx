@@ -13,7 +13,8 @@ export default function Privacy() {
         <h1>Privacy</h1>
         <p className="privacy-lead">
           This page is about the member portal, where brothers and alumni find each other: what it
-          keeps about you, who sees it and how to change it.
+          keeps about you, who sees it and how to change it. What we count when you visit this site
+          is at the end.
         </p>
 
         <section aria-labelledby="privacy-what">
@@ -109,6 +110,27 @@ export default function Privacy() {
             sees it again. The portal can't yet erase it completely: the deleted profile stays in
             the database, where only admins can see or restore it, our daily backups keep copies for
             up to 35 days, and the change history keeps your name.
+          </p>
+        </section>
+
+        <section aria-labelledby="privacy-visits">
+          <h2 id="privacy-visits">Visits to this site</h2>
+          <p>
+            We count visits to entcornell.com with Vercel Web Analytics, to learn which pages are
+            useful and how people find us, above all during recruitment. For each page you open it
+            records the page and the time, the site you came from, your approximate location
+            (country, region and city) and your browser, system and type of device.
+          </p>
+          <p>
+            It uses no cookies and doesn't tell us who you are. Visits are told apart by a code made
+            from your browser's request, which is discarded after 24 hours. What you search for or
+            filter by on the site is not sent.
+          </p>
+          <p>
+            This site sets no cookies of its own. It remembers a few things in your browser until
+            you close the tab, like whether you have seen an event notice. Vercel, which hosts the
+            site, and Google, which provides its typeface, receive your IP address to send you those
+            files.
           </p>
         </section>
       </article>
