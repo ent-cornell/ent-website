@@ -28,6 +28,14 @@ describe("Privacy", () => {
     expect(contact.getAttribute("href")).toMatch(/^mailto:ent\.cornell@gmail\.com/);
   });
 
+  it("says what is counted when someone visits the site", async () => {
+    window.history.pushState({}, "", "/privacy");
+    render(<App />);
+    const visits = await screen.findByRole("region", { name: "Visits to this site" });
+    expect(visits).toHaveTextContent("Vercel Web Analytics");
+    expect(visits).toHaveTextContent("uses no cookies");
+  });
+
   it("is linked from the footer of the home page", async () => {
     window.history.pushState({}, "", "/");
     render(<App />);

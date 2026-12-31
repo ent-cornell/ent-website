@@ -49,7 +49,7 @@
       "destination": "/pages/:page/index.html"
     },
     {
-      "source": "/((?!api/).*)",
+      "source": "/((?!api/|_vercel/).*)",
       "destination": "/index.html"
     }
   ]

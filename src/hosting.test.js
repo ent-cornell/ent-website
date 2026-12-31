@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 // here without a deployment.
 const vercel = JSON.parse(readFileSync(join(import.meta.dirname, "..", "vercel.json"), "utf8"));
 const FEED_SOURCE = /^\/api\/portal\/public\/(.*)$/;
-const SPA_SOURCE = /^\/((?!api\/).*)$/;
+const SPA_SOURCE = /^\/((?!api\/|_vercel\/).*)$/;
 
 describe("vercel.json", () => {
   it("gets the portal's public feeds, and nothing else of its API, from the portal", () => {
@@ -17,7 +17,7 @@ describe("vercel.json", () => {
       source: "/api/portal/public/:path(.*)",
       destination: "https://portal.entcornell.com/api/portal/public/:path",
     });
-    expect(spa).toEqual({ source: "/((?!api/).*)", destination: "/index.html" });
+    expect(spa).toEqual({ source: "/((?!api/|_vercel/).*)", destination: "/index.html" });
     for (const path of ["/api/portal/public/people", "/api/portal/public/ventures/v_a/logo"]) {
       expect(path).toMatch(FEED_SOURCE);
     }
@@ -26,6 +26,8 @@ describe("vercel.json", () => {
       expect(path).not.toMatch(FEED_SOURCE);
       expect(path).not.toMatch(SPA_SOURCE);
     }
+    // Vercel's own files, the visit counter's script included.
+    expect("/_vercel/insights/script.js").not.toMatch(SPA_SOURCE);
     for (const path of ["/", "/brothers", "/brothers/ada-example", "/newsletter/3"]) {
       expect(path).toMatch(SPA_SOURCE);
     }

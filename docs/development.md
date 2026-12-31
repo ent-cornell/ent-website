@@ -52,6 +52,19 @@ forwarded there; any other `/api/` path answers 404 instead of the site's page. 
 needs Google sign-in and the fonts tested on a preview deployment first. The full workflow and commit format are in
 [CONTRIBUTING.md](../CONTRIBUTING.md).
 
+## Visitor statistics
+
+Vercel Web Analytics counts page views, without cookies (`src/components/VisitCounter.jsx`). They
+are in the project's Analytics tab on Vercel. The free plan keeps a month of history, so write down
+the numbers at the end of each recruitment season.
+
+How a season is going: people who visit the site, then `/recruitment`, then `/apply`, which opens
+the form, and then the answers in the form. Share `www.entcornell.com/apply` in posts and QR codes
+so that they count too. Referrers shows where people come from.
+
+What it records is on the privacy page. A change to one is a change to the other. A tool that uses
+cookies or identifies people would need a consent notice first.
+
 ## Brand
 
 The look since December 2026, for any new page. The values are in `:root` in `src/index.css`.

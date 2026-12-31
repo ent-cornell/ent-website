@@ -16,6 +16,8 @@ import NavBar from "./components/NavBar";
 import Footer from "./components/Footer";
 import About from "./components/About";
 import EventPopUp from "./components/EventPopUp";
+import Apply from "./components/Apply";
+import VisitCounter from "./components/VisitCounter";
 import FoundersHome from "./components/founders/FoundersHome";
 import { PAGE_META, tabTitle } from "./pageMeta";
 import { portalAddress } from "./portalAddress";
@@ -94,6 +96,7 @@ function Layout() {
       </div>
       <Footer />
       <EventPopUp />
+      <VisitCounter />
     </div>
   );
 }
@@ -114,6 +117,7 @@ export default function App() {
           <Route path="/brothers/:slug" element={<BrotherProfile />} />
           <Route path="/members" element={<Navigate to="/brothers" replace />} />
           <Route path="/recruitment" element={<Recruitment />} />
+          <Route path="/apply" element={<Apply />} />
           <Route path="/studentVentures" element={<StudentVentures />} />
           <Route path="/about" element={<About />} />
           <Route path="/contact" element={<Contact />} />
