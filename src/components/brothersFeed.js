@@ -64,12 +64,12 @@ const byName = (a, b) =>
 // Within a class: the card's class order (siteOrder) first, then cards without one, by name.
 const inClass = (a, b) => a.classOrder - b.classOrder || byName(a, b);
 
-// Oldest class first, as the page lists them (classIndex: Theta before Iota), then names that
+// Newest class first, as the page lists them (classIndex: Iota before Theta), then names that
 // aren't Greek letters, then people with no class.
 function classRank(name) {
   if (!name) return [2, 0, ""];
   const index = classIndex(name);
-  return index >= 0 ? [0, index, ""] : [1, 0, name.toLowerCase()];
+  return index >= 0 ? [0, -index, ""] : [1, 0, name.toLowerCase()];
 }
 
 function compareClasses(a, b) {

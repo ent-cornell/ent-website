@@ -10,18 +10,10 @@
 }
 
 .members-intro > div {
-  display: grid;
-  grid-template-columns: 1.4fr 1fr;
-  align-items: end;
-  gap: 20px 60px;
   padding: 72px var(--ent-gutter) 48px;
 }
 .members-intro h1 {
   font-size: clamp(44px, 5.8vw, 84px);
-}
-.members-intro p {
-  padding-bottom: 8px;
-  font-size: 19px;
 }
 .members-intro img {
   display: block;
@@ -70,6 +62,36 @@
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 40px 20px;
+}
+/* A board card's LinkedIn button, in the photo's bottom right corner: the photo is square, so its
+   bottom is as far down as the card is wide. */
+.m-board-card {
+  position: relative;
+  container-type: inline-size;
+}
+.m-board-linkedin {
+  position: absolute;
+  top: calc(100cqw - 54px);
+  right: 10px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #fff;
+  color: var(--ent-ink);
+  font-size: 19px;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease;
+}
+.m-board-linkedin:hover {
+  background: var(--ent-ink);
+  color: #fff;
+}
+.m-board-linkedin:focus-visible {
+  outline: 3px solid var(--ent-ink);
+  outline-offset: 2px;
 }
 .members-page .m-card-media,
 .members-page .m-profile-photo {
@@ -168,12 +190,19 @@
 }
 @media (max-width: 760px) {
   .members-intro > div {
-    grid-template-columns: minmax(0, 1fr);
     padding-block: 40px 32px;
   }
   .m-card-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 28px 14px;
+  }
+  /* A smaller circle on the smaller photo; the padding keeps 44px to tap. */
+  .m-board-linkedin {
+    top: calc(100cqw - 47px);
+    right: 3px;
+    padding: 6px;
+    background-clip: content-box;
+    font-size: 15px;
   }
   .members-page .m-profile {
     grid-template-columns: minmax(0, 1fr);

@@ -1,8 +1,8 @@
 // What /brothers and each brother's own page (/brothers/<name>, BrotherProfile.jsx) show: the
 // portal's public feed (brothersFeed.js), or the static list (BrothersData.js) when the feed
 // can't be read in time or lists nobody. Both load only when one of these pages opens, so
-// neither adds to the download of every other page. The static list also has the headshot a card
-// shows when its own photo doesn't load.
+// neither adds to the download of every other page. The static list also says who is on the
+// Executive Board and has the headshot a card shows when its own photo doesn't load.
 import { useEffect, useMemo, useState } from "react";
 import { EMBLEM } from "../shared/brotherText";
 
@@ -21,8 +21,8 @@ export function brotherSlug(name) {
 
 // Leaves out the entries the static list hides (`hidden: true`) and gives everyone else a
 // `slug`, the same on their e-board card and in their class. The feed knows a person by id and
-// the static list by name. Two different people whose names make the same slug get -2, -3 in the
-// order the page lists them; a name with no letters or digits to use takes the person's id.
+// the static list by name. Two different people whose names make the same slug get -2, -3 from
+// the oldest class to the newest; a name with no letters or digits to use takes the person's id.
 function withLinks({ eboard, brotherhood }) {
   const owner = new Map();
   const slugs = new Map();
@@ -38,10 +38,12 @@ function withLinks({ eboard, brotherhood }) {
     return { ...person, slug: slugs.get(key) };
   };
   const shown = (people) => people.filter((person) => !person.hidden);
-  const classes = brotherhood.map((group) => ({
-    ...group,
-    members: shown(group.members).map(link),
-  }));
+  // The page lists the newest class first. The oldest gets its addresses first, so a new brother
+  // never takes the address of an older one with the same name.
+  const classes = brotherhood
+    .toReversed()
+    .map((group) => ({ ...group, members: shown(group.members).map(link) }))
+    .toReversed();
   return { eboard: shown(eboard).map(link), brotherhood: classes };
 }
 
@@ -55,19 +57,64 @@ export function forgetBrothersPage() {
   lastFromFeed = null;
 }
 
+/**
+ * The feed's brothers with what BrothersData.js decides for the page: its `eboard` gives the
+ * Executive Board, in its order, with their LinkedIn, and a class entry with `hidden: true` keeps that person off the
+ * page. One with `show: true` is on the page though the feed doesn't list them, and one with
+ * `sitePhoto: true` has the list's photo, not the feed's. Everything else on
+ * a card is the feed's, and someone the feed doesn't list stays off the
+ * board, since their card is off. While the feed lists nobody from that board, its own shows.
+ */
+function withSiteBoard(shown, list) {
+  const everyone = (page) => page.brotherhood.flatMap((group) => group.members);
+  const hidden = new Set(
+    everyone(list)
+      .filter((person) => person.hidden)
+      .map((person) => brotherSlug(person.name)),
+  );
+  const stays = (person) => !hidden.has(brotherSlug(person.name));
+  const sitePhotos = new Map(
+    everyone(list)
+      .filter((person) => person.sitePhoto)
+      .map(({ name, image, style }) => [brotherSlug(name), { image, style }]),
+  );
+  // The crop goes with the photo it was set for.
+  const withPhoto = (person) => ({ ...person, ...sitePhotos.get(brotherSlug(person.name)) });
+  const inFeed = new Map(
+    everyone(shown).map((person) => [brotherSlug(person.name), withPhoto(person)]),
+  );
+  const board = list.eboard
+    .filter((entry) => !entry.hidden && stays(entry) && inFeed.has(brotherSlug(entry.name)))
+    .map(({ name, role, linkedin }) => ({ ...inFeed.get(brotherSlug(name)), role, linkedin }));
+  const added = (className) =>
+    list.brotherhood
+      .filter((group) => group.className === className)
+      .flatMap((group) => group.members)
+      .filter((entry) => entry.show && stays(entry) && !inFeed.has(brotherSlug(entry.name)));
+  return {
+    eboard: board.length > 0 ? board : shown.eboard.filter(stays).map(withPhoto),
+    brotherhood: shown.brotherhood
+      .map((group) => ({
+        ...group,
+        members: [...group.members.filter(stays).map(withPhoto), ...added(group.className)],
+      }))
+      .filter((group) => group.members.length > 0),
+  };
+}
+
 /** The brothers to show, or { failed: true } when the site's own files can't load. */
 function loadBrothersPage() {
   return (
     import("./brothersFeed")
       .then(({ loadBrothers }) => loadBrothers())
       .catch(() => null)
-      .then((shown) => {
+      .then(async (shown) => {
         if (!shown) return import("./BrothersData").then(withLinks);
-        lastFromFeed = withLinks(shown);
-        // The headshots standInFor needs. They load now, not when a photo fails: a page file that
-        // can't load reloads the tab (reloadAfterDeploy.js), so a visitor whose connection
-        // dropped would lose the page they were reading.
-        import("./BrothersData").catch(() => {});
+        // The board, and the headshots standInFor needs. They load now, not when a photo fails: a
+        // page file that can't load reloads the tab (reloadAfterDeploy.js), so a visitor whose
+        // connection dropped would lose the page they were reading.
+        const list = await import("./BrothersData").catch(() => null);
+        lastFromFeed = withLinks(list ? withSiteBoard(shown, list) : shown);
         return lastFromFeed;
       })
       // The static list can't load either only when the site's own files can't: offline, or a

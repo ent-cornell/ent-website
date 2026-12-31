@@ -119,9 +119,10 @@ describe("BrotherProfile", () => {
     expect(photo).toHaveAttribute("src", photoUrl);
     fireEvent.error(photo);
     await waitFor(() => expect(photo).toHaveAttribute("src", "/headshots-fall2026/pat.webp"));
-    // Only the photo comes from the static list.
+    // The photo and the board role come from the static list, the rest from the feed.
     expect(screen.getByText("Xi Class")).toBeInTheDocument();
-    expect(screen.queryByText("President")).not.toBeInTheDocument();
+    expect(screen.getByText("President")).toHaveClass("m-role");
+    expect(screen.queryByText("Economics")).not.toBeInTheDocument();
   });
 
   it("leaves out what a brother left empty, the email included", async () => {

@@ -1,5 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef } from "react";
 import { useLocation, useNavigationType } from "react-router-dom";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faLinkedinIn } from "@fortawesome/free-brands-svg-icons";
 import "./Brothers.css";
 import BrotherCard from "../shared/BrotherCard";
 import { useBrothersPage } from "./brothersPage";
@@ -110,9 +112,6 @@ export default function Members() {
           <h1>
             <Words>Meet the brothers</Words>
           </h1>
-          <p>
-            Open anyone’s card to see what they study, what they do on campus and how to reach them.
-          </p>
         </div>
         <img
           src="/images/brothers-vineyard.webp"
@@ -137,7 +136,20 @@ export default function Members() {
             <h2 className="m-section-title">Executive board</h2>
             <div className="m-card-grid">
               {page.eboard.map((m) => (
-                <BrotherCard key={`e-${m.slug}`} {...m} showRole />
+                <div className="m-board-card" key={`e-${m.slug}`}>
+                  <BrotherCard {...m} showRole />
+                  {m.linkedin && (
+                    <a
+                      className="m-board-linkedin"
+                      href={m.linkedin}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={`${m.name} on LinkedIn`}
+                    >
+                      <FontAwesomeIcon icon={faLinkedinIn} />
+                    </a>
+                  )}
+                </div>
               ))}
             </div>
           </>

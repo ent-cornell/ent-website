@@ -18,6 +18,7 @@ vi.mock("./BrothersData", () => ({
     {
       role: "President",
       name: "Pat Static",
+      linkedin: "https://www.linkedin.com/in/pat-static/",
       email: "ps1@example.com",
       year: "2027",
       major: "Economics",
@@ -40,6 +41,13 @@ vi.mock("./BrothersData", () => ({
       ],
     },
     { className: "Iota Class", members: [{ name: "Nim Static" }] },
+    {
+      className: "Xi Class",
+      members: [
+        { name: "Sho Static", show: true, year: "2028" },
+        { name: "Pho Static", sitePhoto: true, image: "/headshots-fall2026/pho.webp" },
+      ],
+    },
   ],
 }));
 
@@ -114,7 +122,7 @@ afterEach(() => {
 });
 
 describe("Brothers", () => {
-  it("shows the portal's feed: the e-board in order, then each class oldest first", async () => {
+  it("shows the portal's feed: the e-board in order, then each class newest first", async () => {
     const fetch = open(json({ people: FEED }));
     await screen.findByRole("heading", { name: "Xi Class" });
     const [url, init] = fetch.mock.calls[0];
@@ -129,8 +137,13 @@ describe("Brothers", () => {
       "VP Finance",
     ]);
     const classes = [...document.querySelectorAll(".m-class-title")].map((h) => h.textContent);
-    expect(classes).toEqual(["Theta Class", "Xi Class", "More brothers"]);
-    expect(names(section("Xi Class"))).toEqual(["Abe Example", "Ada Example", "Cy Example"]);
+    expect(classes).toEqual(["Xi Class", "Theta Class", "More brothers"]);
+    expect(names(section("Xi Class"))).toEqual([
+      "Abe Example",
+      "Ada Example",
+      "Cy Example",
+      "Sho Static",
+    ]);
 
     // Each card opens the brother's own page; the photo sits where they put it. The email is
     // on that page, not on the card.
@@ -148,6 +161,63 @@ describe("Brothers", () => {
     // A photo the page can't trust shows the emblem.
     const cy = section("Xi Class").querySelectorAll(".m-card")[2];
     expect(cy.querySelector("img")).toHaveAttribute("src", "/emblem.svg");
+  });
+
+  it("takes the board from BrothersData.js and the rest of each card from the feed", async () => {
+    const pat = {
+      id: "p_ffffffffff",
+      name: "Pat Static",
+      pledgeClass: "Xi",
+      siteRole: "Treasurer",
+      siteRoleOrder: 3,
+      photoUrl: "/api/portal/public/people/p_ffffffffff/photo",
+    };
+    const hidden = { id: "p_gggggggggg", name: "Hid Static", pledgeClass: "Iota" };
+    open(json({ people: [...FEED, pat, hidden] }));
+    await screen.findByRole("heading", { name: "Xi Class" });
+    // Last board's roles in the feed (Bo, Ada) no longer count, and Pat's is the list's.
+    const board = section("Executive board");
+    expect(names(board)).toEqual(["Pat Static"]);
+    expect(board.querySelector(".m-role")).toHaveTextContent("President");
+    // Their LinkedIn is on the board card only.
+    expect(screen.getByRole("link", { name: "Pat Static on LinkedIn" })).toHaveAttribute(
+      "href",
+      "https://www.linkedin.com/in/pat-static/",
+    );
+    expect(board.querySelector("img")).toHaveAttribute("src", pat.photoUrl);
+    expect(names(section("Xi Class"))).toContain("Ada Example");
+    // Hidden on the list: off the page, though the feed still has them, and so is their class.
+    expect(screen.queryByText("Hid Static")).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Iota Class" })).not.toBeInTheDocument();
+  });
+
+  it("adds someone marked to show to their class, once, though the feed doesn't list them", async () => {
+    open(json({ people: FEED }));
+    await screen.findByRole("heading", { name: "Xi Class" });
+    expect(names(section("Xi Class")).at(-1)).toBe("Sho Static");
+    // Nobody else on the list joins them.
+    expect(screen.queryByText("Nim Static")).not.toBeInTheDocument();
+    cleanup();
+    forgetBrothersPage();
+
+    const own = { id: "p_ffffffffff", name: "Sho Static", pledgeClass: "Xi", gradYear: 2029 };
+    open(json({ people: [...FEED, own] }));
+    await screen.findByRole("heading", { name: "Xi Class" });
+    expect(screen.getAllByText("Sho Static")).toHaveLength(1);
+  });
+
+  it("shows the list's photo for someone marked sitePhoto, not the one they uploaded", async () => {
+    const pho = {
+      id: "p_gggggggggg",
+      name: "Pho Static",
+      pledgeClass: "Xi",
+      photoFocus: 80,
+      photoUrl: "/api/portal/public/people/p_gggggggggg/photo",
+    };
+    open(json({ people: [...FEED, pho] }));
+    const card = (await screen.findByText("Pho Static")).closest(".m-card");
+    expect(card.querySelector("img")).toHaveAttribute("src", "/headshots-fall2026/pho.webp");
+    expect(card.querySelector("img").style.objectPosition).toBe("");
   });
 
   it("shows no static card while the feed loads, so a member who turned theirs off stays off", async () => {
@@ -213,11 +283,9 @@ describe("Brothers", () => {
         expect(image.style.objectPosition).toBe("center 12%");
       }
     });
-    // Nobody else's card changes, and the card keeps what the feed says about them.
-    const [bo, ada, pat] = section("Executive board").querySelectorAll(".m-card");
-    expect(bo.querySelector("img")).toHaveAttribute("src", "/headshots-fall2026/bo.webp");
+    // Nobody else's card changes.
+    const ada = section("Xi Class").querySelectorAll(".m-card")[1];
     expect(ada.querySelector("img")).toHaveAttribute("src", FEED[0].photoUrl);
-    expect(pat.querySelector(".m-role")).toHaveTextContent("Treasurer");
 
     // When the headshot doesn't load either, the emblem shows, and it stays if that fails too.
     fireEvent.error(photos()[1]);
@@ -231,15 +299,14 @@ describe("Brothers", () => {
   it("shows the emblem for a lost photo when the static list has no headshot to show", async () => {
     const photoUrl = (id) => `/api/portal/public/people/${id}/photo`;
     const lost = [
-      // Not on the static list, hidden there, and there with no headshot.
+      // Not on the static list, and there with no headshot.
       { id: "p_ffffffffff", name: "Ann Example", photoFocus: 30 },
-      { id: "p_gggggggggg", name: "Hid Static" },
       { id: "p_hhhhhhhhhh", name: "Nim Static" },
     ].map((person) => ({ ...person, pledgeClass: "Iota", photoUrl: photoUrl(person.id) }));
     open(json({ people: lost }));
     await screen.findByRole("heading", { name: "Iota Class" });
     const photos = () => [...section("Iota Class").querySelectorAll("img")];
-    expect(names(section("Iota Class"))).toEqual(["Ann Example", "Hid Static", "Nim Static"]);
+    expect(names(section("Iota Class"))).toEqual(["Ann Example", "Nim Static"]);
     for (const image of photos()) fireEvent.error(image);
     await waitFor(() => {
       for (const image of photos()) {
@@ -312,7 +379,12 @@ describe("Brothers", () => {
     await user.click(section("Xi Class").querySelectorAll(".m-card a")[1]);
     fetch.mockImplementation(() => new Promise(() => {}));
     await user.click(await screen.findByRole("button", { name: "Back" }));
-    expect(names(section("Xi Class"))).toEqual(["Abe Example", "Ada Example", "Cy Example"]);
+    expect(names(section("Xi Class"))).toEqual([
+      "Abe Example",
+      "Ada Example",
+      "Cy Example",
+      "Sho Static",
+    ]);
     expect(screen.queryByText("Loading the brotherhood.")).not.toBeInTheDocument();
     await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
   });
@@ -406,8 +478,8 @@ describe("feedBrothers", () => {
       { id: "p_cccccccccc", name: "Cy Example", pledgeClass: "KAPPA CLASS" },
       { id: "p_dddddddddd", name: "Dee Example", pledgeClass: "Iota" },
     ]);
-    expect(brotherhood.map((group) => group.className)).toEqual(["Iota Class", "Kappa Class"]);
-    expect(brotherhood[1].members.map((person) => person.name)).toEqual([
+    expect(brotherhood.map((group) => group.className)).toEqual(["Kappa Class", "Iota Class"]);
+    expect(brotherhood[0].members.map((person) => person.name)).toEqual([
       "Ada Example",
       "Bo Example",
       "Cy Example",
