@@ -18,6 +18,7 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
   people. The video replaces the photos in one quick fade instead of showing through them.
 - On phones, the About title fits the narrowest screens, the LinkedIn buttons cover less of the photo and
   text links are easier to tap.
+- A shorter README. Its detail moved to `docs/content.md`, `docs/pages.md` and `docs/development.md`.
 - Each page has its own title and description, in the tab, in Google and in the preview of a shared link
   (`src/pageMeta.js`). They all had the home page's.
 - `/brothers` lists the newest pledge class first and has links to each one.

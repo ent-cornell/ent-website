@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Regenerates the README images in docs/readme/: the banner and the page screenshots.
+// Regenerates the README images in docs/readme/: the home page on a computer and on a phone.
 //
 //   npm run readme:assets
 //
@@ -19,11 +19,7 @@ const BASE = `http://localhost:${PORT}`;
 
 // What the README shows. Width and height are the browser window in CSS pixels.
 const SHOTS = [
-  { name: "banner", url: `file://${join(OUT, "banner.html")}`, width: 1280, height: 400 },
   { name: "home", url: `${BASE}/`, width: 1440, height: 900 },
-  { name: "recruitment", url: `${BASE}/recruitment`, width: 1440, height: 900 },
-  { name: "brothers", url: `${BASE}/brothers`, width: 1440, height: 900 },
-  { name: "ventures", url: `${BASE}/studentVentures`, width: 1440, height: 900 },
   { name: "home-mobile", url: `${BASE}/`, width: 390, height: 844, mobile: true },
 ];
 
@@ -76,9 +72,11 @@ function screenshot(chrome, shot, file) {
       "--hide-scrollbars",
       "--force-device-scale-factor=2",
       `--window-size=${shot.width},${shot.height}`,
+      // The page as it ends up, not halfway through the title's animation.
+      "--force-prefers-reduced-motion",
       // Lets web fonts and above-the-fold images load; short enough that the
       // site's 10-second event popup never appears.
-      "--virtual-time-budget=5000",
+      "--virtual-time-budget=9000",
       `--screenshot=${file}`,
       shot.url,
     ],
