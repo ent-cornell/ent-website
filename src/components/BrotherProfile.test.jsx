@@ -128,6 +128,7 @@ describe("BrotherProfile", () => {
   it("leaves out what a brother left empty, the email included", async () => {
     open("/brothers/bo-example");
     expect(await screen.findByRole("heading", { level: 1, name: "Bo Example" })).toBeVisible();
+    expect(document.title).toBe("Bo Example | ENT at Cornell");
     expect(screen.getByText("Theta Class")).toBeInTheDocument();
     expect(line("Major")).toHaveTextContent("History");
     for (const label of ["Involvements:", "Hobbies:", "Email:"]) {

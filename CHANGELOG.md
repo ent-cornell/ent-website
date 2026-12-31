@@ -18,8 +18,10 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
   people. The video replaces the photos in one quick fade instead of showing through them.
 - On phones, the About title fits the narrowest screens, the LinkedIn buttons cover less of the photo and
   text links are easier to tap.
+- Each page has its own title and description, in the tab, in Google and in the preview of a shared link
+  (`src/pageMeta.js`). They all had the home page's.
 - `/brothers` lists the newest pledge class first and has links to each one.
-- A tab icon that reads on dark tabs and in Google: the emblem in white on red (`public/favicon.svg`),
+- A tab icon that reads on dark tabs and in Google: the emblem in red on white, with thicker lines (`public/favicon.svg`),
   with a clearer page title, description and site name for search results.
 - Dhruvpratap Singh is in the Nu class.
 - Thirty-two brothers have their portrait from the Fall 2026 photo session, all framed alike.

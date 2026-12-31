@@ -514,7 +514,8 @@ demand (a brother's page, the ventures), that page's file from the old build is 
 
 `vercel.json` tells Vercel to build with `npm run build` into `dist/` and to send every route
 but `/api/…` to `index.html`, so links like `/brothers` work when opened directly (files in
-`public/` are served first). Before that, `/portal` and its pages
+`public/` are served first). The pages in `src/pageMeta.js` get their own copy of it, which the
+build writes with their title, description and link preview (`scripts/page-html.mjs`). Before that, `/portal` and its pages
 redirect to portal.entcornell.com, and `/api/portal/public/*`, the portal's two public feeds, is
 forwarded there; any other `/api/` path answers 404 instead of the site's page. Every response also gets `Referrer-Policy: strict-origin`,
 `X-Content-Type-Options: nosniff` and `X-Frame-Options: SAMEORIGIN` with
@@ -527,7 +528,7 @@ needs Google sign-in and the fonts tested on a preview deployment first. The ful
 
 ```
 ent-website/
-├── index.html              Page title, description, link-preview (Open Graph) tags and Google's site name
+├── index.html              The home page's title, description, link preview and Google's site name
 ├── public/                 Static files served as-is: favicon, logos, photos
 ├── src/
 │   ├── index.jsx           Entry point, mounts <App />

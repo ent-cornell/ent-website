@@ -17,6 +17,7 @@ import Footer from "./components/Footer";
 import About from "./components/About";
 import EventPopUp from "./components/EventPopUp";
 import FoundersHome from "./components/founders/FoundersHome";
+import { PAGE_META, tabTitle } from "./pageMeta";
 import { portalAddress } from "./portalAddress";
 import "./index.css";
 
@@ -38,6 +39,15 @@ function ScrollToTop() {
     shown.current = pathname;
     if (!hash) window.scrollTo(0, 0);
   }, [pathname, hash]);
+  return null;
+}
+
+// The tab names the page. A brother's page puts their name instead (BrotherProfile.jsx).
+function PageTitle() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    document.title = tabTitle(PAGE_META[pathname.replace(/\/+$/, "")]?.title);
+  }, [pathname]);
   return null;
 }
 
@@ -72,6 +82,7 @@ function Layout() {
   return (
     <div className="site-shell">
       <ScrollToTop />
+      <PageTitle />
       <NavBar />
       <div className="site-page">
         <Suspense fallback={null}>

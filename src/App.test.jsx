@@ -130,4 +130,13 @@ describe("App routes", () => {
     expect(scrollTo).toHaveBeenCalledWith(0, 0);
     scrollTo.mockRestore();
   });
+
+  it("names the page in the tab, and only the site on the home page", async () => {
+    const user = userEvent.setup();
+    window.history.pushState({}, "", "/recruitment/");
+    render(<App />);
+    expect(document.title).toBe("Recruitment | ENT at Cornell");
+    await user.click(screen.getByRole("link", { name: "ENT home" }));
+    expect(document.title).toBe("ENT at Cornell");
+  });
 });

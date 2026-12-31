@@ -1,8 +1,9 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import "./Brothers.css";
 import BrotherDetails from "../shared/BrotherDetails";
 import { findBrother, useBrothersPage } from "./brothersPage";
+import { tabTitle } from "../pageMeta";
 
 /**
  * /brothers/<name>: one brother's own page, opened from their card on /brothers, from the same
@@ -15,6 +16,11 @@ export default function BrotherProfile() {
   const navigate = useNavigate();
   const [page, onPhotoError] = useBrothersPage();
   const brother = page && !page.failed ? findBrother(page, slug) : null;
+
+  const name = brother?.name;
+  useEffect(() => {
+    if (name) document.title = tabTitle(name);
+  }, [name]);
 
   // Opened from a card on /brothers (BrotherCard), "All brothers" goes back the way the
   // browser's Back button does, so the grid opens where the visitor left it. A click meant for

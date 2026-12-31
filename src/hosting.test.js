@@ -11,7 +11,8 @@ const SPA_SOURCE = /^\/((?!api\/).*)$/;
 
 describe("vercel.json", () => {
   it("gets the portal's public feeds, and nothing else of its API, from the portal", () => {
-    const [feeds, spa] = vercel.rewrites;
+    // The second gives each page its own HTML (pageMeta.test.js).
+    const [feeds, , spa] = vercel.rewrites;
     expect(feeds).toEqual({
       source: "/api/portal/public/:path(.*)",
       destination: "https://portal.entcornell.com/api/portal/public/:path",
