@@ -33,6 +33,7 @@ const MAX_WIDTH = [
 // (some link-preview crawlers don't read WebP).
 const KEEP = new Set([
   "favicon.ico",
+  "share.jpg",
   "apple-touch-icon.png",
   "emblem-192.png",
   "emblem-512.png",

@@ -103,7 +103,8 @@ through `npm run images` before it is committed.
   updates every reference in the code.
 - The brand assets are `public/logo_new.svg` for the wordmark and `public/emblem.svg`
   for the emblem. The tab icon is `public/favicon.svg`, the emblem on a white square so it reads on
-  any tab color; `favicon.ico`, `emblem-*.png` and `apple-touch-icon.png` are the same drawing.
+  any tab color; `favicon.ico`, `emblem-*.png` and `apple-touch-icon.png` are the same drawing. `public/share.jpg`, 1200 × 630, is the
+  picture of a shared link.
 - Name files `FirstLast-Headshot.jpg`, without spaces. When you replace a photo, delete the
   old one.
 

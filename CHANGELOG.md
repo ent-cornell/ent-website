@@ -20,7 +20,8 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
   text links are easier to tap.
 - A shorter README. Its detail moved to `docs/content.md`, `docs/pages.md` and `docs/development.md`.
 - Each page has its own title and description, in the tab, in Google and in the preview of a shared link
-  (`src/pageMeta.js`). They all had the home page's.
+  (`src/pageMeta.js`). They all had the home page's. A shared link shows the chapter
+  in the shield (`public/share.jpg`) instead of the emblem.
 - `/brothers` lists the newest pledge class first and has links to each one.
 - A tab icon that reads on dark tabs and in Google: the emblem in red on white, with thicker lines (`public/favicon.svg`),
   with a clearer page title, description and site name for search results.
