@@ -45,6 +45,10 @@
       "destination": "https://portal.entcornell.com/api/portal/public/:path"
     },
     {
+      "source": "/:page(about|brothers|contact|privacy|recruitment|studentVentures)",
+      "destination": "/pages/:page/index.html"
+    },
+    {
       "source": "/((?!api/).*)",
       "destination": "/index.html"
     }

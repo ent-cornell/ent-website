@@ -1,213 +1,213 @@
-:root {
-  --text: #111;
-  --border: #e7e7e7;
-  --shadow: 0 6px 16px rgb(0 0 0 / 18%);
-}
-
+/* /brothers and each brother's page. The cards and details come from src/shared/BrotherCard.css,
+   which the portal has a copy of: this file only dresses them for the site. */
 .members-page {
-  background: #fff;
-  color: var(--text);
-  font-family: "Montserrat", system-ui, sans-serif;
+  --ent-radius-card: var(--ent-radius-photo);
+  --shadow: none;
+}
+.members-page *,
+.members-page *::before {
+  box-sizing: border-box;
 }
 
-/* hero */
-.members-hero {
-  position: relative;
-  text-align: center;
-  overflow: hidden;
+.members-intro > div {
+  padding: 72px var(--ent-gutter) 48px;
 }
-
-.members-hero-img {
+.members-intro h1 {
+  font-size: clamp(44px, 5.8vw, 84px);
+}
+.members-intro img {
+  display: block;
   width: 100%;
-  height: 350px;
+  height: clamp(260px, 36vw, 620px);
   object-fit: cover;
-  object-position: 50% 20%;
-  filter: brightness(0.55);
+  /* The people, rather than the sky. */
+  object-position: 50% 100%;
 }
 
-.members-hero-content {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  color: #fff;
-  text-shadow: 0 0 12px rgba(0, 0, 0, 0.6);
-}
-
-.members-hero-content h1 {
-  font-family: "Kaisei Decol", serif;
-  font-weight: 1000;
-  letter-spacing: 0.04em;
-  font-size: 3.7rem;
-  margin: 0;
-}
-
-.members-hero-content p {
-  font-family: "Montserrat", system-ui, sans-serif;
-  font-size: clamp(1.3rem, 2vw, 1.25rem);
-  margin: 0.5rem 0 0.75rem;
-}
-
-.members-hero-content .apply-now-btn {
-  margin-top: 0.25rem;
-}
-
-/* ===== layout ===== */
 .m-container {
-  max-width: 1400px; /* was 1100px */
-  margin: 0 auto;
-  padding: 1.25rem 2rem 3rem; /* slightly more padding inside */
+  padding: 0 var(--ent-gutter) var(--ent-section);
 }
-
 /* Shown while the portal's feed loads, in place of the cards. */
 .m-loading {
   min-height: 60vh;
-  margin: 2rem 0;
-  text-align: center;
-  font-family: "Montserrat", system-ui, sans-serif;
-  color: #555;
+  padding-top: 64px;
 }
-
-/* Links in the loading, offline and not-found notes: the page's red, not the browser's blue. */
-.m-loading a,
-.m-profile-note a {
-  color: #6e1010;
+.members-page .m-section-title {
+  margin: var(--ent-section) 0 36px;
 }
-
-/* ===== headings ===== */
-/* Section titles match Home ("What We Do", etc.) */
-.m-section-title {
-  position: relative;
-  width: 100%;
-  height: 5rem;
+.members-page .m-class-title {
+  margin: 0 0 24px;
+  font-size: 28px;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  /* Clear of the sticky navbar when reached from the links above. */
+  scroll-margin-top: 104px;
+}
+.m-class-block {
+  padding-top: 36px;
+}
+.m-class-links {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  background-color: #6e1010;
-  color: white;
-  font-family: "Montserrat", system-ui, sans-serif;
-  font-size: 2.5rem;
-  font-weight: 700;
-  /* Both banners in capitals, however the page spells the title. */
-  text-transform: uppercase;
-  margin: 5px auto 2rem;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  padding-bottom: 8px;
+}
+.m-class-links a {
+  padding: 8px 0;
+  font-weight: 500;
+  text-underline-offset: 5px;
 }
 
-.m-class-title {
-  font-family: "Kaisei Opti", serif; /* new font */
-  font-size: 1.8rem; /* was 1.15rem */
-  font-weight: 800; /* keep it bold */
-  color: #111;
-  margin: 0.8rem 0 0.8rem; /* a bit more breathing room below */
-}
-
-/* tiny divider between Delta, Epsilon, etc. */
-.m-class-block + .m-class-block::before {
-  content: "";
-  display: block;
-  height: 1px;
-  background: #ccc;
-  border-radius: 1px;
-  margin: 12px 0 30px;
-  opacity: 0.9;
-}
-
-/* ===== card grid ===== */
-/* Square photos: four a row on a wide screen, three on a narrower one, two on a phone. */
 .m-card-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 40px 28px;
-  margin-bottom: 56px;
+  gap: 40px 20px;
+}
+/* A board card's LinkedIn button, in the photo's bottom right corner: the photo is square, so its
+   bottom is as far down as the card is wide. */
+.m-board-card {
+  position: relative;
+  container-type: inline-size;
+}
+.m-board-linkedin {
+  position: absolute;
+  top: calc(100cqw - 54px);
+  right: 10px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #fff;
+  color: var(--ent-ink);
+  font-size: 19px;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease;
+}
+.m-board-linkedin:hover {
+  background: var(--ent-ink);
+  color: #fff;
+}
+.m-board-linkedin:focus-visible {
+  outline: 3px solid var(--ent-ink);
+  outline-offset: 2px;
+}
+.members-page .m-card-media,
+.members-page .m-profile-photo {
+  background: #f3f5f7;
+  box-shadow: none;
+}
+.members-page :is(.m-card-media, .m-profile-photo) img.m-card-emblem {
+  background: #f3f5f7;
+}
+.members-page .m-card-link:focus-visible {
+  outline-color: var(--ent-ink);
+}
+.members-page .m-name {
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--ent-ink);
+}
+.members-page .m-card-link:hover .m-name {
+  color: var(--ent-ink);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.members-page :is(.m-sub, .m-role, .member-extra) {
+  margin-top: 3px;
+  font-size: 16px;
+  font-style: normal;
+  font-weight: 400;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--ent-soft);
 }
 
-/* ===== a brother's own page ===== */
+/* One brother's page */
 .m-profile-page {
-  max-width: 1100px;
   min-height: 60vh;
-  padding-top: 2.5rem;
+  padding-top: 32px;
 }
-
 .m-back {
-  /* 44px tall for a finger; the negative margins keep the text where it was. */
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  margin-top: -13px;
-  margin-bottom: calc(2rem - 13px);
-  color: #6e1010;
+  margin-bottom: 24px;
+  font-weight: 500;
+  text-underline-offset: 5px;
+}
+.members-page .m-profile {
+  grid-template-columns: minmax(0, 480px) minmax(0, 1fr);
+  gap: clamp(32px, 6vw, 90px);
+}
+.members-page .m-profile-name {
+  margin: 0 0 12px;
+  font-family: inherit;
+  font-size: clamp(40px, 5vw, 68px);
+  color: var(--ent-ink);
+}
+.members-page .m-profile-body :is(.m-role, .member-extra) {
+  letter-spacing: normal;
+  text-transform: none;
+  margin: 0 0 10px;
+  font-size: 19px;
+}
+.members-page .m-profile-class {
+  margin: 0 0 28px;
+  font-size: 19px;
+  font-weight: 400;
+}
+.members-page .m-line {
+  margin: 0;
+  padding: 16px 0;
+  border-top: 1px solid var(--ent-line);
+}
+.members-page .m-line span {
+  display: block;
   font-weight: 600;
-  text-decoration: none;
+  color: var(--ent-ink);
+}
+.members-page a.m-btn:not(.ent-button) {
+  margin-top: 16px;
+  padding: 12px 20px;
+  border-radius: 12px;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 500;
+  color: #fff;
+  background: var(--ent-ink);
+}
+.members-page a.m-btn:hover {
+  background: #3a3f46;
 }
 
-.m-back::before {
-  content: "\2039\00a0";
-}
-
-.m-back:hover {
-  text-decoration: underline;
-}
-
-.m-profile-note p {
-  line-height: 1.6;
-}
-
-/* ===== responsive ===== */
-
-@media (max-width: 1100px) {
+@media (max-width: 1000px) {
   .m-card-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 @media (max-width: 760px) {
+  .members-intro > div {
+    padding-block: 40px 32px;
+  }
   .m-card-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 28px 16px;
+    gap: 28px 14px;
   }
-  .m-profile-page {
-    padding-top: 1.5rem;
+  /* A smaller circle on the smaller photo; the padding keeps 44px to tap. */
+  .m-board-linkedin {
+    top: calc(100cqw - 47px);
+    right: 3px;
+    padding: 6px;
+    background-clip: content-box;
+    font-size: 15px;
   }
-}
-@media (max-width: 640px) {
-  .m-hero-clip {
-    height: 220px;
+  .members-page .m-profile {
+    grid-template-columns: minmax(0, 1fr);
   }
-}
-
-/* ============================= */
-/* MOBILE PATCH (keeps desktop same) */
-/* ============================= */
-
-@media (max-width: 640px) {
-  /* tighter page padding */
-  .m-container {
-    padding: 1.1rem 1.1rem 2.5rem;
-  }
-
-  /* fix hero height on mobile (your current .m-hero-clip rule doesn't apply) */
-  .members-hero-img {
-    height: 220px;
-    object-position: 50% 25%;
-  }
-
-  /* prevent huge hero title on phones */
-  .members-hero-content h1 {
-    font-size: clamp(2.2rem, 9vw, 3rem);
-    line-height: 1.05;
-  }
-
-  .members-hero-content p {
-    font-size: 1.05rem;
-    padding: 0 1rem;
-  }
-
-  /* keep section title from feeling oversized */
-  .m-section-title {
-    font-size: 1.6rem;
-    height: 3.6rem;
-    padding: 0 1rem;
-    text-align: center;
+  .members-page :is(.m-sub, .m-role, .member-extra) {
+    font-size: 15px;
   }
 }

@@ -1,9 +1,11 @@
 import React, { useEffect, useLayoutEffect, useRef } from "react";
 import { useLocation, useNavigationType } from "react-router-dom";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faLinkedinIn } from "@fortawesome/free-brands-svg-icons";
 import "./Brothers.css";
-import ApplyNowButton from "./ApplyNowButton";
 import BrotherCard from "../shared/BrotherCard";
 import { useBrothersPage } from "./brothersPage";
+import Words from "./Words";
 
 /**
  * /brothers: the Executive Board, then every pledge class, as a grid of square photos with the
@@ -104,17 +106,21 @@ export default function Members() {
   }, [page, arrival]);
 
   return (
-    <div className="members-page">
-      {/* HERO */}
-      <section className="members-hero">
-        <img src="/group-pics/ENTGroups-64.webp" alt="Members hero" className="members-hero-img" />
-
-        <div className="members-hero-content">
-          <h1>BROTHERS</h1>
-          <p>GET TO KNOW OUR BROTHERHOOD</p>
-          <ApplyNowButton />
+    <div className="ent-page members-page">
+      <header className="members-intro">
+        <div>
+          <h1>
+            <Words>Meet the brothers</Words>
+          </h1>
         </div>
-      </section>
+        <img
+          src="/images/brothers-vineyard.webp"
+          alt="The chapter together in a vineyard at sunset"
+          width="2048"
+          height="1000"
+          fetchPriority="high"
+        />
+      </header>
 
       {/* Every photo's error passes through here, so the shared cards need no handler. */}
       <main className="m-container" aria-busy={page === null} onErrorCapture={onPhotoError}>
@@ -127,10 +133,23 @@ export default function Members() {
         {/* E-BOARD: left out while the portal lists nobody with an e-board role. */}
         {page && page.eboard.length > 0 && (
           <>
-            <h2 className="m-section-title">EXECUTIVE BOARD</h2>
+            <h2 className="m-section-title">Executive board</h2>
             <div className="m-card-grid">
               {page.eboard.map((m) => (
-                <BrotherCard key={`e-${m.slug}`} {...m} showRole />
+                <div className="m-board-card" key={`e-${m.slug}`}>
+                  <BrotherCard {...m} showRole />
+                  {m.linkedin && (
+                    <a
+                      className="m-board-linkedin"
+                      href={m.linkedin}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={`${m.name} on LinkedIn`}
+                    >
+                      <FontAwesomeIcon icon={faLinkedinIn} />
+                    </a>
+                  )}
+                </div>
               ))}
             </div>
           </>
@@ -138,9 +157,20 @@ export default function Members() {
 
         {/* BROTHERHOOD */}
         {page && !page.failed && <h2 className="m-section-title">Brotherhood</h2>}
+        {page && page.brotherhood.length > 1 && (
+          <nav className="m-class-links" aria-label="Pledge classes">
+            {page.brotherhood.map((group, gi) => (
+              <a key={group.className ?? gi} href={`#class-${gi}`}>
+                {group.className}
+              </a>
+            ))}
+          </nav>
+        )}
         {page?.brotherhood.map((group, gi) => (
           <section className="m-class-block" key={group.className ?? gi}>
-            <h3 className="m-class-title">{group.className}</h3>
+            <h3 className="m-class-title" id={`class-${gi}`}>
+              {group.className}
+            </h3>
             <div className="m-card-grid">
               {group.members.map((m) => (
                 <BrotherCard key={m.slug} {...m} />

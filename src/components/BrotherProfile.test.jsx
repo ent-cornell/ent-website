@@ -93,7 +93,8 @@ describe("BrotherProfile", () => {
     expect(screen.getByText("VP Finance")).toHaveClass("m-role");
     expect(screen.getByText("Currently Away")).toHaveClass("member-extra");
     expect(screen.getByText("Xi Class · Class of 2028")).toBeInTheDocument();
-    expect(line("Major/Minor")).toHaveTextContent("Major/Minor: Computer Science; Business");
+    expect(line("Major")).toHaveTextContent("Major: Computer Science");
+    expect(line("Minor")).toHaveTextContent("Minor: Business");
     expect(line("Involvements")).toHaveTextContent("Robotics");
     expect(line("Hobbies")).toHaveTextContent("Sailing");
     expect(within(line("Email")).getByRole("link")).toHaveAttribute(
@@ -118,16 +119,25 @@ describe("BrotherProfile", () => {
     expect(photo).toHaveAttribute("src", photoUrl);
     fireEvent.error(photo);
     await waitFor(() => expect(photo).toHaveAttribute("src", "/headshots-fall2026/pat.webp"));
-    // Only the photo comes from the static list.
+    // The photo and the board role come from the static list, the rest from the feed.
     expect(screen.getByText("Xi Class")).toBeInTheDocument();
-    expect(screen.queryByText("President")).not.toBeInTheDocument();
+    expect(screen.getByText("President")).toHaveClass("m-role");
+    expect(screen.queryByText("Economics")).not.toBeInTheDocument();
+  });
+
+  it("shows no role from the portal for someone who isn't on the site's board", async () => {
+    const pat = { id: "p_hhhhhhhhhh", name: "Pat Static", pledgeClass: "Xi", siteRole: "VP Tech" };
+    open("/brothers/ada-example", json({ people: [...FEED, pat] }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Ada Example" })).toBeVisible();
+    expect(screen.queryByText("VP Finance")).not.toBeInTheDocument();
   });
 
   it("leaves out what a brother left empty, the email included", async () => {
     open("/brothers/bo-example");
     expect(await screen.findByRole("heading", { level: 1, name: "Bo Example" })).toBeVisible();
+    expect(document.title).toBe("Bo Example | ENT at Cornell");
     expect(screen.getByText("Theta Class")).toBeInTheDocument();
-    expect(line("Major/Minor")).toHaveTextContent("History");
+    expect(line("Major")).toHaveTextContent("History");
     for (const label of ["Involvements:", "Hobbies:", "Email:"]) {
       expect(screen.queryByText(label)).not.toBeInTheDocument();
     }

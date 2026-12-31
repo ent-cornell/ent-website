@@ -1,0 +1,45 @@
+/* The same sky as the footer, so the page runs into it. */
+.ent-page.contact-page {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  align-items: center;
+  gap: 48px;
+  box-sizing: border-box;
+  min-height: calc(100svh - 76px);
+  padding: 64px var(--ent-gutter);
+  background: var(--ent-sky);
+}
+.contact-page h1 {
+  font-size: clamp(44px, 6.4vw, 96px);
+}
+.contact-page p {
+  max-width: 28em;
+  margin: 28px 0 32px;
+  font-size: 20px;
+  color: #43505c;
+}
+.contact-page .contact-social {
+  display: flex;
+  gap: 24px;
+  margin: 32px 0 0;
+  font-size: 17px;
+}
+/* Portrait.jsx sizes the drawing to this box. */
+.contact-portrait {
+  display: grid;
+  justify-items: center;
+  justify-self: end;
+  width: 100%;
+  min-width: 0;
+  max-width: 480px;
+}
+@media (max-width: 800px) {
+  .ent-page.contact-page {
+    grid-template-columns: minmax(0, 1fr);
+    padding-block: 40px;
+  }
+  .contact-portrait {
+    justify-self: center;
+    max-width: 320px;
+  }
+}

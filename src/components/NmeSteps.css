@@ -1,0 +1,16 @@
+.nme-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1.5px solid var(--ent-ink);
+}
+.nme-steps li {
+  display: grid;
+  grid-template-columns: 8em 1fr;
+  align-items: baseline;
+  padding: 22px 0;
+  border-bottom: 1px solid var(--ent-line);
+}
+.nme-steps h3 {
+  font-size: 19px;
+}

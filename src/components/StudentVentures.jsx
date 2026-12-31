@@ -21,112 +21,15 @@ import { loadVentures } from "./studentVenturesFeed";
 import { PUBLIC_SORTS, findStudentVentures } from "./studentVenturesFilters";
 import { safeLink } from "./ventureLinks";
 import VentureImage from "../shared/VentureImage";
+import Words from "./Words";
 
-const DEFAULT_HOVER = "#111111";
-
-// The color the card turns on hover, from its loaded image: a vivid color in it, else its
-// darkest or brightest, darkened until white text reads on it.
-function hoverColorOf(image) {
-  try {
-    const canvas = document.createElement("canvas");
-    canvas.width = 32;
-    canvas.height = 32;
-    const context = canvas.getContext("2d", { willReadFrequently: true });
-    if (!context) return DEFAULT_HOVER;
-    context.drawImage(image, 0, 0, 32, 32);
-    const pixels = context.getImageData(0, 0, 32, 32).data;
-    let darkest = [255, 255, 255];
-    let brightest = [0, 0, 0];
-    let darkLuminance = 255 * 1000;
-    let brightLuminance = 0;
-    let averageRed = 0;
-    let averageGreen = 0;
-    let averageBlue = 0;
-    let sampleCount = 0;
-    let vividCandidate = null;
-    let vividScore = -1;
-
-    const srgbToLinear = (channel) => {
-      const value = channel / 255;
-      return value <= 0.04045 ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4);
-    };
-    const relativeLuminance = (rgb) =>
-      0.2126 * srgbToLinear(rgb[0]) + 0.7152 * srgbToLinear(rgb[1]) + 0.0722 * srgbToLinear(rgb[2]);
-
-    for (let i = 0; i < pixels.length; i += 4) {
-      if (pixels[i + 3] < 128) continue;
-      const red = pixels[i];
-      const green = pixels[i + 1];
-      const blue = pixels[i + 2];
-      const luminance = red * 299 + green * 587 + blue * 114;
-      averageRed += red;
-      averageGreen += green;
-      averageBlue += blue;
-      sampleCount += 1;
-      if (luminance < darkLuminance) {
-        darkLuminance = luminance;
-        darkest = [red, green, blue];
-      }
-      if (luminance > brightLuminance) {
-        brightLuminance = luminance;
-        brightest = [red, green, blue];
-      }
-
-      const maxChannel = Math.max(red, green, blue);
-      const minChannel = Math.min(red, green, blue);
-      const saturation = maxChannel === 0 ? 0 : (maxChannel - minChannel) / maxChannel;
-      if (saturation < 0.35) continue;
-      const candidate = [red, green, blue];
-      const candidateLuminance = relativeLuminance(candidate);
-      if (candidateLuminance < 0.05 || candidateLuminance > 0.55) continue;
-      const score = saturation * 2 - Math.abs(candidateLuminance - 0.22);
-      if (score <= vividScore) continue;
-      vividScore = score;
-      vividCandidate = candidate;
-    }
-
-    if (sampleCount === 0) return DEFAULT_HOVER;
-
-    const average = [
-      averageRed / sampleCount,
-      averageGreen / sampleCount,
-      averageBlue / sampleCount,
-    ];
-    const averageLuminance = relativeLuminance(average);
-    let chosen = vividCandidate ?? (averageLuminance < 0.5 ? brightest : darkest);
-    let chosenLuminance = relativeLuminance(chosen);
-
-    while (chosenLuminance > 0.175) {
-      chosen = [
-        Math.round(chosen[0] * 0.75),
-        Math.round(chosen[1] * 0.75),
-        Math.round(chosen[2] * 0.75),
-      ];
-      chosenLuminance = relativeLuminance(chosen);
-    }
-    return `rgb(${chosen[0]}, ${chosen[1]}, ${chosen[2]})`;
-  } catch {
-    return DEFAULT_HOVER;
-  }
-}
+// "ENT Pitch Competition, Fall 2025 (Mu)" without the pledge class, which visitors don't know.
+const shortProgram = (program) => programName(program).replace(/\s*\([^)]*\)$/, "");
 
 function VentureCard({ venture, onOpen, cardRef }) {
-  // The hover color of the image it was sampled from, so a new image starts from the default.
-  const [hover, setHover] = useState({ src: null, color: DEFAULT_HOVER });
-  const hoverColor = hover.src === venture.img ? hover.color : DEFAULT_HOVER;
   const ventureUrl = safeLink(venture.link);
-
   return (
-    <article
-      className="venture-card"
-      ref={cardRef}
-      style={{
-        "--venture-average": hoverColor,
-        "--venture-foreground": "#ffffff",
-        "--venture-button-bg": "#ffffff",
-        "--venture-button-color": hoverColor,
-      }}
-    >
+    <article className="venture-card" ref={cardRef}>
       <button
         type="button"
         className="venture-card-hit"
@@ -139,7 +42,6 @@ function VentureCard({ venture, onOpen, cardRef }) {
           alt={venture.title}
           className="venture-img"
           loading="lazy"
-          onLoad={(image) => setHover({ src: venture.img, color: hoverColorOf(image) })}
           fallback={
             <span className="venture-img venture-img-name">
               <span>{venture.title}</span>
@@ -147,33 +49,17 @@ function VentureCard({ venture, onOpen, cardRef }) {
           }
         />
       </div>
-      {/* The card's button already names the venture for screen readers. */}
-      <div className="venture-caption" aria-hidden="true">
-        {venture.title}
-      </div>
-      <div className="venture-hover">
-        <h3>{venture.title}</h3>
-        <p>{venture.tagline || venture.desc}</p>
-        {venture.founder && (
-          <p className="venture-hover-founder">
-            Founded by <span>{venture.founder}</span>
-          </p>
-        )}
-        {ventureUrl ? (
-          <a
-            href={ventureUrl}
-            className="venture-card-info"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Learn more
-          </a>
-        ) : (
-          <button type="button" className="venture-card-info" onClick={() => onOpen(venture)}>
-            Learn more
-          </button>
-        )}
-      </div>
+      <h2 className="venture-caption">{venture.title}</h2>
+      <p className="venture-line">{venture.tagline || venture.desc}</p>
+      {venture.founder && <p className="venture-founder">Founded by {venture.founder}</p>}
+      {venture.programs && (
+        <p className="venture-programs">{venture.programs.map(shortProgram).join(", ")}</p>
+      )}
+      {ventureUrl && (
+        <a className="ent-link" href={ventureUrl} target="_blank" rel="noopener noreferrer">
+          Learn more
+        </a>
+      )}
     </article>
   );
 }
@@ -335,7 +221,7 @@ function VentureModal({ venture, originRect, onClose }) {
           {safeLink(venture.link) && (
             <a
               href={safeLink(venture.link)}
-              className="venture-btn"
+              className="ent-button"
               target="_blank"
               rel="noopener noreferrer"
             >
@@ -400,20 +286,17 @@ export default function StudentVentures() {
   const closeVenture = () => setExpanded(null);
 
   return (
-    <div className="ventures-page">
-      {/* ===== HERO ===== */}
-      <section className="ventures-hero">
-        <img
-          src="/images/AboutBackground.webp"
-          alt="Student Ventures"
-          className="ventures-hero-img"
-        />
-        <div className="ventures-hero-overlay">
-          <h1>STUDENT VENTURES</h1>
-        </div>
-      </section>
+    <div className="ent-page ventures-page">
+      <header className="ventures-intro">
+        <h1>
+          <Words>Student ventures, started by our members</Words>
+        </h1>
+        <p>
+          Running apparel, AI tools, cakes, a jazz club. What they share is a member of ENT behind
+          them.
+        </p>
+      </header>
 
-      {/* ===== CONTENT ===== */}
       <main className="student-ventures">
         {/* ===== SEARCH AND FILTERS ===== */}
         <div className="ventures-toolbar">

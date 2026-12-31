@@ -1,379 +1,104 @@
-/* PAGE BASE */
-.recruitment-page {
-  background: #6e1010;
-  color: white;
-  font-family: "Kaisei Decol", serif;
+/* Shared colors, type, buttons and gutters are in src/index.css. */
+.recruit-page {
+  padding-bottom: var(--ent-section);
 }
-
-/* HEADER */
-.recruitment-hero {
-  position: relative;
-  text-align: center;
-}
-
-.recruitment-hero img {
-  width: 100%;
-  height: 350px;
-  object-fit: cover;
-  object-position: 50% 20%;
-  filter: brightness(0.85);
-}
-
-.recruitment-hero-content {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
+.recruit-intro {
+  display: grid;
+  grid-template-columns: 1fr 1.1fr;
   align-items: center;
-  justify-content: center;
-  gap: 0.35rem;
-  padding: 0 1rem;
+  gap: clamp(32px, 6vw, 90px);
+  padding: 64px var(--ent-gutter) 0;
 }
-
-.recruitment-hero-content h1 {
-  font-weight: 1000;
-  letter-spacing: 0.04em;
-  font-size: 4rem;
-  margin: 0;
+.recruit-intro h1 {
+  font-size: clamp(44px, 5.4vw, 80px);
 }
-
-.recruitment-hero-content h2 {
-  font-weight: 1000;
-  letter-spacing: 0.04em;
-  font-size: 4rem;
-  margin: 0;
+.recruit-intro p {
+  max-width: 27em;
+  margin: 24px 0 32px;
+  font-size: 20px;
 }
-
-.recruitment-hero-content .apply-now-btn {
-  margin-top: 0.75rem;
-}
-
-/* EVENTS */
-.recruitment-events {
-  padding: 1rem;
-  width: clamp(360px, 85vw, 700px);
-  margin: 0 auto;
-}
-
-.event-card {
-  display: flex;
-  margin: 2.5rem;
-}
-
-/* Date column */
-.event-date {
-  width: 56px; /* same width for every date */
-  height: 56px; /* same height for every date */
-  background: #eee;
-  color: #6e1010;
-  text-align: center;
-
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-
-  font-weight: 400;
-}
-
-.event-date-month {
+.recruit-intro img {
   display: block;
-  font-size: 1.2rem;
-  line-height: 1;
-  margin-bottom: 0.25rem;
+  width: 100%;
+  height: auto;
+  border-radius: var(--ent-radius-photo);
+}
+.recruit-ways {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 24px;
 }
 
-.event-date-day {
-  font-size: 1.2rem;
-  line-height: 1;
+.recruit-split {
+  display: grid;
+  grid-template-columns: 1fr 1.6fr;
+  gap: 32px 60px;
 }
-
-/* Content */
-.event-content {
-  flex: 1;
-  padding-left: 0.8rem;
+.recruit-rows,
+.recruit-faq {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1.5px solid var(--ent-ink);
 }
-
-/* Clickable title row */
-.event-header {
-  /* A <button>: inherit the page's type and drop its default padding. */
+.recruit-rows li {
+  display: grid;
+  grid-template-columns: 6.5em 1fr;
+  padding: 20px 0;
+  border-bottom: 1px solid var(--ent-line);
+}
+.recruit-date {
+  padding-top: 2px;
+  font-weight: 500;
+}
+.recruit-rows button {
+  padding: 0;
+  border: 0;
   font: inherit;
+  font-size: 21px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
   text-align: left;
-  padding: 0;
+  color: inherit;
   background: none;
-  border: none;
-  color: white;
-  width: 100%;
-  display: flex;
-  justify-content: space-between;
-  align-items: left;
   cursor: pointer;
-  padding: 0;
 }
-
-.event-title {
-  margin: 0;
-  font-weight: 550;
-  font-size: 1.2rem;
+.recruit-rows button:hover {
+  text-decoration: underline;
+  text-underline-offset: 5px;
 }
-
-/* Location / time */
-.event-meta {
-  margin: 0;
-  font-weight: 200;
-  font-style: italic; /* Light Italic */
-  font-size: 0.85rem;
-  opacity: 0.85;
-  line-height: 2.2;
-}
-
-/* Row holding location/time + link/pairing */
-.event-meta-row {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  margin-top: 0.15rem;
-}
-
-/* Tag (Pairing / Link) */
-.event-tag {
-  background: #eee;
-  color: #111;
-  padding: 0.2rem 0.5rem;
-  font-size: 0.75rem;
-  font-style: italic;
+.recruit-rows button::after {
+  content: " +";
   font-weight: 400;
 }
-
-/* Dropdown body */
-.event-body {
-  margin-top: 0.5rem;
-  font-size: 0.85rem;
+.recruit-rows button[aria-expanded="true"]::after {
+  content: " −";
 }
-
-/* DROPDOWN ARROW */
-.dropdown {
-  transition: transform 0.2s ease;
-  font-size: 1.1rem;
+.recruit-rows p {
+  max-width: 38em;
+  margin-top: 6px;
 }
-
-.dropdown.open {
-  transform: rotate(90deg);
+.recruit-faq > div {
+  padding: 22px 0;
+  border-bottom: 1px solid var(--ent-line);
 }
-
-/* APPLICATION ROUNDS */
-.recruitment-rounds {
-  padding: 1rem;
-  width: clamp(360px, 85vw, 700px);
-  margin: 0 auto;
+.recruit-faq dt {
+  font-size: 21px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
 }
-
-.recruitment-rounds h2 {
-  display: flex;
-  text-align: center;
-  gap: 1.75rem;
-  font-weight: 200;
-  justify-content: center;
-  margin-top: -1.8rem;
-  margin-bottom: 3rem;
-  font-size: 1.2rem;
+.recruit-faq dd {
+  max-width: 38em;
+  margin: 6px 0 0;
+  color: var(--ent-soft);
 }
-
-.recruitment-rounds h2::before,
-.recruitment-rounds h2::after {
-  content: "";
-  flex: 1;
-  height: 1px;
-  background: rgba(255, 255, 255, 0.5);
-  max-width: 200px;
-  transform: translateY(0.7rem);
-}
-
-.round {
-  display: flex;
-  margin: 2rem;
-}
-
-.round-date {
-  width: 72px;
-  height: 72px;
-  background: #eee;
-  color: #6e1010;
-  text-align: center;
-
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-
-  font-weight: 400;
-}
-
-.round-date-month {
-  display: block;
-  font-size: 1.2rem;
-  line-height: 1;
-  margin-bottom: 0.3rem;
-}
-
-.round-date-day {
-  font-size: 1.2rem;
-  line-height: 1;
-}
-
-.round-content {
-  flex: 1;
-  padding-left: 0.8rem;
-}
-
-.round-title {
-  margin: 0;
-  font-weight: 500;
-  font-size: 1.4rem;
-}
-
-.round-meta {
-  margin: 0;
-  margin-top: 0.15rem;
-  font-weight: 200;
-  font-style: italic;
-  font-size: 0.85rem;
-  opacity: 0.85;
-  line-height: 2.2;
-}
-
-.timeline-title {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 1.75rem;
-
-  font-weight: 200;
-  font-size: 1.2rem;
-
-  margin: 1.5rem 0 3rem;
-}
-
-.timeline-title::before,
-.timeline-title::after {
-  content: "";
-  flex: 1;
-  height: 1px;
-  background: rgba(255, 255, 255, 0.5);
-  max-width: 200px;
-}
-
-/* FAQ */
-.recruitment-faq {
-  background-size: cover;
-  background-position: center;
-  padding: 2rem 3rem;
-}
-
-.recruitment-faq h2 {
-  text-align: center;
-  font-weight: 800;
-  margin-bottom: 2rem;
-}
-
-.faq-item {
-  background: rgba(0, 0, 0, 0.55);
-  max-width: 900px;
-  padding: 0.8rem 0.7rem;
-  margin: 0 auto 0.6rem;
-  margin-bottom: 0.6rem;
-  border-radius: var(--ent-radius-card);
-}
-
-/* FAQ question */
-.faq-question {
-  font-weight: 700;
-}
-
-/* FAQ answer */
-.faq-answer {
-  font-weight: 500;
-  margin-top: 0.25rem;
-  line-height: 1.4;
-}
-
-/* ============================= */
-/* PHONE PATCH (keeps desktop same) */
-/* ============================= */
-@media (max-width: 520px) {
-  /* allow narrow phones < 360px to not overflow */
-  .recruitment-events,
-  .recruitment-rounds {
-    width: 92vw; /* override clamp min width */
-    padding: 0.8rem;
+@media (max-width: 800px) {
+  .recruit-intro,
+  .recruit-split {
+    grid-template-columns: minmax(0, 1fr);
   }
-
-  /* HERO: prevent overlap/clipping */
-  .recruitment-hero img {
-    height: 260px;
-    object-position: 50% 25%;
-  }
-  .recruitment-hero-content h1,
-  .recruitment-hero-content h2 {
-    font-size: clamp(1.75rem, 9vw, 2.75rem);
-    letter-spacing: 0.03em;
-    padding: 0 1rem;
-    text-align: center;
-  }
-
-  .recruitment-hero-content .apply-now-btn {
-    margin-top: 0.5rem;
-    font-size: 0.85rem;
-    padding: 0.5rem 1.1rem;
-  }
-
-  /* cards: reduce huge margins + allow wrapping */
-  .event-card,
-  .round {
-    margin: 1.2rem 0;
-  }
-
-  .event-meta-row {
-    flex-wrap: wrap;
-    gap: 0.45rem;
-  }
-
-  /* prevent long titles/locations from overflowing */
-  .event-title,
-  .event-meta,
-  .round-title,
-  .round-meta,
-  .faq-question,
-  .faq-answer {
-    overflow-wrap: anywhere;
-    word-break: break-word;
-  }
-
-  /* FAQ padding more phone-friendly */
-  .recruitment-faq {
-    padding: 1.6rem 1.1rem;
-  }
-
-  /* event cards: readable text and bigger tap targets */
-  .event-header {
-    min-height: 44px;
-    align-items: center;
-  }
-
-  .event-meta {
-    font-size: 0.95rem;
-  }
-
-  .event-tag {
-    display: inline-block;
-    padding: 0.5rem 0.75rem;
-  }
-
-  .event-body {
-    font-size: 0.95rem;
-    line-height: 1.5;
-  }
-
-  /* the rounds' heading clears the last event card */
-  .recruitment-rounds h2 {
-    margin-top: 1.5rem;
+  .recruit-intro {
+    padding-top: 40px;
   }
 }

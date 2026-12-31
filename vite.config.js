@@ -1,8 +1,9 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import { pagesPlugin } from "./scripts/page-html.mjs";
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), pagesPlugin()],
   server: {
     port: 3000,
     // The portal's public feeds, as the rewrite in vercel.json serves them in production.

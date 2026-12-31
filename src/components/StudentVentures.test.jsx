@@ -655,23 +655,17 @@ describe("Student Ventures page", () => {
 describe("Student Ventures images", () => {
   const RED = [200, 30, 40, 255];
 
-  it("shows a wide logo whole on its own color, and keeps the hover color from it", async () => {
+  it("shows a wide logo whole on its own color", async () => {
     // A red wordmark on white, cut close.
     mockCanvas(wordmark(RED, [255, 255, 255, 255]));
     open(json({ ventures: [] }));
     const ledgerly = card("Ledgerly");
     const image = within(ledgerly).getByRole("img", { name: "Ledgerly" });
     expect(image).not.toHaveClass("is-shown");
-    expect(ledgerly.style.getPropertyValue("--venture-average")).toBe("#111111");
 
     loadImage(image, 872, 180);
     expect(image).toHaveClass("venture-img", "is-shown", "is-contain");
     expect(image).toHaveStyle({ backgroundColor: "#ffffff" });
-    // The hover tint still comes from the image: its red, darkened for white text.
-    expect(ledgerly.style.getPropertyValue("--venture-average")).toMatch(/^rgb\(\d+, \d+, \d+\)$/);
-    expect(ledgerly.style.getPropertyValue("--venture-button-color")).toBe(
-      ledgerly.style.getPropertyValue("--venture-average"),
-    );
   });
 
   it("fills the card with a designed card near its shape", async () => {

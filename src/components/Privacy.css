@@ -1,8 +1,7 @@
 /* The privacy page: one column of text. */
 .privacy {
-  background: #fbf6f4;
-  color: #111;
-  font-family: "Montserrat", system-ui, sans-serif;
+  color: var(--ent-ink);
+  font-family: var(--ent-font);
 }
 .privacy-inner {
   max-width: 720px;
@@ -13,12 +12,12 @@
 .privacy h1,
 .privacy h2 {
   margin: 0;
-  font-family: "Kaisei Opti", serif;
-  font-weight: 800;
-  line-height: 1.15;
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
 }
 .privacy h1 {
-  font-size: clamp(2.2rem, 5vw, 3rem);
+  font-size: clamp(44px, 6vw, 76px);
 }
 .privacy h2 {
   margin-top: 40px;
@@ -26,15 +25,13 @@
 }
 .privacy-eyebrow {
   margin: 0 0 10px;
-  color: #6e5856;
+  color: var(--ent-soft);
   font-size: 0.85rem;
   font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 .privacy-lead {
   margin: 18px 0 0;
-  color: #444;
+  color: var(--ent-soft);
   font-size: 1.1rem;
 }
 .privacy p,
@@ -48,7 +45,7 @@
   margin-top: 8px;
 }
 .privacy a {
-  color: #6e1010;
+  color: inherit;
 }
 
 @media (max-width: 640px) {

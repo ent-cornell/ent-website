@@ -8,6 +8,41 @@ The site is deployed continuously from `main`, so entries are grouped by date, n
 
 ### Added
 
+- A new look on every page: white, one typeface (Host
+  Grotesk), red only in the logo, and the chapter inside the ENT shield, which
+  grows to fill the screen with a video on scroll. The home page shows a piece of each part of ENT and links to its page.
+  The old look was dated. The comparison with sixteen other sites behind it is in
+  `docs/decisions/2026-12-26-redesign.md`.
+- `/studentVentures` shows each venture's line and founders under its logo, without a hover.
+- On phones, the home page's shield holds the whole chapter and the video frames each scene on its
+  people. The video replaces the photos in one quick fade instead of showing through them.
+- On phones, the About title fits the narrowest screens, the LinkedIn buttons cover less of the photo and
+  text links are easier to tap.
+- A shorter README. Its detail moved to `docs/content.md`, `docs/pages.md` and `docs/development.md`.
+- Each page has its own title and description, in the tab, in Google and in the preview of a shared link
+  (`src/pageMeta.js`). They all had the home page's. A shared link shows the chapter
+  in the shield (`public/share.jpg`) instead of the emblem. Google gets a `sitemap.xml`.
+- `/brothers` lists the newest pledge class first and has links to each one.
+- A tab icon that reads on dark tabs and in Google: the emblem in red on white, with thicker lines (`public/favicon.svg`),
+  with a clearer page title, description and site name for search results.
+- Dhruvpratap Singh is in the Nu class.
+- Thirty-two brothers have their portrait from the Fall 2026 photo session, all framed alike.
+  The other portraits are cropped again from their full-size originals to match them, and JP Coogan has a photo.
+- The Spring 2027 executive board, with a LinkedIn button on each card. `/brothers` takes the board and who is hidden from
+  `BrothersData.js`, not from the portal, until the portal's redesign. Pradhi, who graduated, is off
+  the page.
+- About tells where ENT comes from and shows a year of the chapter.
+- A brother's page lists the major and the minor on lines of their own.
+- `/recruitment` in the new look. It says that applications aren't open yet until
+  `RECRUITMENT_OPEN` is turned on in `recruitmentEvents.js`, so a past season's dates and form no
+  longer show. The Brothers page's button leads there instead of to the fall form.
+- On Rotation, Kate Sahin's current venture, in place of Hotake on the home page and in the
+  Ventures page's fallback list, at her request.
+- The Values and Newsletter pages are gone; their addresses redirect to About and the home page.
+- A "Member portal" link in the footer. It used to be reachable only through the hidden portrait.
+- `/contact`, for clubs, companies, speakers and alumni. The portrait that opens the member
+  portal moved there from the home page.
+
 - Roles and approval rules in `CONTRIBUTING.md`: the chapter owns the repo and the VP of Tech
   maintains it and approves every change, whoever makes it. `.github/CODEOWNERS` asks them for
   the review. `CLAUDE.md` now points to these rules instead of a file on one person's machine.

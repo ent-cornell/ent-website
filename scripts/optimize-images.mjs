@@ -25,7 +25,6 @@ const QUALITY = 78;
 const MAX_WIDTH = [
   ["headshots", 800],
   ["studentbusinesses", 1200],
-  ["endeavors", 1200],
   ["newsletters", 1600],
   ["", 2000], // heroes and gallery photos
 ];
@@ -34,6 +33,7 @@ const MAX_WIDTH = [
 // (some link-preview crawlers don't read WebP).
 const KEEP = new Set([
   "favicon.ico",
+  "share.jpg",
   "apple-touch-icon.png",
   "emblem-192.png",
   "emblem-512.png",

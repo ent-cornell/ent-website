@@ -26,7 +26,7 @@ describe("README", () => {
         )
         .map((name) => dir + name),
     );
-    expect(contentFiles.length).toBeGreaterThan(5);
+    expect(contentFiles.length).toBeGreaterThan(4);
     expect(contentFiles.filter((name) => !readme.includes(`src/components/${name}`))).toEqual([]);
   });
 

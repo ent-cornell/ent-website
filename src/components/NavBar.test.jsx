@@ -22,7 +22,7 @@ describe("NavBar's phone menu", () => {
     expect(menu).toHaveAttribute("aria-controls", screen.getByRole("list").id);
     expect(document.body.style.overflow).toBe("hidden");
 
-    screen.getByRole("link", { name: "BROTHERS" }).focus();
+    screen.getByRole("link", { name: "Brothers" }).focus();
     await user.keyboard("{Escape}");
     expect(menu).toHaveAttribute("aria-expanded", "false");
     expect(menu).toHaveFocus();
