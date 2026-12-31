@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { pageHtml } from "../scripts/page-html.mjs";
+import { pageHtml, sitemap } from "../scripts/page-html.mjs";
 import { PAGE_META } from "./pageMeta";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -33,6 +33,16 @@ describe("each page's HTML", () => {
     const pages = Object.keys(PAGE_META).map((path) => path.slice(1));
     expect(source).toBe(`/:page(${pages.join("|")})`);
     expect(destination).toBe("/pages/:page/index.html");
+  });
+
+  it("is in the sitemap that robots.txt names", () => {
+    const xml = new DOMParser().parseFromString(sitemap(), "application/xml");
+    const pages = [...xml.querySelectorAll("loc")].map((loc) => loc.textContent);
+    expect(pages).toEqual(
+      ["/", ...Object.keys(PAGE_META)].map((path) => `https://www.entcornell.com${path}`),
+    );
+    const robots = readFileSync(join(ROOT, "public/robots.txt"), "utf8");
+    expect(robots).toContain("Sitemap: https://www.entcornell.com/sitemap.xml");
   });
 
   it("fails the build when index.html loses a tag", () => {

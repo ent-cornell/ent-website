@@ -34,7 +34,19 @@ export function pageHtml(html, path) {
   return changes.reduce((page, [pattern, text]) => replaceOnce(page, pattern, text), html);
 }
 
-/** The Vite plugin that writes them once the build is done. */
+/** The list of pages for search engines, named in public/robots.txt. */
+export function sitemap() {
+  const urls = ["/", ...Object.keys(PAGE_META)].map(
+    (path) => `  <url><loc>${SITE}${path}</loc></url>`,
+  );
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${urls.join("\n")}
+</urlset>
+`;
+}
+
+/** The Vite plugin that writes them, and the sitemap, once the build is done. */
 export function pagesPlugin() {
   let outDir;
   return {
@@ -45,6 +57,7 @@ export function pagesPlugin() {
     },
     async closeBundle() {
       const html = await readFile(join(outDir, "index.html"), "utf8");
+      await writeFile(join(outDir, "sitemap.xml"), sitemap());
       await Promise.all(
         Object.keys(PAGE_META).map(async (path) => {
           const dir = join(outDir, "pages", path);
